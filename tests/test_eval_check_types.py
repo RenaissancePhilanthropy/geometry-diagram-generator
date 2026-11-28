@@ -170,3 +170,11 @@ def test_collinear_checks_every_named_point_not_only_the_first_three(fourth, exp
     ctx = ct.GeometryContext({"A": (0.0, 0.0), "B": (1.0, 0.0), "C": (2.0, 0.0), "D": fourth}, tol=1e-3)
     ok, message = ct.property_type("collinear").evaluate(["A", "B", "C", "D"], ctx)
     assert ok is expected and (expected or "not collinear" in message)
+
+
+def test_a_degenerate_line_is_the_point_for_distance_checks():
+    """``_line_distance`` of a zero-length line is the distance to its point (it was 0.0, so
+    ``equidistant_from_sides [X, A, B, B]`` passed for any X on line AB)."""
+    assert ct._line_distance((3.0, 4.0), (0.0, 0.0), (0.0, 0.0)) == 5.0
+    assert ct._line_distance((3.0, 0.0), (0.0, 0.0), (6.0, 0.0)) == 0.0   # a real line is unchanged
+    assert ct._line_distance((3.0, 2.0), (0.0, 0.0), (6.0, 0.0)) == 2.0

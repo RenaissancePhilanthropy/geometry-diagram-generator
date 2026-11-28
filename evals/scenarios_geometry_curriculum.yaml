@@ -3631,15 +3631,6 @@
       - B
     - - O
       - C
-  - name: inscribed_angle_half_central
-    type: angle_equal
-    args:
-    - - B
-      - A
-      - C
-    - - B
-      - A
-      - C
   structural_checks: []
   required_labels:
   - O
@@ -10302,15 +10293,6 @@
     label the radii, and label the arc length on each circle using the formula s = (60/360)(2πr) so I can compare how the
     arc lengths differ even though the central angles are the same.
   expected_properties:
-  - name: central_angle_60_circle1
-    type: angle_equal
-    args:
-    - - A
-      - O
-      - B
-    - - A
-      - O
-      - B
   - name: label_center_O
     type: label_present
     args:
@@ -11573,12 +11555,6 @@
     type: label_present
     args:
     - r
-  - name: great_circle_center_at_O
-    type: point_on_circle
-    args:
-    - O
-    - O
-    - r_point
   - name: radius_marked
     type: mark_present
     args:

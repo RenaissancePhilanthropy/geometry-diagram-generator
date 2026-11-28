@@ -223,6 +223,9 @@ def _validate_angle_pair_args(args: list, where: str) -> None:
         raise ValueError(f"{where}: needs two angles [[a, o, b], [a, o, b]], got {len(args)} argument(s)")
     for triple in args:
         _distinct_names(triple, 3, where, "an angle [a, o, b]")
+    (a1, o1, b1), (a2, o2, b2) = args
+    if o1 == o2 and {a1, b1} == {a2, b2}:
+        raise ValueError(f"{where}: angle_equal compares an angle with itself ({args[0]!r} and {args[1]!r})")
 
 
 def _validate_segment_args(args: list, where: str) -> None:
@@ -239,6 +242,49 @@ def _validate_distinct_points_args(count: int | None, minimum: int = 0):
         if len(args) < minimum:
             raise ValueError(f"{where}: needs at least {minimum} points, got {len(args)}")
     return validate
+
+
+def _validate_point_roles(count: int, apart: list[tuple[int, int]], what: str):
+    """``count`` point names where each listed pair of positions must be different points: the
+    same point in both makes the property degenerate, impossible (a line through one point, a
+    circle through its own centre) or trivially true (a point against itself). The two forms
+    ``point_on_segment [A, A, C]`` (an endpoint is on its own segment) and ``point_on_circle
+    [P, O, P]`` are allowed though trivially true: they ask only that the point be drawn."""
+    def validate(args: list, where: str) -> None:
+        if not isinstance(args, list) or len(args) != count or not all(_is_name(a) for a in args):
+            raise ValueError(f"{where}: needs {count} point names ({what}), got {args!r}")
+        for i, j in apart:
+            if args[i] == args[j]:
+                raise ValueError(
+                    f"{where}: {what}: {args[i]!r} is named twice (positions {i + 1} and {j + 1}), "
+                    f"a degenerate property that is impossible or trivially true"
+                )
+    return validate
+
+
+def _validate_tangent_args(args: list, where: str) -> None:
+    """tangent [[L1, L2], O, T]: a line through two different points, and a circle of radius > 0
+    (O and T different); T may be one of the line's points (it usually is)."""
+    if not (isinstance(args, list) and len(args) == 3 and isinstance(args[0], list)):
+        raise ValueError(f"{where}: tangent needs [[L1, L2], O, T], got {args!r}")
+    _distinct_names(args[0], 2, where, "the tangent line [L1, L2]")
+    _validate_point_roles(2, [(0, 1)], "[O, T]: the circle's centre and its point of tangency")(args[1:], where)
+
+
+def _validate_intersects_args(args: list, where: str) -> None:
+    """intersects [[A, B], [C, D], P]: each line through two different points."""
+    if not (isinstance(args, list) and len(args) == 3 and all(isinstance(a, list) for a in args[:2])
+            and _is_name(args[2])):
+        raise ValueError(f"{where}: intersects needs [[A, B], [C, D], P], got {args!r}")
+    for line in args[:2]:
+        _distinct_names(line, 2, where, "a line [p, q]")
+
+
+def _validate_distance_equals_args(args: list, where: str) -> None:
+    """distance_equals [[p, q], length]: two different points."""
+    if not (isinstance(args, list) and len(args) == 2 and isinstance(args[0], list)):
+        raise ValueError(f"{where}: distance_equals needs [[p, q], length], got {args!r}")
+    _distinct_names(args[0], 2, where, "the points [p, q]")
 
 
 # ---------------------------------------------------------------------------
@@ -389,8 +435,8 @@ def _perpendicular(args, c):
     return ok, "" if ok else f"Lines not perpendicular (dot={dot:.4f})"
 
 
-@register_property_type("point_on_line", dimension=1)
-@register_property_type("point_on_segment", dimension=1)
+@register_property_type("point_on_line", dimension=1, validate_args=_validate_point_roles(3, [(1, 2)], "[P, A, B]: P on the line through A and B"))
+@register_property_type("point_on_segment", dimension=1, validate_args=_validate_point_roles(3, [(1, 2)], "[P, A, B]: P on segment AB"))
 def _point_on_line(args, c):
     P = c.pt(args[0])
     A, B = c.pt(args[1]), c.pt(args[2])
@@ -403,7 +449,7 @@ def _point_on_line(args, c):
     return ok, "" if ok else f"{args[0]} not on line (dist={cross:.4f})"
 
 
-@register_property_type("point_on_circle", dimension=1)
+@register_property_type("point_on_circle", dimension=1, validate_args=_validate_point_roles(3, [(0, 1), (1, 2)], "[P, O, R]: P on the circle centred O through R"))
 def _point_on_circle(args, c):
     # args: [P, O, R_point] — P on circle centered at O with radius dist(O, R_point)
     P = c.pt(args[0])
@@ -415,7 +461,7 @@ def _point_on_circle(args, c):
     return ok, "" if ok else f"dist({args[0]}, {args[1]})={d:.4f}, radius={r:.4f}"
 
 
-@register_property_type("tangent", dimension=1)
+@register_property_type("tangent", dimension=1, validate_args=_validate_tangent_args)
 def _tangent(args, c):
     # args: [[L1, L2], O, T] — line L1-L2 tangent to circle centered O at point T
     # Tangency condition: perpendicular distance from center O to line = radius dist(O, T)
@@ -432,7 +478,7 @@ def _tangent(args, c):
     return ok, "" if ok else f"dist(center, line)={d_center:.4f} ≠ radius={r:.4f}"
 
 
-@register_property_type("angle_bisector", dimension=0)
+@register_property_type("angle_bisector", dimension=0, validate_args=_validate_distinct_points_args(4))
 def _angle_bisector(args, c):
     # args: [D, A, B, C] — ray AD bisects angle BAC
     a_id, o_id, b_id, c_id = args[0], args[1], args[2], args[3]
@@ -469,7 +515,7 @@ def _angle_value(args, c):
     )
 
 
-@register_property_type("distance_equals", dimension=1)
+@register_property_type("distance_equals", dimension=1, validate_args=_validate_distance_equals_args)
 def _distance_equals(args, c):
     # args: [[p1, p2], expected] — distance p1-p2 equals expected
     (p1_id, p2_id), expected = args[0], args[1]
@@ -482,11 +528,11 @@ def _line_distance(p, a, b) -> float:
     dx, dy = b[0] - a[0], b[1] - a[1]
     length = math.sqrt(dx**2 + dy**2)
     if length < 1e-12:
-        return 0.0
+        return math.hypot(p[0] - a[0], p[1] - a[1])  # a degenerate line is the point a
     return abs((p[0] - a[0]) * dy - (p[1] - a[1]) * dx) / length
 
 
-@register_property_type("intersects", dimension=1)
+@register_property_type("intersects", dimension=1, validate_args=_validate_intersects_args)
 def _intersects(args, c):
     # args: [[A, B], [C, D], P] — P lies on both lines AB and CD
     A, B = c.pt(args[0][0]), c.pt(args[0][1])
@@ -498,7 +544,7 @@ def _intersects(args, c):
     return ok, "" if ok else f"P not at intersection: d_to_AB={d1:.4f}, d_to_CD={d2:.4f}"
 
 
-@register_property_type("equidistant_from_sides", dimension=1)
+@register_property_type("equidistant_from_sides", dimension=1, validate_args=_validate_distinct_points_args(4))
 def _equidistant_from_sides(args, c):
     # args: [I, A, B, C] — I equidistant from sides AB, BC, CA
     I = c.pt(args[0])
@@ -512,7 +558,7 @@ def _equidistant_from_sides(args, c):
     )
 
 
-@register_property_type("centroid", dimension=1)
+@register_property_type("centroid", dimension=1, validate_args=_validate_distinct_points_args(4))
 def _centroid(args, c):
     # args: [G, A, B, C] — G is centroid of triangle ABC
     G = c.pt(args[0])
@@ -531,7 +577,7 @@ def _side_crosses(args, c) -> tuple[float, float]:
     return (dx * (P[1] - A[1]) - dy * (P[0] - A[0]), dx * (Q[1] - A[1]) - dy * (Q[0] - A[0]))
 
 
-@register_property_type("opposite_side", dimension=0)
+@register_property_type("opposite_side", dimension=0, validate_args=_validate_distinct_points_args(4))
 def _opposite_side(args, c):
     # args: [P, Q, A, B] — P and Q on opposite sides of line AB. ``tol`` is a required
     # margin on the product of the two signed cross products, so a larger one is stricter.
@@ -542,7 +588,7 @@ def _opposite_side(args, c):
     )
 
 
-@register_property_type("same_side", dimension=0)
+@register_property_type("same_side", dimension=0, validate_args=_validate_distinct_points_args(4))
 def _same_side(args, c):
     # args: [P, Q, A, B] — P and Q on the same side of line AB (``tol`` a required margin)
     cross_p, cross_q = _side_crosses(args, c)
@@ -552,7 +598,7 @@ def _same_side(args, c):
     )
 
 
-@register_property_type("not_between", dimension=0)
+@register_property_type("not_between", dimension=0, validate_args=_validate_point_roles(3, [(0, 1), (0, 2), (1, 2)], "[D, B, C]: D on line BC outside segment BC"))
 def _not_between(args, c):
     # args: [D, B, C] — D is on line BC but NOT between B and C (``tol`` a required margin
     # on the unit fraction t along BC)

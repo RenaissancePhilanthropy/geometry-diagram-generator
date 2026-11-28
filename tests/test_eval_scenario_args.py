@@ -26,6 +26,14 @@ def _load(ptype: str, args: list):
     ("equal_lengths", [["A", "B"], ["C", "D"]]), ("parallel", [["A", "B"], ["C", "D"]]),
     ("perpendicular", [["A", "B"], ["C", "D"]]), ("collinear", ["A", "B", "C"]),
     ("collinear", ["A", "B", "C", "D"]), ("midpoint", ["M", "A", "B"]),
+    # trivially true (an endpoint is on its own segment, a point is on the circle through itself):
+    # allowed, they say "this point is drawn"
+    ("point_on_segment", ["A", "A", "C"]), ("point_on_circle", ["P", "O", "P"]),
+    ("point_on_line", ["P", "A", "B"]), ("not_between", ["D", "B", "C"]),
+    ("same_side", ["P", "Q", "A", "B"]), ("centroid", ["G", "A", "B", "C"]),
+    ("tangent", [["P", "T"], "O", "T"]),                    # T is on the tangent line: the usual form
+    ("tangent", [["A", "B"], "O", "T"]), ("angle_bisector", ["D", "A", "B", "C"]),
+    ("intersects", [["A", "B"], ["C", "D"], "P"]), ("distance_equals", [["A", "B"], 5]),
 ])
 def test_well_formed_arguments_load(ptype, args):
     _load(ptype, args)
@@ -43,6 +51,21 @@ def test_well_formed_arguments_load(ptype, args):
     ("collinear", ["C", "F", "C"]),                         # trivially true
     ("collinear", ["A", "B"]),
     ("midpoint", ["M", "A", "A"]),
+    ("angle_equal", [["B", "A", "C"], ["B", "A", "C"]]),    # an angle with itself ...
+    ("angle_equal", [["B", "A", "C"], ["C", "A", "B"]]),    # ... in either orientation
+    ("point_on_line", ["P", "A", "A"]),                     # a degenerate line
+    ("point_on_segment", ["P", "A", "A"]),
+    ("point_on_circle", ["O", "O", "R"]),                   # the centre on its own circle
+    ("point_on_circle", ["P", "O", "O"]),                   # radius 0
+    ("not_between", ["B", "B", "C"]),                       # D at an end is "between"
+    ("same_side", ["P", "Q", "A", "A"]), ("opposite_side", ["P", "A", "A", "B"]),
+    ("centroid", ["G", "A", "B", "A"]), ("equidistant_from_sides", ["I", "A", "B", "B"]),
+    ("point_on_line", ["P", "A"]),                          # too few points
+    ("tangent", [["A", "A"], "O", "T"]),                    # a line through one point
+    ("tangent", [["A", "B"], "O", "O"]),                    # a circle of radius 0
+    ("angle_bisector", ["D", "A", "D", "C"]), ("angle_bisector", ["A", "A", "B", "C"]),
+    ("intersects", [["A", "A"], ["C", "D"], "P"]), ("intersects", [["A", "B"], ["C", "C"], "P"]),
+    ("distance_equals", [["A", "A"], 5]),
     ("right_angle", ["A", 5, "B"]),                         # a number where a point belongs
 ])
 def test_degenerate_or_malformed_arguments_are_rejected(ptype, args):
