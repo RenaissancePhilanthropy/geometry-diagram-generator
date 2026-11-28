@@ -68,6 +68,7 @@ OBJECT_KINDS = frozenset({"segment", "ray", "line"})
 EXISTENCE_OBJECTS = frozenset({"circle", *OBJECT_KINDS})
 MARK_FAMILIES = ("tick", "parallel", "angle")
 ANGLE_SIDES = frozenset({"interior", "reflex"})
+SOLID_DEF_KINDS = frozenset({"rectangular_prism", "block_stack"})  # check_types._SOLID_KINDS (imports this module)
 COUNT_KEYS = ("circle", "straight")
 _GROUP_NOUN = {"tick": "tick count", "parallel": "parallel group", "angle": "arc count"}
 _TICK_GROUP = re.compile(r"^(?:tick)?(\d+)$")
@@ -819,12 +820,16 @@ def _eval_object_count(args: dict, diagram_ir: dict | None, tikz_code: str | Non
     """object_count: the figure draws between ``low`` and ``high`` circles (full circles only,
     never arcs, sectors or ellipses) and straight runs (a run is a maximal set of collinear
     spans that overlap or touch, however drawn). An open polyline counts as its chain of
-    straights. Meaningless on solids: a prism counts as its drawn edges and a block stack as
-    its painted cube edges merged into runs (use ``solid_count``/``stack_*``). Hidden
+    straights. Skipped (not failed) on a figure that authors a solid: the reader would count a
+    prism as its drawn edges and a block stack as its painted cube edges merged into runs,
+    which no scenario author means (use ``solid_count``/``stack_*``). Hidden
     helpers that are never drawn do not count. An omission that leaves pieces between the two
     merge rules still reaches ``low`` and is not caught (an accepted limit)."""
     limits = {key: _count_range(args.get(key)) for key in COUNT_KEYS}
     if diagram_ir is None or any(r is None for r in limits.values()):
         return _skip("needs the authored IR and a [low, high] range for each kind")
+    if any(d.get("kind") in SOLID_DEF_KINDS for d in diagram_ir.get("define", [])):
+        return _skip("object_count counts circles and straight runs, which a drawn solid (prism or "
+                     "block stack) has no meaningful count of; use solid_count or the stack_* properties")
     wrong = _count_problems(limits, read_drawing(diagram_ir))
     return _result(not wrong, "; ".join(wrong))

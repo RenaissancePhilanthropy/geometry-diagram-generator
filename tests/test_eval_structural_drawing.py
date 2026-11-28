@@ -379,6 +379,13 @@ def count(diagram, circle, straight):
     return run("object_count", {"circle": circle, "straight": straight}, diagram)["passed"]
 
 
+def reader_counts(diagram, circle, straight):
+    """Whether the drawing reader's counts fall in the ranges (what object_count compares, for
+    figures object_count itself declines to grade)."""
+    from evals.structural_drawing import _count_problems, read_drawing
+    return not _count_problems({"circle": tuple(circle), "straight": tuple(straight)}, read_drawing(diagram))
+
+
 def prism_figure(w=4, h=3, d=2, unit_cubes=False, **extra):
     return {
         "define": [pt("O", 0, 0), {"id": "P", "kind": "rectangular_prism", "origin": "O",
@@ -438,7 +445,7 @@ def test_circle_through3_is_a_drawn_circle():
 
 def test_prism_edges_faces_and_hidden_dashes():
     d = prism_figure(4, 3, 2)
-    assert count(d, [0, 0], [12, 12])  # 12 wireframe edges, none merging
+    assert reader_counts(d, [0, 0], [12, 12])  # 12 wireframe edges, none merging
     assert run("dashed", {"points": ["P_v001", "P_v101"]}, d)["passed"]  # hidden edge
     assert not run("dashed", {"points": ["P_v000", "P_v100"]}, d)["passed"]  # visible edge
     assert run("polygon_drawn", {"points": ["P_v000", "P_v100", "P_v110", "P_v010"]}, d)["passed"]
@@ -455,21 +462,21 @@ def test_prism_hidden_edges_stay_dashed_under_a_named_style():
 def test_prism_dimension_label_adds_no_straight_and_names_its_edge():
     plain = prism_figure(4, 3, 2)
     labelled = prism_figure(4, 3, 2, height_label="h")
-    assert count(labelled, [0, 0], [12, 12])
+    assert reader_counts(labelled, [0, 0], [12, 12])
     assert run("line_name", {"points": ["P_v000", "P_v010"], "name": "h"}, labelled)["passed"]
     assert not run("line_name", {"points": ["P_v000", "P_v010"], "name": "h"}, plain)["passed"]
 
 
 def test_unit_cube_prism_counts_its_gridlines_and_has_no_dashed_edge():
     d = prism_figure(3, 2, 2, unit_cubes=True)
-    assert count(d, [0, 0], [17, 17])
+    assert reader_counts(d, [0, 0], [17, 17])
     assert not run("dashed", {"points": ["P_v001", "P_v101"]}, d)["passed"]
 
 
 def test_block_stack_counts_merged_runs_and_draws_no_dashes_or_shading():
     d = stack_figure([[2, 1], [1, 0]])
-    assert count(d, [0, 0], [19, 19])
-    assert count(stack_figure([[1, 1, 1]]), [0, 0], [13, 13])
+    assert reader_counts(d, [0, 0], [19, 19])
+    assert reader_counts(stack_figure([[1, 1, 1]]), [0, 0], [13, 13])
     assert not run("dashed", {"points": ["__S_l0_0_0", "__S_l1_0_0"]}, d)["passed"]
     top = ["__S_l0_2_0", "__S_l1_2_0", "__S_l1_2_1", "__S_l0_2_1"]
     assert run("polygon_drawn", {"points": top}, d)["passed"]  # the top face is drawn ...
@@ -550,3 +557,12 @@ def test_a_figure_that_does_not_compile_fails_the_check_with_the_error():
     d = triangle_figure(define=[{"id": "bad", "kind": "segment", "a": "A", "b": "nope"}])
     result = run("object_count", {"circle": [0, 5], "straight": [0, 5]}, d)
     assert result["passed"] is False and result["message"].startswith("Error")
+
+
+def test_object_count_skips_a_figure_that_authors_a_solid():
+    """The reader counts a prism as 12 edges and a stack as its painted cube edges, which no
+    scenario means: the check is skipped, not graded (solid_count/stack_* are the checks)."""
+    for fig in (prism_figure(), stack_figure([[1, 1, 1]])):
+        r = run("object_count", {"circle": [0, 0], "straight": [12, 12]}, fig)
+        assert r["passed"] is None and r["skipped"] and "solid_count" in r["message"]
+    assert count(sector_figure(), [0, 0], [0, 0]) is True   # a figure without a solid is still graded
