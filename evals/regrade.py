@@ -38,28 +38,85 @@ from geometry_diagrams.util.tikz_geometry import resolve_all_coordinates, valida
 _TIKZ_CHECK_TOLERANCE = 1e-2
 
 
-def _scenario_index(yaml_paths: list[Path]) -> dict[str, dict]:
-    out: dict[str, dict] = {}
+# What grades a record: two definitions of one scenario id that agree on these are the same
+# scenario (tags, tier or the run-time prompt wording do not change a verdict).
+_GRADING_KEYS = (
+    "prompt", "expected_properties", "required_labels", "structural_checks", "fail_on_warnings",
+    "forbidden_labels", "required_entities", "required_canvas", "expected_points",
+)
+
+
+class ScenarioIndex:
+    """Scenario definitions by id. A record names its scenario by id and by ``benchmark`` (the
+    stem of the scenario file the run used, or a custom ``--benchmark-name``); the same id in
+    several files is fine when the definitions grade identically, otherwise only a record whose
+    ``benchmark`` names one of the files can be graded (never a guess by file order)."""
+
+    def __init__(self) -> None:
+        self._defs: dict[str, dict[str, dict]] = {}  # id -> file stem -> scenario
+
+    def add(self, stem: str, scenario: dict) -> None:
+        self._defs.setdefault(scenario["id"], {})[stem] = scenario
+
+    def ids(self) -> set[str]:
+        return set(self._defs)
+
+    def conflicting_ids(self) -> set[str]:
+        return {sid for sid in self._defs if self._conflicts(self._defs[sid])}
+
+    @staticmethod
+    def _conflicts(defs: dict[str, dict]) -> bool:
+        return len({json.dumps({k: d.get(k) for k in _GRADING_KEYS}, sort_keys=True, default=str)
+                    for d in defs.values()}) > 1
+
+    def lookup(self, scenario_id: str | None, benchmark: str | None) -> tuple[dict | None, str | None]:
+        """(scenario, problem): the scenario to grade the record against, or None with why not
+        (``"unknown"`` for an id in no file, ``"ambiguous"`` for an id defined differently in
+        several files that the record's benchmark does not pick between)."""
+        defs = self._defs.get(scenario_id or "")
+        if not defs:
+            return None, "unknown"
+        if benchmark in defs:
+            return defs[benchmark], None
+        if self._conflicts(defs):
+            return None, "ambiguous"
+        return next(reversed(defs.values())), None
+
+
+def _scenario_index(yaml_paths: list[Path]) -> ScenarioIndex:
+    index = ScenarioIndex()
     for p in yaml_paths:
         scens = yaml.safe_load(p.read_text())
         if isinstance(scens, dict) and "scenarios" in scens:
             scens = scens["scenarios"]
         for s in scens or []:
-            out[s["id"]] = s
-    return out
+            if isinstance(s, dict) and "id" in s:
+                index.add(p.stem, s)
+    return index
+
+
+STALE_MESSAGE = "(stale: the stored diagram_ir no longer compiles, so this property was not re-checked)"
 
 
 def _recompute_properties(rec: dict, scenario: dict | None) -> list[dict] | None:
     """The scenario's expected_properties re-run on the figure recompiled from the
-    record's ``diagram_ir``; None when that is not possible (the recorded results stay)."""
+    record's ``diagram_ir``; None when the record has no figure to re-check (the recorded
+    results stay). A stored figure the current code cannot compile is *stale*: its properties
+    come back skipped (``passed`` None, ``stale`` True), because the recorded verdicts were
+    reached by an older verifier and gating on them would grade a figure nobody can re-check."""
     props = (scenario or {}).get("expected_properties") or []
     if not props or not rec.get("diagram_ir"):
         return None
     try:
         diagram = DiagramIR.model_validate(rec["diagram_ir"])
         sym = compile_defs(diagram)
-    except Exception:
-        return None
+    except Exception as exc:
+        reason = f"{type(exc).__name__}: {str(exc)[:120]}"
+        return [
+            {"name": p.get("name"), "type": p.get("type"), "passed": None, "skipped": True, "stale": True,
+             "message": STALE_MESSAGE, "stale_reason": reason}
+            for p in props
+        ]
     points = float_point_table(sym)
     return _validate_properties_sympy(
         props, points, resolver=NameResolver(points, diagram, rec.get("variable_ids")),
@@ -83,14 +140,18 @@ def _regrade_record(
         old = {r.get("name"): r.get("passed") for r in rec.get("sympy_property_checks") or []}
         props_changed = sum(1 for r in new_props if old.get(r["name"]) != r["passed"])
         rec["sympy_property_checks"] = new_props
+        rec["regrade_stale"] = any(r.get("stale") for r in new_props) or None
+    if scenario and rec.get("user_prompt") and " ".join(rec["user_prompt"].split()) != " ".join(
+            (scenario.get("prompt") or "").split()):
+        rec["regrade_prompt_drift"] = True  # graded against a scenario whose prompt has changed since
 
     old_gate = rec.get("gate_status")
     finalize_gate_status(rec, (scenario or {}).get("fail_on_warnings") or [], gate_properties)
     new_gate = rec["gate_status"]
 
-    summary = ""
+    summary = "stale " if rec.get("regrade_stale") else ""
     if old_gate != new_gate:
-        summary = f"gate: {old_gate} -> {new_gate}"
+        summary += f"gate: {old_gate} -> {new_gate}"
     if promoted:
         summary += f" promoted={promoted}"
     if demoted:
@@ -189,6 +250,12 @@ def main() -> None:
 
     transitions: Counter[tuple[str, str]] = Counter()
     n_total = 0
+    problems: Counter[str] = Counter()  # records left as they were: scenario unknown / ambiguous
+    n_stale = n_drift = 0
+    conflicts = scenario_index.conflicting_ids()
+    if conflicts:
+        print(f"scenario ids defined differently in several files: {sorted(conflicts)} "
+              f"(graded only for a record whose benchmark names one of the files)")
 
     for jsonl in sorted(args.input_dir.glob("*.jsonl")):
         out_path = args.output_dir / jsonl.name
@@ -202,8 +269,13 @@ def main() -> None:
                 except json.JSONDecodeError:
                     out_f.write(line + "\n")
                     continue
-                scenario = scenario_index.get(rec.get("scenario_id"))
+                scenario, problem = scenario_index.lookup(rec.get("scenario_id"), rec.get("benchmark"))
                 old_gate = rec.get("gate_status", "?")
+                if problem == "ambiguous":
+                    problems[problem] += 1
+                    out_f.write(json.dumps({**rec, "regrade_skipped": "scenario id defined differently in "
+                                            "several files and the record's benchmark picks none"}) + "\n")
+                    continue
                 new_rec, summary = _regrade_record(
                     rec, scenario,
                     recompute_properties=not args.keep_recorded_properties,
@@ -212,6 +284,8 @@ def main() -> None:
                 new_gate = new_rec.get("gate_status", "?")
                 transitions[(old_gate, new_gate)] += 1
                 n_total += 1
+                n_stale += bool(new_rec.get("regrade_stale"))
+                n_drift += bool(new_rec.get("regrade_prompt_drift"))
                 if args.verbose and old_gate != new_gate:
                     print(f"  {rec.get('scenario_id'):35} {summary}")
                 out_f.write(json.dumps(new_rec) + "\n")
@@ -230,6 +304,13 @@ def main() -> None:
 
     print()
     print(f"Total records regraded: {n_total}")
+    if problems["ambiguous"]:
+        print(f"Left as recorded (scenario defined differently in several files, benchmark picks none): "
+              f"{problems['ambiguous']}  (tagged regrade_skipped)")
+    if n_stale:
+        print(f"Stale (stored diagram_ir no longer compiles; properties skipped, not gated): {n_stale}")
+    if n_drift:
+        print(f"Prompt drift (the scenario's prompt differs from the record's user_prompt): {n_drift}")
     print()
     print("Gate transitions (old -> new):")
     for (old_g, new_g), n in sorted(transitions.items(), key=lambda x: -x[1]):

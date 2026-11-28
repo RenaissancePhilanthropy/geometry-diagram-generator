@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from evals.regrade import _regrade_record
+from evals.regrade import ScenarioIndex, _regrade_record
 from geometry_diagrams.ir import ir
 
 
@@ -63,12 +63,57 @@ def test_keep_recorded_properties_does_not_rerun_them():
     assert rec["sympy_property_checks"] == recorded and rec["gate_status"] == "pass"
 
 
-def test_a_record_that_cannot_be_recompiled_keeps_its_recorded_verdicts():
+def test_a_record_whose_stored_figure_no_longer_compiles_is_stale_not_gated():
+    """The recorded verdicts were reached by an older verifier: re-using them (as a failure) would
+    grade a figure nobody can re-check. The properties come back skipped and the gate is a soft pass."""
     recorded = [{"name": "m", "type": "midpoint", "passed": False, "message": "old"}]
-    rec, _ = _regrade_record(
+    rec, summary = _regrade_record(
         _record(sympy_property_checks=recorded, diagram_ir={"nonsense": 1}), _scenario(MIDPOINT),
     )
-    assert rec["sympy_property_checks"] == recorded and rec["gate_failures"] == ["property:m"]
+    (prop,) = rec["sympy_property_checks"]
+    assert prop["passed"] is None and prop["skipped"] and prop["stale"] and "stale" in prop["message"]
+    assert prop["stale_reason"]
+    assert rec["regrade_stale"] is True and rec["gate_failures"] == [] and rec["gate_status"] == "soft_pass"
+    assert summary.startswith("stale")
+
+
+def test_a_record_with_no_stored_figure_keeps_its_recorded_verdicts():
+    recorded = [{"name": "m", "type": "midpoint", "passed": False, "message": "old"}]
+    rec, _ = _regrade_record(_record(sympy_property_checks=recorded, diagram_ir=None), _scenario(MIDPOINT))
+    assert rec["sympy_property_checks"] == recorded and "regrade_stale" not in rec
+
+
+def test_a_changed_prompt_is_flagged_not_regraded_differently():
+    rec, _ = _regrade_record(_record(user_prompt="the old wording"), _scenario(MIDPOINT))
+    assert rec["regrade_prompt_drift"] is True
+    rec, _ = _regrade_record(_record(user_prompt=" p "), _scenario(MIDPOINT))   # whitespace only
+    assert "regrade_prompt_drift" not in rec
+
+
+def _index(**files) -> ScenarioIndex:
+    index = ScenarioIndex()
+    for stem, scenarios in files.items():
+        for sc in scenarios:
+            index.add(stem, sc)
+    return index
+
+
+def test_one_id_defined_the_same_in_two_files_grades_either_way():
+    same = {"id": "s", "prompt": "p", "expected_properties": [MIDPOINT], "tags": ["a"]}
+    index = _index(one=[same], two=[{**same, "tags": ["b"]}])      # tags do not grade
+    assert index.conflicting_ids() == set()
+    assert index.lookup("s", None)[1] is None and index.lookup("s", "unrelated-name")[1] is None
+    assert index.lookup("nope", None) == (None, "unknown")
+
+
+def test_one_id_defined_differently_is_graded_only_when_the_benchmark_picks_a_file():
+    a = {"id": "s", "prompt": "p", "expected_properties": [MIDPOINT]}
+    b = {"id": "s", "prompt": "p", "expected_properties": []}
+    index = _index(one=[a], two=[b])
+    assert index.conflicting_ids() == {"s"}
+    assert index.lookup("s", "one") == (a, None) and index.lookup("s", "two") == (b, None)
+    assert index.lookup("s", None) == (None, "ambiguous")
+    assert index.lookup("s", "recipe-custom-name") == (None, "ambiguous")   # a --benchmark-name: no guess
 
 
 def test_edit_chain_records_are_left_alone():
