@@ -22,6 +22,15 @@ Measures per figure:
 - ``point_far``: a point label whose box is more than ``POINT_MAX_GAP`` px from its point;
 - ``segment_far``: a straight segment's label whose centre is more than ``SEGMENT_MAX_DRIFT`` px
   from the segment's line, or whose projection falls well past either end;
+- ``angle_far``: an angle label whose box is more than ``ANGLE_MAX_GAP`` px from its vertex;
+- ``angle_on_line``: an angle label whose box is crossed by a drawn straight line;
+- ``angle_on_mark``: an angle label whose box covers the stroke of a drawn angle-mark arc;
+- ``arc_far``: an arc's or sector's label (``label-segment``/``label-along-arc`` naming a drawn
+  circular arc or sector) whose box is more than ``ARC_MAX_GAP`` px from the arc's curve;
+- ``arc_on_curve``: such a label whose box covers the arc's curve;
+- ``radius_far``: a label on a radius (a drawn segment from a circle's centre to the circle) that
+  fails the ``segment_far`` test (a subset of ``segment_far``, counted separately);
+- ``radius_on_circle``: a radius label whose box straddles the circle's ring;
 - ``label_overlaps``: pairs of label boxes that overlap.
 
 These thresholds are the ones ``to_svg`` uses to re-attach a label (``_POINT_LABEL_MIN_GAP``,
@@ -35,6 +44,7 @@ import hashlib
 import json
 import math
 import random
+import re
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -44,7 +54,11 @@ POINT_MIN_GAP = 4.0       # px, box to point: closer covers the dot (radius 2.5)
 POINT_MAX_GAP = 20.0
 SEGMENT_MAX_DRIFT = 20.0
 SEGMENT_T_RANGE = (-0.15, 1.15)
-_MEASURES = ("point_on_dot", "point_far", "segment_far", "label_overlaps")
+ANGLE_MAX_GAP = 45.0      # px, box to vertex: the label stand-off is at most ~30 px from the vertex
+ARC_MAX_GAP = 20.0        # px, box to the arc's curve
+_RADIUS_TOL = 1.5         # px: a segment is a radius when it joins a circle's centre to a point this near the ring
+_MEASURES = ("point_on_dot", "point_far", "segment_far", "angle_far", "angle_on_line", "angle_on_mark",
+             "arc_far", "arc_on_curve", "radius_far", "radius_on_circle", "label_overlaps")
 
 
 def _local(tag: str) -> str:
@@ -55,12 +69,114 @@ def _gap_to_point(box: tuple[float, float, float, float], px: float, py: float) 
     return math.hypot(max(box[0] - px, 0.0, px - box[2]), max(box[1] - py, 0.0, py - box[3]))
 
 
+def _box_hits_segment(box: tuple[float, float, float, float], seg: tuple[float, float, float, float],
+                      shrink: float = 0.5) -> bool:
+    """Does the segment cross the box (shrunk by ``shrink`` px a side)? Liang-Barsky clipping."""
+    x0, y0, x1, y1 = box[0] + shrink, box[1] + shrink, box[2] - shrink, box[3] - shrink
+    if x1 <= x0 or y1 <= y0:
+        return False
+    ax, ay, bx, by = seg
+    t0, t1 = 0.0, 1.0
+    for p, q in ((ax - bx, ax - x0), (bx - ax, x1 - ax), (ay - by, ay - y0), (by - ay, y1 - ay)):
+        if abs(p) < 1e-12:
+            if q < 0:
+                return False
+            continue
+        t = q / p
+        if p < 0:
+            t0 = max(t0, t)
+        else:
+            t1 = min(t1, t)
+        if t0 > t1:
+            return False
+    return True
+
+
+def _arc_samples(cx: float, cy: float, r: float, a0: float, extent: float, sweep: int) -> list[tuple[float, float]]:
+    """Points about every 2 px along an arc from angle ``a0`` (screen atan2) through ``extent`` radians
+    (sweep flag 0: angle decreases, 1: increases)."""
+    n = max(2, int(abs(extent) * r / 2.0) + 1)
+    sgn = 1.0 if sweep else -1.0
+    return [(cx + r * math.cos(a0 + sgn * extent * k / n), cy + r * math.sin(a0 + sgn * extent * k / n))
+            for k in range(n + 1)]
+
+
+_PATH_ARC = re.compile(
+    r"^M\s*([-\d.]+)[ ,]([-\d.]+)\s*(?:L\s*([-\d.]+)[ ,]([-\d.]+)\s*)?"
+    r"A\s*([-\d.]+)[ ,]([-\d.]+)\s+[-\d.]+\s+([01])[ ,]\s*([01])\s+([-\d.]+)[ ,]([-\d.]+)")
+
+
+def _parse_arc_path(d: str, center: tuple[float, float] | None = None) -> list[tuple[float, float]] | None:
+    """Sample points of the circular arc in a path ``d`` (``M s A r r 0 large sweep e``, or a sector's
+    ``M c L s A ...``); ``center`` is the arc's centre when known (an angle mark's vertex). None when
+    the path is not a circular arc this can read."""
+    m = _PATH_ARC.match(d.strip())
+    if m is None:
+        return None
+    mx, my, lx, ly, rx, ry, large, sweep, ex, ey = m.groups()
+    rx, ry, large, sweep = float(rx), float(ry), int(large), int(sweep)
+    if abs(rx - ry) > 0.05 or rx <= 0:
+        return None
+    start = (float(lx), float(ly)) if lx is not None else (float(mx), float(my))
+    end = (float(ex), float(ey))
+    if lx is not None:
+        center = (float(mx), float(my))
+    candidates: list[tuple[float, float]] = []
+    if center is not None:
+        candidates = [center]
+    else:
+        mid = ((start[0] + end[0]) / 2, (start[1] + end[1]) / 2)
+        chord = math.hypot(end[0] - start[0], end[1] - start[1])
+        if chord < 1e-9 or chord > 2 * rx + 1e-6:
+            return None
+        h = math.sqrt(max(rx * rx - (chord / 2) ** 2, 0.0))
+        ux, uy = -(end[1] - start[1]) / chord, (end[0] - start[0]) / chord
+        candidates = [(mid[0] + ux * h, mid[1] + uy * h), (mid[0] - ux * h, mid[1] - uy * h)]
+    for c in candidates:
+        a0 = math.atan2(start[1] - c[1], start[0] - c[0])
+        a1 = math.atan2(end[1] - c[1], end[0] - c[0])
+        extent = ((a1 - a0) if sweep else (a0 - a1)) % (2 * math.pi)
+        if (extent > math.pi) == bool(large) or len(candidates) == 1:
+            return _arc_samples(c[0], c[1], rx, a0, extent, sweep)
+    return None
+
+
+def _box_to_points_gap(box: tuple[float, float, float, float], pts: list[tuple[float, float]]) -> float:
+    return min(_gap_to_point(box, x, y) for x, y in pts)
+
+
+def _radius_ring(seg: str, seg_ends: dict[str, tuple[str, str]], circles: dict[str, tuple[float, float, float]],
+                 points: dict[str, tuple[float, float]]) -> tuple[float, float, float] | None:
+    """The (cx, cy, r) of the circle ``seg`` is a radius of (centre at one end, the other end on the
+    ring), or None."""
+    ends = seg_ends.get(seg)
+    if ends is None:
+        return None
+    for c, p in (ends, ends[::-1]):
+        if c in circles and p in points:
+            cx, cy, r = circles[c]
+            if abs(math.hypot(points[p][0] - cx, points[p][1] - cy) - r) <= _RADIUS_TOL:
+                return cx, cy, r
+    return None
+
+
+def _box_straddles_ring(box: tuple[float, float, float, float], cx: float, cy: float, r: float) -> bool:
+    near = _gap_to_point(box, cx, cy)
+    far = max(math.hypot(x - cx, y - cy) for x in (box[0], box[2]) for y in (box[1], box[3]))
+    return near < r < far
+
+
 def measure_svg(svg: str) -> dict[str, Any]:
     """The label measurements of one rendered SVG (see the module docstring)."""
     root = ET.fromstring(svg)
     points: dict[str, tuple[float, float]] = {}
     lines: dict[str, tuple[float, float, float, float]] = {}
     labels: list[dict[str, Any]] = []
+    seg_ends: dict[str, tuple[str, str]] = {}
+    pix_lines: list[tuple[float, float, float, float]] = []
+    arcs: dict[str, list[tuple[float, float]]] = {}
+    circles: dict[str, tuple[float, float, float]] = {}   # centre point id -> (cx, cy, r)
+    angle_marks: list[tuple[str, str]] = []                 # (data-angle, path d)
     for el in root.iter():
         tag, a = _local(el.tag), el.attrib
         role = a.get("data-role", "")
@@ -78,6 +194,25 @@ def measure_svg(svg: str) -> dict[str, Any]:
             points.setdefault(p, (x1, y1))
             points.setdefault(q, (x2, y2))
             lines[a["data-ir-id"]] = (x1, y1, x2, y2)
+            seg_ends[a["data-ir-id"]] = (p, q)
+        if tag == "line" and a.get("data-type") in ("segment", "line", "ray") and "x1" in a:
+            pix_lines.append(tuple(float(a[k]) for k in ("x1", "y1", "x2", "y2")))  # type: ignore[arg-type]
+        elif tag == "polygon" and "points" in a and a.get("data-role") is None:
+            nums = [float(v) for v in re.findall(r"[-\d.]+", a["points"])]
+            pp = list(zip(nums[0::2], nums[1::2]))
+            pix_lines.extend((*pp[i], *pp[(i + 1) % len(pp)]) for i in range(len(pp)))
+        elif tag == "polyline" and "points" in a:
+            nums = [float(v) for v in re.findall(r"[-\d.]+", a["points"])]
+            pp = list(zip(nums[0::2], nums[1::2]))
+            pix_lines.extend((*pp[i], *pp[i + 1]) for i in range(len(pp) - 1))
+        if tag == "path" and a.get("data-type") in ("arc", "sector") and "d" in a:
+            samples = _parse_arc_path(a["d"])
+            if samples:
+                arcs[a["data-ir-id"]] = samples
+        elif tag == "path" and a.get("data-role") == "mark-angle" and "d" in a:
+            angle_marks.append((a.get("data-angle", ""), a["d"]))
+        if tag == "circle" and a.get("data-type") == "circle" and "data-center" in a:
+            circles[a["data-center"]] = (float(a["cx"]), float(a["cy"]), float(a["r"]))
 
     out: list[dict[str, Any]] = []
     measured = {m: 0 for m in _MEASURES}
@@ -98,7 +233,36 @@ def measure_svg(svg: str) -> dict[str, Any]:
             t = ((cx - ax) * (bx - ax) + (cy - ay) * (by - ay)) / length ** 2
             entry["drift"] = round(drift, 1)
             entry["t"] = round(t, 2)
-            measured["segment_far"] += drift > SEGMENT_MAX_DRIFT or not SEGMENT_T_RANGE[0] <= t <= SEGMENT_T_RANGE[1]
+            far = drift > SEGMENT_MAX_DRIFT or not SEGMENT_T_RANGE[0] <= t <= SEGMENT_T_RANGE[1]
+            measured["segment_far"] += far
+            ring = _radius_ring(lab["for"], seg_ends, circles, points)
+            if ring is not None:
+                entry["radius"] = True
+                measured["radius_far"] += far
+                measured["radius_on_circle"] += _box_straddles_ring(bb, *ring)
+        elif lab["role"] in ("label-segment", "label-along-arc") and lab["for"] in arcs:
+            curve = arcs[lab["for"]]
+            gap = _box_to_points_gap(bb, curve)
+            entry["arc_gap"] = round(gap, 1)
+            measured["arc_far"] += gap > ARC_MAX_GAP
+            measured["arc_on_curve"] += gap < 0.5
+        elif lab["role"] == "label-angle":
+            parts = lab["for"].split(",")
+            if len(parts) == 3 and parts[1] in points:
+                vx, vy = points[parts[1]]
+                gap = _gap_to_point(bb, vx, vy)
+                entry["gap"] = round(gap, 1)
+                measured["angle_far"] += gap > ANGLE_MAX_GAP
+                measured["angle_on_line"] += any(_box_hits_segment(bb, s) for s in pix_lines)
+                on_mark = False
+                for ang, d in angle_marks:
+                    ap = ang.split(",")
+                    if len(ap) == 3 and ap[1] in points:
+                        smp = _parse_arc_path(d, points[ap[1]])
+                        on_mark = on_mark or (smp is not None and _box_to_points_gap(bb, smp) < 0.5)
+                measured["angle_on_mark"] += on_mark
+            else:
+                unmeasured += 1
         elif lab["role"] in ("label-point", "label-segment"):
             unmeasured += 1
         out.append(entry)
@@ -172,7 +336,7 @@ def run_report(figures: list[dict[str, Any]], progress: bool = True) -> dict[str
 
 def totals(report: dict[str, Any]) -> dict[str, int]:
     rows = [r for r in report["figures"].values() if "error" not in r]
-    out = {m: sum(r[m] for r in rows) for m in _MEASURES}
+    out = {m: sum(r.get(m, 0) for r in rows) for m in _MEASURES}
     out["figures"] = len(rows)
     out["labels"] = sum(len(r["labels"]) for r in rows)
     return out
@@ -185,13 +349,13 @@ def compare(before: dict[str, Any], after: dict[str, Any], show: int = 8) -> str
     lines = [f"figures compared: {len(common)} (before: {before['code']}, after: {after['code']})"]
     movers: dict[str, list[tuple[int, str]]] = {m: [] for m in _MEASURES}
     for m in _MEASURES:
-        b = sum(before["figures"][k][m] for k in common)
-        a = sum(after["figures"][k][m] for k in common)
-        better = sum(1 for k in common if after["figures"][k][m] < before["figures"][k][m])
-        worse = sum(1 for k in common if after["figures"][k][m] > before["figures"][k][m])
+        b = sum(before["figures"][k].get(m, 0) for k in common)
+        a = sum(after["figures"][k].get(m, 0) for k in common)
+        better = sum(1 for k in common if after["figures"][k].get(m, 0) < before["figures"][k].get(m, 0))
+        worse = sum(1 for k in common if after["figures"][k].get(m, 0) > before["figures"][k].get(m, 0))
         lines.append(f"  {m:15} {b:5} -> {a:5}  ({a - b:+d})   figures better {better}, worse {worse}")
         for k in common:
-            d = after["figures"][k][m] - before["figures"][k][m]
+            d = after["figures"][k].get(m, 0) - before["figures"][k].get(m, 0)
             if d:
                 movers[m].append((d, k))
     for m in _MEASURES:
@@ -214,7 +378,12 @@ def main(argv: list[str] | None = None) -> None:
     run.add_argument("--sample", type=int, default=300)
     run.add_argument("--seed", type=int, default=0)
     run.add_argument("--out", type=Path, required=True)
+    run.add_argument("--shard", help="K/N: measure only every N-th sampled figure starting at K (merge the shards "
+                                     "with `merge`), to use several cores")
     run.add_argument("--code-root", help="a checkout whose geometry_diagrams to measure instead of this one")
+    merge = sub.add_parser("merge", help="combine shard reports into one")
+    merge.add_argument("--out", type=Path, required=True)
+    merge.add_argument("shards", type=Path, nargs="+")
     cmp_ = sub.add_parser("compare", help="diff two reports")
     cmp_.add_argument("before", type=Path)
     cmp_.add_argument("after", type=Path)
@@ -222,9 +391,18 @@ def main(argv: list[str] | None = None) -> None:
     if args.cmd == "run":
         _use_code_root(args.code_root)
         figures = load_figures(args.results, args.sample, args.seed)
+        if args.shard:
+            k, n = (int(v) for v in args.shard.split("/"))
+            figures = figures[k::n]
         report = run_report(figures)
         args.out.write_text(json.dumps(report))
         print(f"{len(figures)} figures from {args.results}; code {report['code']}; totals {totals(report)}")
+    elif args.cmd == "merge":
+        reports = [json.loads(p.read_text()) for p in args.shards]
+        merged = {"code": reports[0]["code"], "figures": {k: v for r in reports for k, v in r["figures"].items()},
+                  "failed": sum(r["failed"] for r in reports)}
+        args.out.write_text(json.dumps(merged))
+        print(f"{len(merged['figures'])} figures; totals {totals(merged)}")
     else:
         print(compare(json.loads(args.before.read_text()), json.loads(args.after.read_text())))
 

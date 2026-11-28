@@ -55,6 +55,57 @@ def test_overlapping_label_boxes_are_counted_once_per_pair():
     assert m["label_overlaps"] == 1 and len(m["labels"]) == 3
 
 
+# --- angle, arc and radius labels ----------------------------------------------------------
+
+KINDS_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400">
+<circle data-ir-id="V" data-type="point" cx="100.00" cy="300.00" r="2.5" />
+<line data-ir-id="ra" data-type="segment" data-endpoints="V,A" x1="100" y1="300" x2="300" y2="300" />
+<line data-ir-id="rb" data-type="segment" data-endpoints="V,B" x1="100" y1="300" x2="241.42" y2="158.58" />
+<path data-role="mark-angle" data-angle="A,V,B" d="M 120.00 300.00 A 20.00 20.00 0 0 0 114.14 285.86" />
+<path data-ir-id="arc1" data-type="arc" d="M 450.00 100.00 A 100.00 100.00 0 0 0 350.00 200.00" />
+<circle data-ir-id="c" data-type="circle" data-center="Z" cx="450.00" cy="200.00" r="100" fill="none" />
+<circle data-ir-id="Z" data-type="point" cx="450.00" cy="200.00" r="2.5" />
+<circle data-ir-id="Y" data-type="point" cx="550.00" cy="200.00" r="2.5" />
+<line data-ir-id="rad" data-type="segment" data-endpoints="Z,Y" x1="450" y1="200" x2="550" y2="200" />
+{labels}
+</svg>"""
+
+
+def _kinds(*labels):
+    return lr.measure_svg(KINDS_SVG.format(labels="\n".join(labels)))
+
+
+def test_an_angle_label_beside_far_from_on_a_line_and_on_the_mark_of_its_angle():
+    beside = _kinds(_label("label-angle", "A,V,B", (125, 284, 145, 296)))     # inside the wedge, clear of both rays
+    far = _kinds(_label("label-angle", "A,V,B", (400, 20, 420, 32)))          # 300+ px away
+    on_line = _kinds(_label("label-angle", "A,V,B", (122, 292, 140, 308)))    # across the horizontal ray
+    on_mark = _kinds(_label("label-angle", "A,V,B", (112, 290, 126, 302)))    # covers the r=20 arc's start
+    ms = (beside, far, on_line, on_mark)
+    assert [m["angle_far"] for m in ms] == [0, 1, 0, 0]
+    assert [m["angle_on_line"] for m in ms] == [0, 0, 1, 1]
+    assert [m["angle_on_mark"] for m in ms] == [0, 0, 0, 1]
+    assert beside["labels"][0]["gap"] > 0
+
+
+def test_an_arc_label_beside_far_from_and_on_its_curve():
+    beside = _kinds(_label("label-segment", "arc1", (390, 85, 420, 97)))     # just outside the arc
+    far = _kinds(_label("label-segment", "arc1", (500, 300, 540, 312)))
+    on = _kinds(_label("label-along-arc", "arc1", (366, 120, 392, 138)))     # covers the curve
+    assert [m["arc_far"] for m in (beside, far, on)] == [0, 1, 0]
+    assert [m["arc_on_curve"] for m in (beside, far, on)] == [0, 0, 1]
+    assert far["labels"][0]["arc_gap"] > lr.ARC_MAX_GAP
+
+
+def test_a_radius_label_is_one_whose_segment_joins_a_circle_centre_to_its_ring():
+    inside = _kinds(_label("label-segment", "rad", (480, 180, 500, 192)))    # beside the radius, inside the circle
+    astride = _kinds(_label("label-segment", "rad", (540, 180, 560, 192)))   # beside its end, across the ring
+    plain = _kinds(_label("label-segment", "ra", (190, 280, 210, 292)))      # not a radius
+    assert [m["radius_on_circle"] for m in (inside, astride, plain)] == [0, 1, 0]
+    assert inside["labels"][0].get("radius") and not plain["labels"][0].get("radius")
+    far = _kinds(_label("label-segment", "rad", (480, 100, 500, 112)))
+    assert (far["radius_far"], far["segment_far"]) == (1, 1)
+
+
 # --- sampling ----------------------------------------------------------------------------
 
 def _record(sid, x, **extra):

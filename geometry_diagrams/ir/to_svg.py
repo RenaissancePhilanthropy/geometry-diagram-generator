@@ -112,6 +112,7 @@ SVG_DATA_CONTRACT_VERSION = 1
 _ANGLE_LABEL_R = _ANGLE_ARC_R + _LABEL_OFFSET  # px — angle label beyond arc (ceiling)
 _ANGLE_LABEL_R_MIN = _ANGLE_ARC_R + 4  # px — floor, just clear of the arc mark
 _ANGLE_RAY_MARGIN = 2.0  # px — min gap between an angle label's box and its own bounding rays
+_ANGLE_LABEL_R_CEILING = 90.0  # px — farthest a re-seated angle label may stand from its vertex
 _ANGLE_LABEL_FRAC = 0.35  # fraction of the shorter ray's length the label may stand off
 _RING_PIN_TOLERANCE = 1.5  # px — treat a pin_point this close to a ring as "on" it
 _WEAK_RING_CLEARANCE_FACTOR = 0.4  # how much less clearance an un-drawn (arc/sector) full circle demands vs. a real drawn ring
@@ -219,6 +220,14 @@ class _LabelPlacement:
     attach_segment: tuple[float, float, float, float] | None = None
     attach_normal: tuple[float, float] | None = None
     attach_slots: tuple[float, ...] | None = None
+    # For a LabelAngle: the farthest (px) from the vertex ``_reattach_labels`` may stand it off.
+    angle_r_max: float | None = None
+    # For a circular arc's or sector's label: (cx, cy, r, start_deg, end_deg) of the arc in SVG
+    # px / geometry degrees CCW, the side it was placed on (+1 outside the arc, -1 inside) and
+    # the fractions along the sweep it may sit at.
+    attach_arc: tuple[float, float, float, float, float] | None = None
+    attach_arc_side: float = 1.0
+    attach_arc_slots: tuple[float, ...] | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -453,6 +462,9 @@ def _ir_to_svg_impl(
     # cx, cy, rx, ry) -- same full-shape-not-just-sweep convention as
     # drawn_circles above.
     drawn_ellipses: list[_DrawnEllipse] = []
+    # Each angle mark's index in drawn_circles (its over-approximating full ring) with the chords
+    # of its real arcs: the final label pass scores against the arcs, not the rings.
+    drawn_angle_marks: list[tuple[int, list[tuple[float, float, float, float]]]] = []
     # Axis tick label bounding boxes — fixed obstacles other labels must avoid
     # (tick labels are drawn immediately below, not through pending_labels).
     tick_label_boxes: list[tuple[float, float, float, float]] = []
@@ -574,6 +586,7 @@ def _ir_to_svg_impl(
             drawn_segments=drawn_segments,
             drawn_circles=drawn_circles,
             drawn_ellipses=drawn_ellipses,
+            drawn_angle_marks=drawn_angle_marks,
             font_family=font_config.family,
         )
 
@@ -613,9 +626,13 @@ def _ir_to_svg_impl(
     # passes above already established as clear.
     _gravitate_to_ideal_axis(pending_labels, drawn_segments, drawn_circles, drawn_ellipses, tick_label_boxes)
     _clamp_angle_labels_to_wedge(pending_labels)
+    mark_rings = {i for i, _ in drawn_angle_marks}
     _reattach_labels(
         pending_labels,
-        _LabelObstacles(drawn_segments, drawn_circles, drawn_ellipses, tick_label_boxes, pending_labels),
+        _LabelObstacles(
+            drawn_segments, drawn_circles, drawn_ellipses, tick_label_boxes, pending_labels,
+            frozenset(mark_rings), tuple(c for _, chords in drawn_angle_marks for c in chords),
+        ),
     )
     for lp in pending_labels:
         # Stamp the final (post-nudge, post-collision-resolution) bbox and
@@ -834,6 +851,7 @@ def _emit_svg_op(
     drawn_segments: list[tuple[float, float, float, float]] | None = None,
     drawn_circles: list[tuple[float, float, float, bool]] | None = None,
     drawn_ellipses: list[_DrawnEllipse] | None = None,
+    drawn_angle_marks: list[tuple[int, list[tuple[float, float, float, float]]]] | None = None,
     font_family: str = "serif",
 ) -> None:
     match op:
@@ -1415,6 +1433,9 @@ def _emit_svg_op(
                     ox, oy = pt(o)
                     outer_r = _ANGLE_ARC_R + (n_arcs - 1) * 5
                     drawn_circles.append((ox, oy, outer_r, True))
+                    if drawn_angle_marks is not None:
+                        drawn_angle_marks.append((len(drawn_circles) - 1, _angle_mark_chords(
+                            pt(a), (ox, oy), pt(b), n_arcs)))
 
         case ir.MarkSegments(segs=segs, group=group, style=style, ticks=ticks):
             stroke = _color_from_style(style or group, styles) or "black"
@@ -1555,6 +1576,7 @@ def _emit_svg_op(
                 ((b_px[0] - vertex_px[0]) / len_b, (b_px[1] - vertex_px[1]) / len_b),
             )
             lp.wedge_half = ((db - da) % (2 * math.pi)) / 2
+            lp.angle_r_max = max(label_r, min(0.9 * min(len_a, len_b), _ANGLE_LABEL_R_CEILING))
             fit_r = _fit_angle_label_radius(lp, label_r, max(label_r, 0.9 * min(len_a, len_b)))
             lp.x, lp.y = vertex_px[0] + bisector_dir[0] * fit_r, vertex_px[1] + bisector_dir[1] * fit_r
             if pending_labels is not None:
@@ -1585,6 +1607,7 @@ def _emit_svg_op(
                     x=lx, y=ly, text=label_text, color=color, anchor="middle",
                     attrs={"data-role": "label-segment", "data-for": seg_id},
                 )
+                _set_arc_attachment(lp, stmt_by_id[seg_id], seg_id, sym, gxy, scale, pos, 1.0)
                 if pending_labels is not None:
                     pending_labels.append(lp)
                 else:
@@ -1727,6 +1750,8 @@ def _emit_svg_op(
                     x=lx, y=ly, text=text, color=color, anchor="middle",
                     attrs={"data-role": "label-along-arc", "data-for": arc_id},
                 )
+                _set_arc_attachment(lp, stmt_by_id[arc_id], arc_id, sym, gxy, scale,
+                                    None if abs(pos - 0.5) < 1e-9 else pos, sgn)
                 if pending_labels is not None:
                     pending_labels.append(lp)
                 else:
@@ -3901,6 +3926,13 @@ class _LabelObstacles:
     ellipses: list
     boxes: list
     labels: list
+    # Indices into ``circles`` of the rings that only over-approximate something (an angle mark's
+    # arc): scored by ``_label_crowding``, but not a real overlap for ``_hard_conflicts``.
+    approx_rings: frozenset = frozenset()
+    # The chords of the angle marks' real arcs: a real overlap for ``_hard_conflicts``, and
+    # scored by ``_label_crowding`` for an angle label (whose own mark and neighbours' marks it
+    # sits beside); other labels are scored against the over-approximating ring as before.
+    mark_chords: tuple = ()
 
 
 def _label_crowding(
@@ -3921,7 +3953,7 @@ def _label_crowding(
         ax, ay, bx, by = skip_segment
         own = ((ax, ay, bx, by), (bx, by, ax, ay))
     total = 0.0
-    for seg in () if labels_only else obs.segments:
+    for seg in () if labels_only else (*obs.segments, *(obs.mark_chords if lp.pin_point is not None else ())):
         if seg in own:
             continue
         verdict = _segment_clearance(x, y, lp, seg)
@@ -4007,6 +4039,8 @@ _POINT_LABEL_MAX_GAP = 20.0
 # Beyond this it is detached for good.
 _POINT_LABEL_HARD_GAP = 40.0
 _SEGMENT_LABEL_MAX_DRIFT = 20.0
+_ANGLE_LABEL_MAX_GAP = 45.0
+_RADIUS_TOL = 1.5
 _SEGMENT_LABEL_T_RANGE = (-0.15, 1.15)
 
 
@@ -4067,6 +4101,18 @@ def _reattach_point_label(lp: _LabelPlacement, obs: _LabelObstacles) -> None:
     lp.x, lp.y, lp.anchor = bx, by, banchor
 
 
+def _is_radius(seg: tuple[float, float, float, float], obs: _LabelObstacles) -> bool:
+    """Does ``seg`` join a drawn circle's centre to a point on its ring?"""
+    ax, ay, bx, by = seg
+    for i, (cx, cy, r, full) in enumerate(obs.circles):
+        if not full or i in obs.approx_rings:
+            continue
+        for (px, py), (qx, qy) in (((ax, ay), (bx, by)), ((bx, by), (ax, ay))):
+            if math.hypot(px - cx, py - cy) <= _RADIUS_TOL and abs(math.hypot(qx - cx, qy - cy) - r) <= _RADIUS_TOL:
+                return True
+    return False
+
+
 def _reattach_segment_label(lp: _LabelPlacement, obs: _LabelObstacles) -> None:
     ax, ay, bx, by = lp.attach_segment  # type: ignore[misc]
     length = math.hypot(bx - ax, by - ay)
@@ -4075,19 +4121,209 @@ def _reattach_segment_label(lp: _LabelPlacement, obs: _LabelObstacles) -> None:
     cx, cy = _bbox_center(lp)
     t = ((cx - ax) * (bx - ax) + (cy - ay) * (by - ay)) / length ** 2
     signed = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / length
-    if abs(signed) <= _SEGMENT_LABEL_MAX_DRIFT and _SEGMENT_LABEL_T_RANGE[0] <= t <= _SEGMENT_LABEL_T_RANGE[1]:
+    detached = not (
+        abs(signed) <= _SEGMENT_LABEL_MAX_DRIFT and _SEGMENT_LABEL_T_RANGE[0] <= t <= _SEGMENT_LABEL_T_RANGE[1])
+    # A radius's label must not sit on anything either (its own circle's ring, another radius
+    # or label): the radii of one circle crowd its centre, where the nudge passes detach labels.
+    radius = _is_radius(lp.attach_segment, obs)  # type: ignore[arg-type]
+    here = _hard_conflicts(lp, lp.x, lp.y, obs, skip_segment=lp.attach_segment) if radius else 0
+    if not detached and here == 0:
         return
     nx, ny = lp.attach_normal  # type: ignore[misc]
     # which way the label's side of the segment is along the normal
-    here = 1.0 if (cx - ax) * nx + (cy - ay) * ny >= 0 else -1.0
+    side_now = 1.0 if (cx - ax) * nx + (cy - ay) * ny >= 0 else -1.0
     best = None
-    for order, (t_slot, sgn) in enumerate((t_, s_) for t_ in lp.attach_slots for s_ in (here, -here)):  # type: ignore[union-attr]
+    for order, (t_slot, sgn) in enumerate((t_, s_) for t_ in lp.attach_slots for s_ in (side_now, -side_now)):  # type: ignore[union-attr]
         x = ax + (bx - ax) * t_slot + nx * _LABEL_OFFSET * sgn
         y = ay + (by - ay) * t_slot + ny * _LABEL_OFFSET * sgn
-        key = (_label_crowding(lp, x, y, obs, skip_segment=lp.attach_segment), order)
+        hard = _hard_conflicts(lp, x, y, obs, skip_segment=lp.attach_segment) if radius else 0
+        key = (hard, _label_crowding(lp, x, y, obs, skip_segment=lp.attach_segment), order)
         if best is None or key < best[0]:
             best = (key, x, y)
-    _, lp.x, lp.y = best  # type: ignore[misc]
+    if best is not None and (detached or best[0][0] < here):
+        lp.x, lp.y = best[1], best[2]
+
+
+# Fractions along an arc's sweep a re-seated arc label may sit at, the middle first.
+_ARC_LABEL_SLOTS = (0.5,) + tuple(0.5 + sign * 0.1 * k for k in range(1, 4) for sign in (-1, 1))
+# An arc's label whose box is farther than this from the arc's curve no longer reads as its label.
+_ARC_LABEL_MAX_GAP = 20.0
+
+
+def _set_arc_attachment(
+    lp: _LabelPlacement, stmt: Any, arc_id: str, sym: SymTable, gxy, scale: _Scale,
+    pos: float | None, side: float,
+) -> None:
+    """Record on ``lp`` the circular arc or sector it labels (``pos`` None: any slot along the
+    sweep may do), so ``_reattach_labels`` can put it back beside it. Elliptical arcs and any
+    drawing with unequal axis scales are left to the nudge passes."""
+    if not scale.iso or not isinstance(stmt, (ir.ArcCenterStartEnd, ir.SectorCenterStartEnd)):
+        return
+    cx, cy, r, start_deg, end_deg, _sx, _sy = arc_params(arc_id, sym)
+    cxs, cys = gxy(cx, cy)
+    lp.attach_arc = (cxs, cys, r * scale.sx, start_deg, end_deg)
+    lp.attach_arc_side = side
+    lp.attach_arc_slots = _ARC_LABEL_SLOTS if pos is None else (min(1.0, max(0.0, float(pos))),)
+
+
+def _arc_spot(arc: tuple[float, float, float, float, float], t: float, off: float) -> tuple[float, float]:
+    """The point at fraction ``t`` along the arc's sweep, ``off`` px outward (negative: inward)."""
+    cx, cy, r, start_deg, end_deg = arc
+    ang = math.radians(start_deg + t * (end_deg - start_deg))
+    return cx + (r + off) * math.cos(ang), cy - (r + off) * math.sin(ang)
+
+
+def _angle_mark_chords(
+    a: tuple[float, float], o: tuple[float, float], b: tuple[float, float], n_arcs: int,
+) -> list[tuple[float, float, float, float]]:
+    """Chords along the arcs ``_append_angle_arc`` draws (SVG px), one polyline per concentric
+    arc: the mark's real extent."""
+    angle_a = math.atan2(a[1] - o[1], a[0] - o[0])
+    angle_b = math.atan2(b[1] - o[1], b[0] - o[0])
+    extent = (angle_a - angle_b) % (2 * math.pi)  # sweep=0 runs the screen angle downwards
+    steps = max(3, int(extent / (math.pi / 12)) + 1)
+    chords = []
+    for i in range(n_arcs):
+        r = _ANGLE_ARC_R + i * 5
+        pts = [(o[0] + r * math.cos(angle_a - extent * k / steps), o[1] + r * math.sin(angle_a - extent * k / steps))
+               for k in range(steps + 1)]
+        chords.extend((p[0], p[1], q[0], q[1]) for p, q in zip(pts, pts[1:]))
+    return chords
+
+
+def _box_hits_segment(
+    box: tuple[float, float, float, float], seg: tuple[float, float, float, float], shrink: float = 0.5,
+) -> bool:
+    """Does the segment cross the box (shrunk by ``shrink`` px a side)? Liang-Barsky clipping."""
+    x0, y0, x1, y1 = box[0] + shrink, box[1] + shrink, box[2] - shrink, box[3] - shrink
+    if x1 <= x0 or y1 <= y0:
+        return False
+    ax, ay, bx, by = seg
+    t0, t1 = 0.0, 1.0
+    for p, q in ((ax - bx, ax - x0), (bx - ax, x1 - ax), (ay - by, ay - y0), (by - ay, y1 - ay)):
+        if abs(p) < 1e-12:
+            if q < 0:
+                return False
+            continue
+        t = q / p
+        if p < 0:
+            t0 = max(t0, t)
+        else:
+            t1 = min(t1, t)
+        if t0 > t1:
+            return False
+    return True
+
+
+def _hard_conflicts(
+    lp: _LabelPlacement, x: float, y: float, obs: _LabelObstacles,
+    anchor: str | None = None, skip_segment: tuple[float, float, float, float] | None = None,
+) -> int:
+    """How many things ``lp``'s box would sit on with its anchor at (x, y): drawn lines or arc
+    strokes crossing it, drawn rings it straddles, tick-label boxes and other labels it overlaps.
+    Unlike ``_label_crowding`` (a push distance, which a label merely near a line also scores)
+    this counts only real overlaps, so 0 means the label touches nothing. ``lp`` is left as it was."""
+    saved = (lp.x, lp.y, lp.anchor)
+    lp.x, lp.y = x, y
+    if anchor is not None:
+        lp.anchor = anchor
+    box = _label_bbox(lp)
+    own = ()
+    if skip_segment is not None:
+        ax, ay, bx, by = skip_segment
+        own = ((ax, ay, bx, by), (bx, by, ax, ay))
+    n = 0
+    for seg in (*obs.segments, *obs.mark_chords):
+        if seg not in own and _box_hits_segment(box, seg):
+            n += 1
+    for i, (cx, cy, r, full) in enumerate(obs.circles):
+        if not full or i in obs.approx_rings:
+            continue  # an arc's or sector's circle: only its chords are drawn
+        near = _bbox_gap_to_point(box, cx, cy)
+        far = max(math.hypot(px - cx, py - cy) for px in (box[0], box[2]) for py in (box[1], box[3]))
+        n += near < r - 0.5 and far > r + 0.5
+    for other in [*obs.boxes, *(_label_bbox(o) for o in obs.labels if o is not lp)]:
+        n += _bboxes_overlap(box, other)
+    lp.x, lp.y, lp.anchor = saved
+    return n
+
+
+def _reattach_angle_label(lp: _LabelPlacement, obs: _LabelObstacles) -> None:
+    """An angle label farther than ``_ANGLE_LABEL_MAX_GAP`` from its vertex, or sitting on a
+    drawn line, an angle mark's arc, a ring or another label, goes to the spot inside its
+    wedge with the fewest such overlaps (then the least crowded, nearest the bisector, nearest
+    the vertex): bisector-centred first, then off-axis within the wedge, at stand-offs from just
+    past the arc mark outward."""
+    vx, vy = lp.pin_point  # type: ignore[misc]
+    dx, dy = lp.ideal_dir  # type: ignore[misc]
+    half = lp.wedge_half or 0.0
+    gap = _bbox_gap_to_point(_label_bbox(lp), vx, vy)
+    here = _hard_conflicts(lp, lp.x, lp.y, obs)
+    detached = gap > _ANGLE_LABEL_MAX_GAP
+    if here == 0 and not detached:
+        return
+    r_max = lp.angle_r_max or _ANGLE_LABEL_R
+    base = math.atan2(dy, dx)
+    best = None
+    for turn_i, frac in enumerate((0.0, -0.3, 0.3, -0.6, 0.6)):
+        ang = base + frac * half
+        ux, uy = math.cos(ang), math.sin(ang)
+        r = _ANGLE_LABEL_R_MIN
+        while r <= r_max + 1e-9:
+            x, y = vx + ux * r, vy + uy * r
+            if _bbox_gap_to_point(_box_at(lp, x, y), vx, vy) <= _ANGLE_LABEL_MAX_GAP:
+                key = (_hard_conflicts(lp, x, y, obs), _label_crowding(lp, x, y, obs), turn_i, r)
+                if best is None or key < best[0]:
+                    best = (key, x, y)
+            r += 3.0
+    if best is None:
+        return
+    if best[0][0] < here or (detached and best[0][0] == here):
+        lp.x, lp.y = best[1], best[2]
+
+
+def _box_at(lp: _LabelPlacement, x: float, y: float) -> tuple[float, float, float, float]:
+    """``lp``'s box with its anchor at (x, y), ``lp`` left as it was."""
+    saved = (lp.x, lp.y)
+    lp.x, lp.y = x, y
+    box = _label_bbox(lp)
+    lp.x, lp.y = saved
+    return box
+
+
+def _arc_gap(lp: _LabelPlacement) -> float:
+    """The distance from ``lp``'s box to the arc it labels (sampled every ~2 px)."""
+    cx, cy, r, start_deg, end_deg = lp.attach_arc  # type: ignore[misc]
+    box = _label_bbox(lp)
+    n = max(2, int(abs(math.radians(end_deg - start_deg)) * r / 2.0) + 1)
+    return min(
+        _bbox_gap_to_point(box, *_arc_spot((cx, cy, r, start_deg, end_deg), k / n, 0.0))
+        for k in range(n + 1)
+    )
+
+
+def _reattach_arc_label(lp: _LabelPlacement, obs: _LabelObstacles) -> None:
+    """An arc's or sector's label farther than ``_ARC_LABEL_MAX_GAP`` from the arc, or sitting on
+    a drawn line, ring, stroke or another label, goes to the slot along the arc (and side of it)
+    with the fewest overlaps, then the least crowded, outside first and the middle first."""
+    arc = lp.attach_arc
+    gap = _arc_gap(lp)
+    here = _hard_conflicts(lp, lp.x, lp.y, obs)
+    detached = gap > _ARC_LABEL_MAX_GAP or gap < 0.5
+    if here == 0 and not detached:
+        return
+    best = None
+    for order, (t, sgn) in enumerate((t_, s_) for t_ in lp.attach_arc_slots for s_ in (lp.attach_arc_side, -lp.attach_arc_side)):  # type: ignore[union-attr]
+        # stand off far enough that the box itself (not just its centre) clears the arc: a wide
+        # label beside a slanted stretch of arc reaches back over it at the plain label offset
+        ang = math.radians(arc[3] + t * (arc[4] - arc[3]))  # type: ignore[index]
+        half = abs(lp.width_est / 2 * math.cos(ang)) + abs(lp.height_est / 2 * math.sin(ang))
+        x, y = _arc_spot(arc, t, max(_LABEL_OFFSET, half + 3.0) * sgn)  # type: ignore[arg-type]
+        key = (_hard_conflicts(lp, x, y, obs), _label_crowding(lp, x, y, obs), order)
+        if best is None or key < best[0]:
+            best = (key, x, y)
+    if best is not None and (best[0][0] < here or (detached and best[0][0] == here)):
+        lp.x, lp.y = best[1], best[2]
 
 
 def _reattach_labels(labels: list[_LabelPlacement], obs: _LabelObstacles) -> None:
@@ -4102,6 +4338,10 @@ def _reattach_labels(labels: list[_LabelPlacement], obs: _LabelObstacles) -> Non
             _reattach_point_label(lp, obs)
         elif lp.attach_segment is not None and lp.attach_normal is not None and lp.attach_slots:
             _reattach_segment_label(lp, obs)
+        elif lp.attrs.get("data-role") == "label-angle" and lp.pin_point is not None and lp.ideal_dir is not None:
+            _reattach_angle_label(lp, obs)
+        elif lp.attach_arc is not None and lp.attach_arc_slots:
+            _reattach_arc_label(lp, obs)
 
 
 def _segment_label_side(
