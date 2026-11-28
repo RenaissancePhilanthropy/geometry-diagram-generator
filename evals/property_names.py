@@ -11,7 +11,9 @@ checks look points up by definition id: recipe and structured authors choose ids
    reader sees, the id is the model's private choice), and an id whose own label
    shows another text is not a match at all;
 2. the text of the one point label that shows it (``LabelPoint.text``; prime
-   spellings the label strictness allows, ``$`` math delimiters ignored);
+   spellings the label strictness allows, ``$`` math delimiters, LaTeX spacing and the
+   spelling of a subscript digit ignored, and an annotation after the name allowed:
+   ``O (circumcenter)`` shows ``O``, ``A\\,(0,0)`` shows ``A``, ``A'`` and ``AB`` do not);
 3. an id spelling a primed name another way: the strict spellings (``A'``,
    ``Aprime``, ``A_prime``) first, then the loose ones the TikZ checks accept
    (``Ap``, ``A1``), which skip a point whose own label says it is something
@@ -26,6 +28,7 @@ All are reported apart from a geometry failure.
 """
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from geometry_diagrams.ir.point_labels import labeled_point_ids
@@ -49,10 +52,20 @@ PRIME_SPELLINGS = str.maketrans({
 })
 
 
+_LATEX_SPACING = re.compile(r"\\[,;:! ]|~")
+_SUBSCRIPT_DIGITS = str.maketrans("\u2080\u2081\u2082\u2083\u2084\u2085\u2086\u2087\u2088\u2089", "0123456789")
+_DIGIT_SUBSCRIPT = re.compile(r"_(\d)")
+# What may follow a point's name in an annotated label (``O (circumcenter)``, ``A = (10, 0)``,
+# ``G: centroid``): anything else (``A'``, ``AB``, ``A_1``) is another name.
+_ANNOTATION_STARTS = ("(", "=", ":")
+
+
 def _bare(text: str) -> str:
-    """A label text or name without math delimiters, braces and spaces, one prime
-    spelling (``A\u2032`` is ``A'``, ``G\u2033`` is ``G''``, ``A_{1}`` is ``A_1``)."""
-    text = text.translate(PRIME_SPELLINGS).replace("{", "").replace("}", "")
+    """A label text or name without math delimiters, braces, spaces and LaTeX spacing commands
+    (``A\\,(0,0)`` is ``A(0,0)``), one prime spelling (``A\u2032`` is ``A'``, ``G\u2033`` is
+    ``G''``) and one subscript spelling (``T_1``, ``T_{1}`` and ``T\u2081`` are ``T1``)."""
+    text = _LATEX_SPACING.sub(" ", text.translate(PRIME_SPELLINGS).translate(_SUBSCRIPT_DIGITS))
+    text = _DIGIT_SUBSCRIPT.sub(r"\1", text.replace("{", "").replace("}", ""))
     return "".join(text.replace("$", " ").split())
 
 
@@ -99,8 +112,13 @@ class NameResolver:
         return point_id
 
     def _label_shows(self, text: str, name: str) -> bool:
-        return text == _bare(name) or point_names_match(_bare(name), text, strict=True) \
-            or point_names_match(text, _bare(name), strict=True)
+        """Whether a bare label text shows ``name``: the name itself, a prime spelling the strict
+        matcher accepts, or the name followed by an annotation (``O (circumcenter)``)."""
+        bare = _bare(name)
+        if text == bare or point_names_match(bare, text, strict=True) \
+                or point_names_match(text, bare, strict=True):
+            return True
+        return text.startswith(bare) and text[len(bare):].startswith(_ANNOTATION_STARTS)
 
     def _by_label(self, name: str) -> set[str] | None:
         bare = _bare(name)

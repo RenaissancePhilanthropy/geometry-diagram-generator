@@ -341,3 +341,41 @@ def test_leaderboard_separates_point_naming_failures_from_geometry():
 def test_prime_spellings_the_models_use_resolve_to_one_name(label, name):
     """A model writes a double prime as U+2033, an apostrophe as U+2019: all read as ASCII primes."""
     assert _labelled(["x"], {"x": label}).resolve(name) == "x"
+
+
+# --- annotated and subscripted labels --------------------------------------------------
+
+@pytest.mark.parametrize("label", [
+    "O (circumcenter)", "$O$ (circumcenter)", r"O\,(0, 0)", "O(-3,-1)", "O = (10, 0)", "O: circumcenter",
+])
+def test_a_label_that_annotates_the_name_still_shows_it(label):
+    """Structured figures label ``O (circumcenter)`` or ``A = (10, 0)``: the reader sees the point O."""
+    assert _labelled(["O"], {"O": label}).resolve("O") == "O"           # the id is the name
+    assert _labelled(["p1"], {"p1": label}).resolve("O") == "p1"        # another id, found by label
+    assert _labelled(["p1", "p2"], {"p1": label, "p2": "B"}).resolve("O") == "p1"
+
+
+@pytest.mark.parametrize("label", ["O'", "OB", "O_1", "O1", "$O^{2}$", "Oa(b)"])
+def test_a_label_that_is_another_name_does_not_show_the_name(label):
+    """The annotation must follow the name after a ``(``, ``=`` or ``:``: a prime, a longer name
+    or a subscript is a different point."""
+    with pytest.raises(NameResolutionError) as exc:
+        _labelled(["p1"], {"p1": label}).resolve("O")
+    assert exc.value.kind == "unresolved"
+    # and an id that spells the name but carries such a label is not that point
+    with pytest.raises(NameResolutionError):
+        _labelled(["O"], {"O": label}).resolve("O")
+
+
+@pytest.mark.parametrize("label, name", [
+    ("T_1", "T1"), ("$T_1$", "T1"), ("T_{1}", "T1"), ("T₁", "T1"), ("T1", "T_1"), ("T1", "$T_1$"),
+    ("$G_{12}$", "G12"),
+])
+def test_subscript_spellings_are_one_name(label, name):
+    assert _labelled(["x"], {"x": label}).resolve(name) == "x"
+
+
+def test_a_subscripted_label_is_not_a_prime():
+    """``P_1`` is a subscript, never ``P'`` (a loose ``P1`` id spelling still reads as a prime)."""
+    with pytest.raises(NameResolutionError):
+        _labelled(["x"], {"x": "P_1"}).resolve("P'")
