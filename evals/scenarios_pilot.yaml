@@ -1025,15 +1025,13 @@
     - H
     - Y
     - Z
-  - name: corresponding_angles_equal
-    type: angle_equal
+  - name: transversal_makes_40_degrees
+    type: line_angle
     args:
-    - - W
-      - G
-      - H
-    - - Y
-      - H
-      - G
+    - W
+    - G
+    - H
+    - 40
   structural_checks: []
   required_labels:
   - W

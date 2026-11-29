@@ -98,3 +98,13 @@ def _validate_clean():
 
 def test_the_two_other_schema_files_are_the_only_ones_excluded():
     assert {f.split("/")[-1] for f in glob.glob("evals/scenarios*.yaml")} - {f.split("/")[-1] for f in _FILES} == _OTHER_SCHEMA
+
+
+def test_a_scenario_id_defined_in_several_files_grades_the_same_in_each():
+    """Regrade cannot pick between differing definitions of one id (it grades only a record whose
+    benchmark names a file), so a copy of a scenario that is edited in one file must be edited in
+    the others. ``exterior-angle`` differs on purpose (scenarios.yaml adds a not_between check)."""
+    from pathlib import Path
+    from evals.regrade import _scenario_index
+    index = _scenario_index([Path(p) for p in _FILES])
+    assert index.conflicting_ids() == {"exterior-angle"}
