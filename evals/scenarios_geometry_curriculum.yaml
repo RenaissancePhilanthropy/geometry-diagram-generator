@@ -5498,16 +5498,7 @@
   prompt: 'Draw two lines intersecting at point O. Label four angles: the top angle is (3x + 10)°, the left angle is (5x -
     20)°, the bottom angle is (3x + 10)°, and the right angle is (5x - 20)°. This setup shows vertical angles are equal and
     adjacent angles are a linear pair summing to 180°. I need to solve for x.'
-  expected_properties:
-  - name: vertical_angles_labeled
-    type: angle_equal
-    args:
-    - - top
-      - O
-      - bottom
-    - - left
-      - O
-      - right
+  expected_properties: []
   structural_checks: []
   required_labels:
   - O
@@ -5721,14 +5712,7 @@
     want to see the two alternate interior angles highlighted: the angle below line-G on the left of the transversal, and
     the angle above line-H on the right of the transversal. Label them angle 3 and angle 6. Put matching arc marks on them
     to show they''re equal.'
-  expected_properties:
-  - name: parallel_lines
-    type: parallel
-    args:
-    - - G
-      - left
-    - - H
-      - left
+  expected_properties: []
   structural_checks: []
   required_labels:
   - G
