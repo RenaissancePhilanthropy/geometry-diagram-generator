@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import math
 
 import pytest
 
@@ -26,7 +27,7 @@ def test_every_registered_type_is_complete():
         assert t.evaluate is None and t.dimension is None, name  # evaluated on the full symbol table
     for name in ct.structural_type_names():
         assert ct.structural_type(name).evaluate is not None, name
-    assert len(ct.property_type_names()) == 28 and ct.structural_type_names() == {
+    assert len(ct.property_type_names()) == 30 and ct.structural_type_names() == {
         "polygon_count", "solid_count",
         # the drawing-reading checks (evals/structural_drawing.py)
         "dashed", "shaded", "concentric_circles", "line_name", "mark_group", "polygon_drawn",
@@ -178,3 +179,53 @@ def test_a_degenerate_line_is_the_point_for_distance_checks():
     assert ct._line_distance((3.0, 4.0), (0.0, 0.0), (0.0, 0.0)) == 5.0
     assert ct._line_distance((3.0, 0.0), (0.0, 0.0), (6.0, 0.0)) == 0.0   # a real line is unchanged
     assert ct._line_distance((3.0, 2.0), (0.0, 0.0), (6.0, 0.0)) == 2.0
+
+
+def _ctx(points, tol=5e-3):
+    return ct.GeometryContext(points, tol=tol)
+
+
+def test_concyclic_needs_one_circle_through_every_named_point():
+    on = {"A": (5.0, 0.0), "B": (0.0, 5.0), "C": (-5.0, 0.0), "D": (0.0, -5.0), "E": (3.0, 4.0)}
+    run = ct.property_type("concyclic").evaluate
+    assert run(["A", "B", "C", "D"], _ctx(on))[0] is True
+    assert run(["A", "B", "C", "D", "E"], _ctx(on))[0] is True
+    off = {**on, "D": (0.0, -5.2)}
+    ok, message = run(["A", "B", "C", "D"], _ctx(off))
+    assert ok is False and "D" in message and "off the circle" in message
+    assert run(["A", "B", "C", "D"], _ctx(off, tol=0.5))[0] is True            # the tolerance is a length
+
+
+def test_concyclic_is_not_decided_by_three_nearly_collinear_first_points():
+    """The circle is fitted to the best-spread triple, not to the first three named."""
+    import math
+    pts = {n: (5 * math.cos(t), 5 * math.sin(t)) for n, t in zip("ABCDE", (0.0, 0.02, 0.04, 2.2, 4.4))}
+    assert ct.property_type("concyclic").evaluate(list("ABCDE"), _ctx(pts))[0] is True
+    line = {"A": (0.0, 0.0), "B": (1.0, 0.0), "C": (2.0, 0.0), "D": (3.0, 0.0)}
+    ok, message = ct.property_type("concyclic").evaluate(list("ABCD"), _ctx(line))
+    assert ok is False and "collinear" in message
+
+
+def test_line_angle_holds_for_the_angle_or_its_supplement():
+    """A 40 degree transversal makes 40 or 140 at a crossing, whichever side a point is labelled."""
+    run = ct.property_type("line_angle").evaluate
+    pts = {"O": (0.0, 0.0), "A": (1.0, 0.0), "B": (math.cos(math.radians(40)), math.sin(math.radians(40))),
+           "C": (-1.0, 0.0)}
+    assert run(["A", "O", "B", 40], _ctx(pts))[0] is True      # 40
+    assert run(["C", "O", "B", 40], _ctx(pts))[0] is True      # 140, the supplement
+    assert run(["A", "O", "B", 140], _ctx(pts))[0] is True
+    ok, message = run(["A", "O", "B", 90], _ctx(pts))
+    assert ok is False and "neither" in message
+    assert ct.property_type("angle_value").evaluate(["C", "O", "B", 40], _ctx(pts))[0] is False  # angle_value is exact
+
+
+@pytest.mark.parametrize("ptype, args", [
+    ("concyclic", ["A", "B", "C"]),                  # three points are always concyclic: nothing to check
+    ("concyclic", ["A", "B", "C", "A"]),
+    ("line_angle", ["A", "O", "A", 40]), ("line_angle", ["A", "O", "B"]),
+    ("line_angle", ["A", "O", "B", 0]), ("line_angle", ["A", "O", "B", 180]), ("line_angle", ["A", "O", "B", "40"]),
+    ("angle_value", ["A", "O", "B", True]),          # angle_value never read its fourth argument
+])
+def test_the_new_angle_and_circle_checks_reject_malformed_arguments(ptype, args):
+    with pytest.raises(ValueError):
+        ct.property_type(ptype).validate_args(args, "x")

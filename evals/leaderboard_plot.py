@@ -321,26 +321,11 @@ def plot_per_template_heatmap(records: list[dict], out_path: Path) -> None:
     print(f"  wrote {out_path.with_suffix('.png')}")
 
 
-_GEOMETRIC_PREDICATE_TYPES = {
-    "right_angle",
-    "parallel",
-    "perpendicular",
-    "equal_lengths",
-    "point_on_circle",
-    "point_on_segment",
-    "point_on_line",
-    "centroid",
-    "angle_bisector",
-    "equidistant_from_sides",
-    "angle_equal",
-    "tangent",
-    "collinear",
-    "intersects",
-    "midpoint",
-    "opposite_side",
-    "same_side",
-    "not_between",
-}
+def _geometric_predicate_types() -> frozenset[str]:
+    """Every geometry property type of the check registry (evals/check_types.py), so a type added
+    there is bucketed as a geometric predicate here without a second list to keep in step."""
+    from evals.check_types import property_type_names
+    return frozenset(property_type_names("geometry"))
 
 
 def _failure_bucket(rec: dict, failure_name: str, failure: str = "") -> str:
@@ -351,7 +336,7 @@ def _failure_bucket(rec: dict, failure_name: str, failure: str = "") -> str:
     if isinstance(check, dict):
         ptype = check.get("type")
         if ptype:
-            if ptype in _GEOMETRIC_PREDICATE_TYPES:
+            if ptype in _geometric_predicate_types():
                 return "geometric predicate"
             if ptype in {"mark_present", "label_present"}:
                 return "mark / label"

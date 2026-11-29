@@ -287,6 +287,16 @@ def _validate_distance_equals_args(args: list, where: str) -> None:
     _distinct_names(args[0], 2, where, "the points [p, q]")
 
 
+def _validate_angle_degrees_args(args: list, where: str) -> None:
+    """angle_value / line_angle [a, o, b, degrees]: three distinct points and an angle in degrees."""
+    if not (isinstance(args, list) and len(args) == 4):
+        raise ValueError(f"{where}: needs [a, o, b, degrees], got {args!r}")
+    _distinct_names(args[:3], 3, where, "the angle's points [a, o, b]")
+    degrees = args[3]
+    if isinstance(degrees, bool) or not isinstance(degrees, (int, float)) or not 0 < degrees < 180:
+        raise ValueError(f"{where}: the angle must be a number of degrees between 0 and 180, got {degrees!r}")
+
+
 # ---------------------------------------------------------------------------
 # Geometry properties, evaluated on the figure's float point table
 # ---------------------------------------------------------------------------
@@ -503,7 +513,7 @@ def _angle_equal(args, c):
     )
 
 
-@register_property_type("angle_value", dimension=0, validate_args=_validate_angle_args)
+@register_property_type("angle_value", dimension=0, validate_args=_validate_angle_degrees_args)
 def _angle_value(args, c):
     # args: [a, o, b, expected_deg] — angle a-o-b equals expected_deg
     a_id, o_id, b_id, expected_deg = args[0], args[1], args[2], args[3]
@@ -513,6 +523,49 @@ def _angle_value(args, c):
     return ok, "" if ok else (
         f"angle {a_id}-{o_id}-{b_id}={math.degrees(ang):.2f}° ≠ expected {expected_deg}°"
     )
+
+
+@register_property_type("line_angle", dimension=0, validate_args=_validate_angle_degrees_args)
+def _line_angle(args, c):
+    """[a, o, b, degrees]: the lines oa and ob meet at ``degrees`` or its supplement. A transversal
+    that makes 40 degrees with parallel lines makes 40 or 140 at every crossing, whichever way the
+    points are labelled, so this holds in every correct drawing where angle_value would not."""
+    a_id, o_id, b_id, expected_deg = args[0], args[1], args[2], args[3]
+    ang = math.degrees(c.angle_at(o_id, a_id, b_id))
+    tol_deg = math.degrees(c.tol)
+    ok = min(abs(ang - expected_deg), abs(ang - (180.0 - expected_deg))) < tol_deg
+    return ok, "" if ok else (
+        f"angle {a_id}-{o_id}-{b_id}={ang:.2f}° is neither {expected_deg}° nor {180.0 - expected_deg:g}°"
+    )
+
+
+def _circumcircle(a: tuple, b: tuple, c: tuple) -> tuple[tuple[float, float], float] | None:
+    """Centre and radius of the circle through three points; None when they are collinear."""
+    d = 2.0 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]))
+    if abs(d) < 1e-12:
+        return None
+    a2, b2, c2 = a[0] ** 2 + a[1] ** 2, b[0] ** 2 + b[1] ** 2, c[0] ** 2 + c[1] ** 2
+    ux = (a2 * (b[1] - c[1]) + b2 * (c[1] - a[1]) + c2 * (a[1] - b[1])) / d
+    uy = (a2 * (c[0] - b[0]) + b2 * (a[0] - c[0]) + c2 * (b[0] - a[0])) / d
+    return (ux, uy), math.hypot(a[0] - ux, a[1] - uy)
+
+
+@register_property_type("concyclic", dimension=1, validate_args=_validate_distinct_points_args(None, 4))
+def _concyclic(args, c):
+    """Four or more points lie on one circle, whether or not the figure names its centre. The circle
+    is the one through the three named points that span the largest triangle (the best conditioned,
+    so three nearly collinear first points do not decide it); every point must be within ``tol`` of it."""
+    from itertools import combinations
+    pts = [c.pt(n) for n in args]
+    area = lambda t: abs((t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[2][0] - t[0][0]) * (t[1][1] - t[0][1]))
+    best = max(combinations(range(len(pts)), 3), key=lambda i: area([pts[k] for k in i]))
+    circle = _circumcircle(*(pts[k] for k in best))
+    if circle is None:
+        return False, f"{', '.join(args)} are collinear, not concyclic"
+    (cx, cy), r = circle
+    worst, far = max((abs(math.hypot(p[0] - cx, p[1] - cy) - r), n) for p, n in zip(pts, args))
+    ok = worst < c.tol
+    return ok, "" if ok else f"{far} is {worst:.4f} off the circle through {', '.join(args[k] for k in best)}"
 
 
 @register_property_type("distance_equals", dimension=1, validate_args=_validate_distance_equals_args)
