@@ -13,7 +13,7 @@ from evals.sympy_checks import _validate_properties_sympy
 
 NEW_TYPES = {
     "dashed", "shaded", "concentric_circles", "line_name", "mark_group", "polygon_drawn",
-    "object_exists", "length_ratios", "object_count",
+    "object_exists", "length_ratios", "object_count", "on_drawn_circle", "tangent_to_drawn_circle",
 }
 
 
@@ -65,7 +65,7 @@ def opaque(diagram):
     return walk(diagram)
 
 
-def test_registry_has_the_ten_types():
+def test_registry_has_the_new_types():
     assert NEW_TYPES <= ct.structural_type_names()
     assert ct.property_type("grid_point_at").dimension == 0
     for name in NEW_TYPES:
@@ -566,3 +566,196 @@ def test_object_count_skips_a_figure_that_authors_a_solid():
         r = run("object_count", {"circle": [0, 0], "straight": [12, 12]}, fig)
         assert r["passed"] is None and r["skipped"] and "solid_count" in r["message"]
     assert count(sector_figure(), [0, 0], [0, 0]) is True   # a figure without a solid is still graded
+
+
+# --- on_drawn_circle / tangent_to_drawn_circle --------------------------------------------
+
+def circle_figure(extra_defs=(), extra_render=(), draw_circle=True):
+    """Centre O(0,0), circle c radius 5; N(0,5) E(5,0) S(0,-5) W(-5,0) on it, Q(3,4) too,
+    X(0,7) off it."""
+    pts = [pt("O", 0, 0), pt("N", 0, 5), pt("E", 5, 0), pt("S", 0, -5), pt("W", -5, 0),
+           pt("Q", 3, 4), pt("X", 0, 7)]
+    return {
+        "define": [*pts, {"id": "c", "kind": "circle_center_radius", "center": "O", "radius": 5},
+                   *extra_defs],
+        "render": [*([draw("c")] if draw_circle else []), *extra_render],
+        "checks": [],
+    }
+
+
+def arc_def(i, start, end, reflex=False, center="O"):
+    return {"id": i, "kind": "arc_center_start_end", "center": center, "start": start, "end": end,
+            "reflex": reflex}
+
+
+def test_on_drawn_circle_passes_for_four_points_on_a_full_circle():
+    args = {"points": ["N", "E", "S", "W"]}
+    assert run("on_drawn_circle", args, circle_figure())["passed"] is True
+
+
+def test_on_drawn_circle_names_the_stray_point():
+    res = run("on_drawn_circle", {"points": ["N", "E", "S", "X"]}, circle_figure())
+    assert res["passed"] is False and "X" in res["message"]
+
+
+def test_on_drawn_circle_arc_sweep_is_honoured():
+    # minor arc N -> E counter-clockwise is E to N: the quarter in the first quadrant
+    d = circle_figure(extra_defs=[arc_def("a", "E", "N")], extra_render=[draw("a")], draw_circle=False)
+    assert run("on_drawn_circle", {"points": ["E", "N", "Q"]}, d)["passed"] is True
+    res = run("on_drawn_circle", {"points": ["E", "N", "S"]}, d)  # S is on the hidden part
+    assert res["passed"] is False and "S" in res["message"]
+
+
+def test_on_drawn_circle_reflex_arc_covers_the_long_way():
+    d = circle_figure(extra_defs=[arc_def("a", "E", "N", reflex=True)], extra_render=[draw("a")],
+                      draw_circle=False)
+    assert run("on_drawn_circle", {"points": ["N", "W", "S", "E"]}, d)["passed"] is True
+    assert run("on_drawn_circle", {"points": ["E", "Q"]}, d)["passed"] is False  # Q in the gap
+
+
+def test_on_drawn_circle_arcs_of_one_circle_act_together():
+    d = circle_figure(
+        extra_defs=[arc_def("a", "E", "N"), arc_def("b", "W", "S")],
+        extra_render=[draw("a"), draw("b")], draw_circle=False,
+    )
+    assert run("on_drawn_circle", {"points": ["Q", "W"]}, d)["passed"] is True
+
+
+def test_on_drawn_circle_concentric_rings_do_not_combine():
+    d = circle_figure(
+        extra_defs=[pt("R", 0, 9), {"id": "c2", "kind": "circle_center_radius", "center": "O", "radius": 9}],
+        extra_render=[draw("c2")],
+    )
+    assert run("on_drawn_circle", {"points": ["N", "E"]}, d)["passed"] is True
+    assert run("on_drawn_circle", {"points": ["N", "R"]}, d)["passed"] is False
+
+
+def test_on_drawn_circle_counts_circle_through3_and_tangent_circles():
+    d = circle_figure(draw_circle=False,
+                      extra_defs=[{"id": "k", "kind": "circle_through3", "a": "N", "b": "E", "c": "S"}],
+                      extra_render=[draw("k")])
+    assert run("on_drawn_circle", {"points": ["N", "E", "S", "W"]}, d)["passed"] is True
+
+
+def test_on_drawn_circle_counts_a_fill_but_not_an_undrawn_circle():
+    d = circle_figure(draw_circle=False, extra_render=[{"kind": "fill", "obj": "c"}])
+    assert run("on_drawn_circle", {"points": ["N", "E"]}, d)["passed"] is True
+    res = run("on_drawn_circle", {"points": ["N", "E"]}, circle_figure(draw_circle=False))
+    assert res["passed"] is False and "no circle is drawn" in res["message"]
+
+
+def test_on_drawn_circle_ellipses_never_count():
+    ell = [{"id": "e", "kind": "ellipse_center_axes", "center": "O", "hradius": 5, "vradius": 5}]
+    d = circle_figure(draw_circle=False, extra_defs=ell, extra_render=[draw("e")])
+    assert run("on_drawn_circle", {"points": ["N", "E"]}, d)["passed"] is False
+    earc = [{"id": "ea", "kind": "elliptical_arc_center_start_end", "center": "O", "hradius": 5,
+             "vradius": 5, "start": "E", "end": "N"}]
+    d = circle_figure(draw_circle=False, extra_defs=earc, extra_render=[draw("ea")])
+    assert run("on_drawn_circle", {"points": ["E", "N"]}, d)["passed"] is False
+
+
+def test_on_drawn_circle_fails_on_prism_only_and_skips_without_ir():
+    res = run("on_drawn_circle", {"points": ["O", "P_v100"]}, prism_figure())
+    assert res["passed"] is False and "no circle" in res["message"]
+    assert run("on_drawn_circle", {"points": ["A", "B"]}, None)["passed"] is None
+
+
+def test_on_drawn_circle_resolution_and_opaque_ids():
+    res = run("on_drawn_circle", {"points": ["N", "Zed"]}, circle_figure())
+    assert res["passed"] is False and res["resolution"] == "unresolved"
+    d = opaque(circle_figure(extra_render=[label(p) for p in "NEWS"]))
+    assert run("on_drawn_circle", {"points": ["N", "E", "S", "W"]}, d)["passed"] is True
+
+
+def tangent_figure():
+    """Circle c about O(0,0) r=5; tangent line at N(0,5) through A(-3,5) B(4,5); circle d about
+    D(10,5) r=4 has N2(6,5) on it; T2=N-aligned secant points."""
+    return circle_figure(
+        extra_defs=[pt("A", -3, 5), pt("B", 4, 5), pt("D", 10, 5), pt("M", 6, 5),
+                    {"id": "d", "kind": "circle_center_radius", "center": "D", "radius": 4},
+                    pt("Y", 0, 4.9)],
+        extra_render=[draw("d")],
+    )
+
+
+def test_tangent_passes_for_a_true_tangent_either_order():
+    d = tangent_figure()
+    assert run("tangent_to_drawn_circle", {"line": ["A", "B"], "at": "N"}, d)["passed"] is True
+    assert run("tangent_to_drawn_circle", {"line": ["B", "A"], "at": "N"}, d)["passed"] is True
+
+
+def test_tangent_fails_for_a_tilted_secant_through_t():
+    # the line U1U2 cuts c at N(0,5) with its far chord end inside the tolerance of |dist - r|
+    # being irrelevant: the radius ON is not perpendicular to it (about 8.5 degrees off)
+    d = tangent_figure()
+    d["define"] += [pt("U1", -4, 4.4), pt("U2", 4, 5.6)]
+    res = run("tangent_to_drawn_circle", {"line": ["U1", "U2"], "at": "N"}, d)
+    assert res["passed"] is False and "perpendicular" in res["message"]
+
+
+def test_tangent_at_a_point_of_another_circle_fails():
+    d = tangent_figure()
+    res = run("tangent_to_drawn_circle", {"line": ["A", "B"], "at": "M"}, d)
+    assert res["passed"] is False  # M is on circle d only, and not on the line's tangent geometry
+
+
+def test_tangent_to_circle_one_at_a_point_of_circle_two_only_fails():
+    # y=5 is tangent to c at N, and passes through M(6,5), which is only on circle d (whose
+    # radius DM lies along the line): the claim at M holds for neither circle
+    d = tangent_figure()
+    assert run("tangent_to_drawn_circle", {"line": ["A", "B"], "at": "N"}, d)["passed"] is True
+    res = run("tangent_to_drawn_circle", {"line": ["A", "B"], "at": "M"}, d)
+    assert res["passed"] is False and "perpendicular" in res["message"]
+
+
+def test_tangent_line_not_through_t_fails():
+    d = tangent_figure()
+    res = run("tangent_to_drawn_circle", {"line": ["A", "B"], "at": "E"}, d)
+    assert res["passed"] is False and "not on the line" in res["message"]
+
+
+def test_tangent_on_an_arc_needs_the_point_inside_the_sweep():
+    d = circle_figure(draw_circle=False, extra_defs=[arc_def("a", "E", "N"), pt("A", -3, 5), pt("B", 4, 5),
+                                                    pt("G", 5, -3), pt("H", 5, 3)],
+                      extra_render=[draw("a")])
+    assert run("tangent_to_drawn_circle", {"line": ["G", "H"], "at": "E"}, d)["passed"] is True
+    d["define"] += [pt("I", -3, -5), pt("J", 3, -5)]  # tangent at S, which is off the arc
+    res = run("tangent_to_drawn_circle", {"line": ["I", "J"], "at": "S"}, d)
+    assert res["passed"] is False and "on no drawn circle" in res["message"]
+
+
+def test_tangent_resolution_skip_and_no_circle():
+    res = run("tangent_to_drawn_circle", {"line": ["A", "B"], "at": "Nope"}, tangent_figure())
+    assert res["passed"] is False and res["resolution"] == "unresolved"
+    assert run("tangent_to_drawn_circle", {"line": ["A", "B"], "at": "N"}, None)["passed"] is None
+    res = run("tangent_to_drawn_circle", {"line": ["A", "B"], "at": "N"}, tangent_figure_no_circle())
+    assert res["passed"] is False and "no circle" in res["message"]
+
+
+def tangent_figure_no_circle():
+    d = tangent_figure()
+    d["render"] = []
+    return d
+
+
+def test_arcs_do_not_change_view_circles_or_object_count():
+    from evals.structural_drawing import read_drawing
+    d = circle_figure(extra_defs=[arc_def("a", "E", "N")], extra_render=[draw("a")])
+    view = read_drawing(d)
+    assert len(view.circles) == 1 and len(view.circle_likes) == 2
+    assert run("object_count", {"circle": [1, 1], "straight": [0, 0]}, d)["passed"] is True
+    arc_only = circle_figure(extra_defs=[arc_def("a", "E", "N")], extra_render=[draw("a")], draw_circle=False)
+    assert read_drawing(arc_only).circles == [] and len(read_drawing(arc_only).circle_likes) == 1
+
+
+@pytest.mark.parametrize("ctype,args", [
+    ("on_drawn_circle", {"points": ["A"]}),
+    ("on_drawn_circle", {"points": ["A", "A"]}),
+    ("on_drawn_circle", {"points": ["A", "B"], "x": 1}),
+    ("tangent_to_drawn_circle", {"line": ["A", "A"], "at": "T"}),
+    ("tangent_to_drawn_circle", {"line": ["A"], "at": "T"}),
+    ("tangent_to_drawn_circle", {"line": ["A", "B"]}),
+])
+def test_new_types_reject_malformed_args(ctype, args):
+    with pytest.raises(ValueError):
+        ct.structural_type(ctype).validate_args(args, "w")

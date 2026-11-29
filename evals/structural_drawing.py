@@ -1,6 +1,7 @@
 """Structural eval checks that read the DRAWING (what the authored DiagramIR draws), not
 just point coordinates: ``dashed``, ``shaded``, ``concentric_circles``, ``line_name``,
-``mark_group``, ``polygon_drawn``, ``object_exists``, ``length_ratios`` and ``object_count``.
+``mark_group``, ``polygon_drawn``, ``object_exists``, ``length_ratios``, ``object_count``,
+``on_drawn_circle`` and ``tangent_to_drawn_circle``.
 
 Eval-only: they are registered in the check-type registry (evals/check_types.py) so a
 scenario file can use them; nothing here is shown to a generating model.
@@ -18,7 +19,10 @@ a triangle, polygon (also a regular polygon or ``polygon_on_edge``) or ``ordered
 contributes its sides; a segment, ray or line one straight object; an open polyline
 (``polyline_open``) a chain of straight objects (an open chain is not a polygon); a circle
 (``circle_center_*``, ``circle_through3``, a tangent circle) one circle. Arcs, sectors and
-ellipses are never circles, and a sector's radii are straight only when drawn as segments. A
+ellipses are never circles, and a sector's radii are straight only when drawn as segments
+(``view.circles``, which ``object_count``/``concentric_circles``/``object_exists`` read, holds
+full circles only; ``on_drawn_circle`` and ``tangent_to_drawn_circle`` read ``view.circle_likes``,
+which adds circular arcs, sectors and filled circles). A
 rectangular prism draws as its wireframe edges (hidden ones dashed; a ``unit_cubes`` prism
 adds its gridlines) and a block stack as its painted cube edges merged into runs, so on a
 solid ``object_count`` counts those edges (use ``solid_count`` and the ``prism_*``/``stack_*``
@@ -156,6 +160,11 @@ class DrawingView:
         self._resolver = NameResolver(points, diagram)
         self.straights: list[_Straight] = []
         self.circles: list[tuple[Point, float]] = []
+        # circle-like drawn curves for on_drawn_circle / tangent_to_drawn_circle: (centre,
+        # radius, the compiled Arc/Sector, or None for a full circle). Full circles, circular
+        # arcs and sectors, and a fill of any of them; never an ellipse of any kind.
+        self.circle_likes: list[tuple[Point, float, Any]] = []
+        self._def_kinds = {d.id: d.kind for d in diagram.define}
         self.shaded: list[list[Point]] = []
         self.segment_marks: list[_SegmentMark] = []
         self.angle_marks: list[_AngleMark] = []
@@ -184,6 +193,8 @@ class DrawingView:
                 obj = sym.get(op.obj)
                 if isinstance(obj, spg.Polygon):
                     self.shaded.append([_xy(v) for v in obj.vertices])
+                else:
+                    self._add_circle_like(op.obj, obj)
             elif kind == "label_free_text" and op.at is not None and len(op.at) == 2:
                 self.free_texts.append((str(op.text), (float(op.at[0]), float(op.at[1]))))
             elif kind == "label_segment":
@@ -215,6 +226,17 @@ class DrawingView:
             self.straights.append(_Straight(_xy(obj.p1), _xy(obj.p2), kind, dashed))
         elif isinstance(obj, spg.Circle):  # not an ellipse, arc or sector
             self.circles.append((_xy(obj.center), float(obj.radius)))
+        self._add_circle_like(op.obj, obj)
+
+    def _add_circle_like(self, oid: str, obj) -> None:
+        from geometry_diagrams.ir.to_sympy import Arc, Sector
+        # SymPy compiles an ellipse with equal axes to a Circle; it is still an ellipse here
+        if self._def_kinds.get(oid, "").startswith("ellipse"):
+            return
+        if isinstance(obj, (Arc, Sector)):
+            self.circle_likes.append((_xy(obj.center), float(obj.radius), obj))
+        elif isinstance(obj, spg.Circle):  # not an ellipse (RotatedEllipse is not one either)
+            self.circle_likes.append((_xy(obj.center), float(obj.radius), None))
 
     def _read_marks(self, diagram, defs: dict[str, dict], points: dict[str, Point]) -> None:
         ends: dict[str, tuple[Point, Point]] = {}
@@ -617,6 +639,47 @@ def _validate_object_count(args: dict, where: str) -> None:
 # Evaluators
 # ---------------------------------------------------------------------------
 
+def _validate_on_drawn_circle(args: dict, where: str) -> None:
+    _check_keys(args, where, {"points"}, "on_drawn_circle")
+    _non_empty_names(args, where, "on_drawn_circle", 2)
+    if len(set(args["points"])) != len(args["points"]):
+        raise ValueError(f"{where}: on_drawn_circle 'points' must be distinct names")
+
+
+def _validate_tangent_to_drawn_circle(args: dict, where: str) -> None:
+    _check_keys(args, where, {"line", "at"}, "tangent_to_drawn_circle")
+    line, at = args.get("line"), args.get("at")
+    if (not isinstance(line, list) or len(line) != 2
+            or any(not isinstance(v, str) or not v.strip() for v in line) or line[0] == line[1]):
+        raise ValueError(f"{where}: tangent_to_drawn_circle 'line' must be two distinct point names")
+    if not isinstance(at, str) or not at.strip():
+        raise ValueError(f"{where}: tangent_to_drawn_circle 'at' must be a non-empty point name")
+
+
+def _on_circle_like(view: DrawingView, member: tuple[Point, float, Any], p: Point) -> bool:
+    """Whether ``p`` is on a drawn circle-like: on a full circle's ring, or on an arc's or
+    sector's curved edge within its sweep (``to_sympy.point_on_arc``)."""
+    from geometry_diagrams.ir.to_sympy import point_on_arc
+    centre, radius, obj = member
+    if obj is None:
+        return abs(math.dist(p, centre) - radius) <= view.tolerance
+    if abs(math.dist(p, centre) - radius) > view.tolerance:
+        return False
+    return point_on_arc(spg.Point(p[0], p[1], evaluate=False), obj, view.tolerance)
+
+
+def _circle_groups(view: DrawingView) -> list[list[tuple[Point, float, Any]]]:
+    """The drawn circle-likes grouped by underlying circle (centre and radius within the
+    tolerance), one group per distinct circle, so several arcs of one circle act together."""
+    groups: list[list[tuple[Point, float, Any]]] = []
+    for seed in view.circle_likes:
+        group = [m for m in view.circle_likes
+                 if math.dist(m[0], seed[0]) <= view.tolerance and abs(m[1] - seed[1]) <= view.tolerance]
+        if not any(set(map(id, group)) == set(map(id, g)) for g in groups):
+            groups.append(group)
+    return groups
+
+
 def _unknown(names: list[str], points: list[Point | None]) -> dict:
     return _result(False, f"no point named {', '.join(n for n, p in zip(names, points) if p is None)}")
 
@@ -833,3 +896,70 @@ def _eval_object_count(args: dict, diagram_ir: dict | None, tikz_code: str | Non
                      "block stack) has no meaningful count of; use solid_count or the stack_* properties")
     wrong = _count_problems(limits, read_drawing(diagram_ir))
     return _result(not wrong, "; ".join(wrong))
+
+
+@register_structural_type("on_drawn_circle", validate_args=_validate_on_drawn_circle, name_keys=("points",))
+@_guarded
+def _eval_on_drawn_circle(args: dict, diagram_ir: dict | None, tikz_code: str | None) -> dict:
+    """on_drawn_circle: one drawn circle passes through all the named points. Arcs and
+    sectors count (a point must be within the sweep); arcs of one circle act together; an
+    ellipse never counts."""
+    names = args.get("points")
+    if diagram_ir is None or not isinstance(names, list) or len(names) < 2:
+        return _skip("needs the authored IR and two or more points")
+    view = read_drawing(diagram_ir)
+    points = [view.point(n) for n in names]
+    if None in points:
+        return _unknown(names, points)
+    groups = _circle_groups(view)
+    if not groups:
+        return _result(False, "no circle is drawn")
+    best: list[int] = []
+    for group in groups:
+        on = [i for i, p in enumerate(points) if any(_on_circle_like(view, m, p) for m in group)]
+        if len(on) == len(points):
+            return _result(True)
+        if len(on) > len(best):
+            best = on
+    first = next(i for i in range(len(points)) if i not in best)
+    return _result(False, f"{names[first]} is on no drawn circle that the other points are on")
+
+
+@register_structural_type(
+    "tangent_to_drawn_circle", validate_args=_validate_tangent_to_drawn_circle, name_keys=("line", "at"))
+@_guarded
+def _eval_tangent_to_drawn_circle(args: dict, diagram_ir: dict | None, tikz_code: str | None) -> dict:
+    """tangent_to_drawn_circle: the line AB touches one drawn circle-like at T: T is on that
+    circle (within the sweep for an arc), T is on the infinite line AB, and the radius to T
+    is perpendicular to AB within ``ANGLE_TOLERANCE_DEG``."""
+    line, at = args.get("line"), args.get("at")
+    if diagram_ir is None or not isinstance(line, list) or len(line) != 2 or not isinstance(at, str):
+        return _skip("needs the authored IR, a line of two points and a tangent point")
+    view = read_drawing(diagram_ir)
+    names = [*line, at]
+    points = [view.point(n) for n in names]
+    if None in points:
+        return _unknown(names, points)
+    a, b, t = points
+    if math.dist(a, b) <= view.tolerance:
+        return _result(False, f"{line[0]} and {line[1]} are the same point")
+    if _distance_to_line(t, a, b) > view.tolerance:
+        return _result(False, f"{at} is not on the line {line[0]}{line[1]}")
+    groups = _circle_groups(view)
+    if not groups:
+        return _result(False, "no circle is drawn")
+    limit = math.sin(math.radians(ANGLE_TOLERANCE_DEG))
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    on_circle = False
+    for group in groups:
+        if not any(_on_circle_like(view, m, t) for m in group):
+            continue
+        on_circle = True
+        centre = group[0][0]
+        rx, ry = t[0] - centre[0], t[1] - centre[1]
+        norm = math.hypot(rx, ry) * math.hypot(dx, dy)
+        if norm > 0 and abs(rx * dx + ry * dy) / norm <= limit:
+            return _result(True)
+    if not on_circle:
+        return _result(False, f"{at} is on no drawn circle")
+    return _result(False, f"the line {line[0]}{line[1]} is not perpendicular to the radius at {at}")
