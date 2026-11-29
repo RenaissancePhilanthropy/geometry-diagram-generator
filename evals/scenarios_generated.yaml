@@ -281,14 +281,15 @@
   - circle
   - radius
   prompt: Draw a circle centered at O with radius 3. Mark a point P on the circle. Label both points.
-  expected_properties:
-  - name: P_on_circle
-    type: point_on_circle
+  expected_properties: []
+  structural_checks:
+  - name: circle_about_O_through_P
+    type: object_exists
     args:
-    - P
-    - O
-    - P
-  structural_checks: []
+      object: circle
+      points:
+      - O
+      - P
   required_labels:
   - O
   - P
@@ -581,14 +582,15 @@
   - circle
   - radius
   prompt: Sketch a circle centered at O with radius 4. Mark a point P on the circle. Label both points.
-  expected_properties:
-  - name: P_on_circle
-    type: point_on_circle
+  expected_properties: []
+  structural_checks:
+  - name: circle_about_O_through_P
+    type: object_exists
     args:
-    - P
-    - O
-    - P
-  structural_checks: []
+      object: circle
+      points:
+      - O
+      - P
   required_labels:
   - O
   - P
@@ -882,14 +884,15 @@
   - circle
   - radius
   prompt: Construct a circle centered at O with radius 5. Mark a point P on the circle. Label both points.
-  expected_properties:
-  - name: P_on_circle
-    type: point_on_circle
+  expected_properties: []
+  structural_checks:
+  - name: circle_about_O_through_P
+    type: object_exists
     args:
-    - P
-    - O
-    - P
-  structural_checks: []
+      object: circle
+      points:
+      - O
+      - P
   required_labels:
   - O
   - P
@@ -1183,14 +1186,15 @@
   - circle
   - radius
   prompt: Make a diagram of a circle centered at O with radius 6. Mark a point P on the circle. Label both points.
-  expected_properties:
-  - name: P_on_circle
-    type: point_on_circle
+  expected_properties: []
+  structural_checks:
+  - name: circle_about_O_through_P
+    type: object_exists
     args:
-    - P
-    - O
-    - P
-  structural_checks: []
+      object: circle
+      points:
+      - O
+      - P
   required_labels:
   - O
   - P
@@ -1483,14 +1487,15 @@
   - circle
   - radius
   prompt: Show a circle centered at O with radius 7. Mark a point P on the circle. Label both points.
-  expected_properties:
-  - name: P_on_circle
-    type: point_on_circle
+  expected_properties: []
+  structural_checks:
+  - name: circle_about_O_through_P
+    type: object_exists
     args:
-    - P
-    - O
-    - P
-  structural_checks: []
+      object: circle
+      points:
+      - O
+      - P
   required_labels:
   - O
   - P
@@ -1785,14 +1790,15 @@
   - circle
   - radius
   prompt: Create a diagram showing a circle centered at C with radius 3. Mark a point A on the circle. Label both points.
-  expected_properties:
-  - name: A_on_circle
-    type: point_on_circle
+  expected_properties: []
+  structural_checks:
+  - name: circle_about_C_through_A
+    type: object_exists
     args:
-    - A
-    - C
-    - A
-  structural_checks: []
+      object: circle
+      points:
+      - C
+      - A
   required_labels:
   - C
   - A
@@ -2086,14 +2092,15 @@
   - circle
   - radius
   prompt: I need a drawing of a circle centered at C with radius 4. Mark a point A on the circle. Label both points.
-  expected_properties:
-  - name: A_on_circle
-    type: point_on_circle
+  expected_properties: []
+  structural_checks:
+  - name: circle_about_C_through_A
+    type: object_exists
     args:
-    - A
-    - C
-    - A
-  structural_checks: []
+      object: circle
+      points:
+      - C
+      - A
   required_labels:
   - C
   - A
@@ -2386,14 +2393,15 @@
   - circle
   - radius
   prompt: Draw a circle centered at C with radius 5. Mark a point A on the circle. Label both points.
-  expected_properties:
-  - name: A_on_circle
-    type: point_on_circle
+  expected_properties: []
+  structural_checks:
+  - name: circle_about_C_through_A
+    type: object_exists
     args:
-    - A
-    - C
-    - A
-  structural_checks: []
+      object: circle
+      points:
+      - C
+      - A
   required_labels:
   - C
   - A
@@ -2686,14 +2694,15 @@
   - circle
   - radius
   prompt: Sketch a circle centered at C with radius 6. Mark a point A on the circle. Label both points.
-  expected_properties:
-  - name: A_on_circle
-    type: point_on_circle
+  expected_properties: []
+  structural_checks:
+  - name: circle_about_C_through_A
+    type: object_exists
     args:
-    - A
-    - C
-    - A
-  structural_checks: []
+      object: circle
+      points:
+      - C
+      - A
   required_labels:
   - C
   - A
@@ -2987,14 +2996,15 @@
   - circle
   - radius
   prompt: Construct a circle centered at C with radius 7. Mark a point A on the circle. Label both points.
-  expected_properties:
-  - name: A_on_circle
-    type: point_on_circle
+  expected_properties: []
+  structural_checks:
+  - name: circle_about_C_through_A
+    type: object_exists
     args:
-    - A
-    - C
-    - A
-  structural_checks: []
+      object: circle
+      points:
+      - C
+      - A
   required_labels:
   - C
   - A
@@ -3288,14 +3298,15 @@
   - circle
   - radius
   prompt: Make a diagram of a circle centered at M with radius 3. Mark a point T on the circle. Label both points.
-  expected_properties:
-  - name: T_on_circle
-    type: point_on_circle
+  expected_properties: []
+  structural_checks:
+  - name: circle_about_M_through_T
+    type: object_exists
     args:
-    - T
-    - M
-    - T
-  structural_checks: []
+      object: circle
+      points:
+      - M
+      - T
   required_labels:
   - M
   - T
@@ -3588,14 +3599,15 @@
   - circle
   - radius
   prompt: Show a circle centered at M with radius 4. Mark a point T on the circle. Label both points.
-  expected_properties:
-  - name: T_on_circle
-    type: point_on_circle
+  expected_properties: []
+  structural_checks:
+  - name: circle_about_M_through_T
+    type: object_exists
     args:
-    - T
-    - M
-    - T
-  structural_checks: []
+      object: circle
+      points:
+      - M
+      - T
   required_labels:
   - M
   - T
@@ -3890,14 +3902,15 @@
   - circle
   - radius
   prompt: Create a diagram showing a circle centered at M with radius 5. Mark a point T on the circle. Label both points.
-  expected_properties:
-  - name: T_on_circle
-    type: point_on_circle
+  expected_properties: []
+  structural_checks:
+  - name: circle_about_M_through_T
+    type: object_exists
     args:
-    - T
-    - M
-    - T
-  structural_checks: []
+      object: circle
+      points:
+      - M
+      - T
   required_labels:
   - M
   - T
@@ -4191,14 +4204,15 @@
   - circle
   - radius
   prompt: I need a drawing of a circle centered at M with radius 6. Mark a point T on the circle. Label both points.
-  expected_properties:
-  - name: T_on_circle
-    type: point_on_circle
+  expected_properties: []
+  structural_checks:
+  - name: circle_about_M_through_T
+    type: object_exists
     args:
-    - T
-    - M
-    - T
-  structural_checks: []
+      object: circle
+      points:
+      - M
+      - T
   required_labels:
   - M
   - T
@@ -4491,14 +4505,15 @@
   - circle
   - radius
   prompt: Draw a circle centered at M with radius 7. Mark a point T on the circle. Label both points.
-  expected_properties:
-  - name: T_on_circle
-    type: point_on_circle
+  expected_properties: []
+  structural_checks:
+  - name: circle_about_M_through_T
+    type: object_exists
     args:
-    - T
-    - M
-    - T
-  structural_checks: []
+      object: circle
+      points:
+      - M
+      - T
   required_labels:
   - M
   - T
@@ -4739,14 +4754,15 @@
   - circle
   - radius
   prompt: Sketch a circle centered at K with radius 3. Mark a point B on the circle. Label both points.
-  expected_properties:
-  - name: B_on_circle
-    type: point_on_circle
+  expected_properties: []
+  structural_checks:
+  - name: circle_about_K_through_B
+    type: object_exists
     args:
-    - B
-    - K
-    - B
-  structural_checks: []
+      object: circle
+      points:
+      - K
+      - B
   required_labels:
   - K
   - B
@@ -4988,14 +5004,15 @@
   - circle
   - radius
   prompt: Construct a circle centered at K with radius 4. Mark a point B on the circle. Label both points.
-  expected_properties:
-  - name: B_on_circle
-    type: point_on_circle
+  expected_properties: []
+  structural_checks:
+  - name: circle_about_K_through_B
+    type: object_exists
     args:
-    - B
-    - K
-    - B
-  structural_checks: []
+      object: circle
+      points:
+      - K
+      - B
   required_labels:
   - K
   - B
@@ -5237,14 +5254,15 @@
   - circle
   - radius
   prompt: Make a diagram of a circle centered at K with radius 5. Mark a point B on the circle. Label both points.
-  expected_properties:
-  - name: B_on_circle
-    type: point_on_circle
+  expected_properties: []
+  structural_checks:
+  - name: circle_about_K_through_B
+    type: object_exists
     args:
-    - B
-    - K
-    - B
-  structural_checks: []
+      object: circle
+      points:
+      - K
+      - B
   required_labels:
   - K
   - B
@@ -5485,14 +5503,15 @@
   - circle
   - radius
   prompt: Show a circle centered at K with radius 6. Mark a point B on the circle. Label both points.
-  expected_properties:
-  - name: B_on_circle
-    type: point_on_circle
+  expected_properties: []
+  structural_checks:
+  - name: circle_about_K_through_B
+    type: object_exists
     args:
-    - B
-    - K
-    - B
-  structural_checks: []
+      object: circle
+      points:
+      - K
+      - B
   required_labels:
   - K
   - B
@@ -5734,14 +5753,15 @@
   - circle
   - radius
   prompt: Create a diagram showing a circle centered at K with radius 7. Mark a point B on the circle. Label both points.
-  expected_properties:
-  - name: B_on_circle
-    type: point_on_circle
+  expected_properties: []
+  structural_checks:
+  - name: circle_about_K_through_B
+    type: object_exists
     args:
-    - B
-    - K
-    - B
-  structural_checks: []
+      object: circle
+      points:
+      - K
+      - B
   required_labels:
   - K
   - B
@@ -5983,14 +6003,15 @@
   - circle
   - radius
   prompt: I need a drawing of a circle centered at O with radius 3. Mark a point T on the circle. Label both points.
-  expected_properties:
-  - name: T_on_circle
-    type: point_on_circle
+  expected_properties: []
+  structural_checks:
+  - name: circle_about_O_through_T
+    type: object_exists
     args:
-    - T
-    - O
-    - T
-  structural_checks: []
+      object: circle
+      points:
+      - O
+      - T
   required_labels:
   - O
   - T
@@ -6231,14 +6252,15 @@
   - circle
   - radius
   prompt: Draw a circle centered at O with radius 4. Mark a point T on the circle. Label both points.
-  expected_properties:
-  - name: T_on_circle
-    type: point_on_circle
+  expected_properties: []
+  structural_checks:
+  - name: circle_about_O_through_T
+    type: object_exists
     args:
-    - T
-    - O
-    - T
-  structural_checks: []
+      object: circle
+      points:
+      - O
+      - T
   required_labels:
   - O
   - T
@@ -6479,14 +6501,15 @@
   - circle
   - radius
   prompt: Sketch a circle centered at O with radius 5. Mark a point T on the circle. Label both points.
-  expected_properties:
-  - name: T_on_circle
-    type: point_on_circle
+  expected_properties: []
+  structural_checks:
+  - name: circle_about_O_through_T
+    type: object_exists
     args:
-    - T
-    - O
-    - T
-  structural_checks: []
+      object: circle
+      points:
+      - O
+      - T
   required_labels:
   - O
   - T
@@ -6728,14 +6751,15 @@
   - circle
   - radius
   prompt: Construct a circle centered at O with radius 6. Mark a point T on the circle. Label both points.
-  expected_properties:
-  - name: T_on_circle
-    type: point_on_circle
+  expected_properties: []
+  structural_checks:
+  - name: circle_about_O_through_T
+    type: object_exists
     args:
-    - T
-    - O
-    - T
-  structural_checks: []
+      object: circle
+      points:
+      - O
+      - T
   required_labels:
   - O
   - T
@@ -7138,19 +7162,27 @@
   prompt: Draw a circle centered at O with radius 3. Mark two distinct points A and B on the circle and draw the chord AB.
     Label all three points.
   expected_properties:
-  - name: A_on_circle
-    type: point_on_circle
-    args:
-    - A
-    - O
-    - A
   - name: B_on_circle
     type: point_on_circle
     args:
     - B
     - O
     - A
-  structural_checks: []
+  structural_checks:
+  - name: circle_about_O_through_A
+    type: object_exists
+    args:
+      object: circle
+      points:
+      - O
+      - A
+  - name: chord_AB_drawn
+    type: object_exists
+    args:
+      object: segment
+      points:
+      - A
+      - B
   required_labels:
   - O
   - A
@@ -7498,19 +7530,27 @@
   prompt: Sketch a circle centered at O with radius 4. Mark two distinct points A and B on the circle and draw the chord AB.
     Label all three points.
   expected_properties:
-  - name: A_on_circle
-    type: point_on_circle
-    args:
-    - A
-    - O
-    - A
   - name: B_on_circle
     type: point_on_circle
     args:
     - B
     - O
     - A
-  structural_checks: []
+  structural_checks:
+  - name: circle_about_O_through_A
+    type: object_exists
+    args:
+      object: circle
+      points:
+      - O
+      - A
+  - name: chord_AB_drawn
+    type: object_exists
+    args:
+      object: segment
+      points:
+      - A
+      - B
   required_labels:
   - O
   - A
@@ -7858,19 +7898,27 @@
   prompt: Construct a circle centered at O with radius 5. Mark two distinct points A and B on the circle and draw the chord
     AB. Label all three points.
   expected_properties:
-  - name: A_on_circle
-    type: point_on_circle
-    args:
-    - A
-    - O
-    - A
   - name: B_on_circle
     type: point_on_circle
     args:
     - B
     - O
     - A
-  structural_checks: []
+  structural_checks:
+  - name: circle_about_O_through_A
+    type: object_exists
+    args:
+      object: circle
+      points:
+      - O
+      - A
+  - name: chord_AB_drawn
+    type: object_exists
+    args:
+      object: segment
+      points:
+      - A
+      - B
   required_labels:
   - O
   - A
@@ -8218,19 +8266,27 @@
   prompt: Make a diagram of a circle centered at C with radius 3. Mark two distinct points P and Q on the circle and draw
     the chord PQ. Label all three points.
   expected_properties:
-  - name: P_on_circle
-    type: point_on_circle
-    args:
-    - P
-    - C
-    - P
   - name: Q_on_circle
     type: point_on_circle
     args:
     - Q
     - C
     - P
-  structural_checks: []
+  structural_checks:
+  - name: circle_about_C_through_P
+    type: object_exists
+    args:
+      object: circle
+      points:
+      - C
+      - P
+  - name: chord_PQ_drawn
+    type: object_exists
+    args:
+      object: segment
+      points:
+      - P
+      - Q
   required_labels:
   - C
   - P
@@ -8577,19 +8633,27 @@
   prompt: Show a circle centered at C with radius 4. Mark two distinct points P and Q on the circle and draw the chord PQ.
     Label all three points.
   expected_properties:
-  - name: P_on_circle
-    type: point_on_circle
-    args:
-    - P
-    - C
-    - P
   - name: Q_on_circle
     type: point_on_circle
     args:
     - Q
     - C
     - P
-  structural_checks: []
+  structural_checks:
+  - name: circle_about_C_through_P
+    type: object_exists
+    args:
+      object: circle
+      points:
+      - C
+      - P
+  - name: chord_PQ_drawn
+    type: object_exists
+    args:
+      object: segment
+      points:
+      - P
+      - Q
   required_labels:
   - C
   - P
@@ -8937,19 +9001,27 @@
   prompt: Create a diagram showing a circle centered at C with radius 5. Mark two distinct points P and Q on the circle and
     draw the chord PQ. Label all three points.
   expected_properties:
-  - name: P_on_circle
-    type: point_on_circle
-    args:
-    - P
-    - C
-    - P
   - name: Q_on_circle
     type: point_on_circle
     args:
     - Q
     - C
     - P
-  structural_checks: []
+  structural_checks:
+  - name: circle_about_C_through_P
+    type: object_exists
+    args:
+      object: circle
+      points:
+      - C
+      - P
+  - name: chord_PQ_drawn
+    type: object_exists
+    args:
+      object: segment
+      points:
+      - P
+      - Q
   required_labels:
   - C
   - P
@@ -9297,19 +9369,27 @@
   prompt: I need a drawing of a circle centered at M with radius 3. Mark two distinct points X and Y on the circle and draw
     the chord XY. Label all three points.
   expected_properties:
-  - name: X_on_circle
-    type: point_on_circle
-    args:
-    - X
-    - M
-    - X
   - name: Y_on_circle
     type: point_on_circle
     args:
     - Y
     - M
     - X
-  structural_checks: []
+  structural_checks:
+  - name: circle_about_M_through_X
+    type: object_exists
+    args:
+      object: circle
+      points:
+      - M
+      - X
+  - name: chord_XY_drawn
+    type: object_exists
+    args:
+      object: segment
+      points:
+      - X
+      - Y
   required_labels:
   - M
   - X
@@ -9656,19 +9736,27 @@
   prompt: Draw a circle centered at M with radius 4. Mark two distinct points X and Y on the circle and draw the chord XY.
     Label all three points.
   expected_properties:
-  - name: X_on_circle
-    type: point_on_circle
-    args:
-    - X
-    - M
-    - X
   - name: Y_on_circle
     type: point_on_circle
     args:
     - Y
     - M
     - X
-  structural_checks: []
+  structural_checks:
+  - name: circle_about_M_through_X
+    type: object_exists
+    args:
+      object: circle
+      points:
+      - M
+      - X
+  - name: chord_XY_drawn
+    type: object_exists
+    args:
+      object: segment
+      points:
+      - X
+      - Y
   required_labels:
   - M
   - X
@@ -10016,19 +10104,27 @@
   prompt: Sketch a circle centered at M with radius 5. Mark two distinct points X and Y on the circle and draw the chord XY.
     Label all three points.
   expected_properties:
-  - name: X_on_circle
-    type: point_on_circle
-    args:
-    - X
-    - M
-    - X
   - name: Y_on_circle
     type: point_on_circle
     args:
     - Y
     - M
     - X
-  structural_checks: []
+  structural_checks:
+  - name: circle_about_M_through_X
+    type: object_exists
+    args:
+      object: circle
+      points:
+      - M
+      - X
+  - name: chord_XY_drawn
+    type: object_exists
+    args:
+      object: segment
+      points:
+      - X
+      - Y
   required_labels:
   - M
   - X
@@ -10376,19 +10472,27 @@
   prompt: Construct a circle centered at O with radius 3. Mark two distinct points R and S on the circle and draw the chord
     RS. Label all three points.
   expected_properties:
-  - name: R_on_circle
-    type: point_on_circle
-    args:
-    - R
-    - O
-    - R
   - name: S_on_circle
     type: point_on_circle
     args:
     - S
     - O
     - R
-  structural_checks: []
+  structural_checks:
+  - name: circle_about_O_through_R
+    type: object_exists
+    args:
+      object: circle
+      points:
+      - O
+      - R
+  - name: chord_RS_drawn
+    type: object_exists
+    args:
+      object: segment
+      points:
+      - R
+      - S
   required_labels:
   - O
   - R
@@ -10736,19 +10840,27 @@
   prompt: Make a diagram of a circle centered at O with radius 4. Mark two distinct points R and S on the circle and draw
     the chord RS. Label all three points.
   expected_properties:
-  - name: R_on_circle
-    type: point_on_circle
-    args:
-    - R
-    - O
-    - R
   - name: S_on_circle
     type: point_on_circle
     args:
     - S
     - O
     - R
-  structural_checks: []
+  structural_checks:
+  - name: circle_about_O_through_R
+    type: object_exists
+    args:
+      object: circle
+      points:
+      - O
+      - R
+  - name: chord_RS_drawn
+    type: object_exists
+    args:
+      object: segment
+      points:
+      - R
+      - S
   required_labels:
   - O
   - R
@@ -11095,19 +11207,27 @@
   prompt: Show a circle centered at O with radius 5. Mark two distinct points R and S on the circle and draw the chord RS.
     Label all three points.
   expected_properties:
-  - name: R_on_circle
-    type: point_on_circle
-    args:
-    - R
-    - O
-    - R
   - name: S_on_circle
     type: point_on_circle
     args:
     - S
     - O
     - R
-  structural_checks: []
+  structural_checks:
+  - name: circle_about_O_through_R
+    type: object_exists
+    args:
+      object: circle
+      points:
+      - O
+      - R
+  - name: chord_RS_drawn
+    type: object_exists
+    args:
+      object: segment
+      points:
+      - R
+      - S
   required_labels:
   - O
   - R
@@ -11455,19 +11575,27 @@
   prompt: Create a diagram showing a circle centered at K with radius 3. Mark two distinct points U and V on the circle and
     draw the chord UV. Label all three points.
   expected_properties:
-  - name: U_on_circle
-    type: point_on_circle
-    args:
-    - U
-    - K
-    - U
   - name: V_on_circle
     type: point_on_circle
     args:
     - V
     - K
     - U
-  structural_checks: []
+  structural_checks:
+  - name: circle_about_K_through_U
+    type: object_exists
+    args:
+      object: circle
+      points:
+      - K
+      - U
+  - name: chord_UV_drawn
+    type: object_exists
+    args:
+      object: segment
+      points:
+      - U
+      - V
   required_labels:
   - K
   - U
@@ -11815,19 +11943,27 @@
   prompt: I need a drawing of a circle centered at K with radius 4. Mark two distinct points U and V on the circle and draw
     the chord UV. Label all three points.
   expected_properties:
-  - name: U_on_circle
-    type: point_on_circle
-    args:
-    - U
-    - K
-    - U
   - name: V_on_circle
     type: point_on_circle
     args:
     - V
     - K
     - U
-  structural_checks: []
+  structural_checks:
+  - name: circle_about_K_through_U
+    type: object_exists
+    args:
+      object: circle
+      points:
+      - K
+      - U
+  - name: chord_UV_drawn
+    type: object_exists
+    args:
+      object: segment
+      points:
+      - U
+      - V
   required_labels:
   - K
   - U
@@ -12174,19 +12310,27 @@
   prompt: Draw a circle centered at K with radius 5. Mark two distinct points U and V on the circle and draw the chord UV.
     Label all three points.
   expected_properties:
-  - name: U_on_circle
-    type: point_on_circle
-    args:
-    - U
-    - K
-    - U
   - name: V_on_circle
     type: point_on_circle
     args:
     - V
     - K
     - U
-  structural_checks: []
+  structural_checks:
+  - name: circle_about_K_through_U
+    type: object_exists
+    args:
+      object: circle
+      points:
+      - K
+      - U
+  - name: chord_UV_drawn
+    type: object_exists
+    args:
+      object: segment
+      points:
+      - U
+      - V
   required_labels:
   - K
   - U
@@ -14214,15 +14358,13 @@
     - U
     - R
     - S
-  - name: corresponding_angles_equal
-    type: angle_equal
+  - name: transversal_makes_40_degrees
+    type: line_angle
     args:
-    - - P
-      - T
-      - U
-    - - R
-      - U
-      - T
+    - P
+    - T
+    - U
+    - 40
   structural_checks: []
   required_labels:
   - P
@@ -14786,15 +14928,13 @@
     - U
     - R
     - S
-  - name: corresponding_angles_equal
-    type: angle_equal
+  - name: transversal_makes_55_degrees
+    type: line_angle
     args:
-    - - P
-      - T
-      - U
-    - - R
-      - U
-      - T
+    - P
+    - T
+    - U
+    - 55
   structural_checks: []
   required_labels:
   - P
@@ -15358,15 +15498,13 @@
     - U
     - R
     - S
-  - name: corresponding_angles_equal
-    type: angle_equal
+  - name: transversal_makes_65_degrees
+    type: line_angle
     args:
-    - - P
-      - T
-      - U
-    - - R
-      - U
-      - T
+    - P
+    - T
+    - U
+    - 65
   structural_checks: []
   required_labels:
   - P
@@ -15931,15 +16069,13 @@
     - U
     - R
     - S
-  - name: corresponding_angles_equal
-    type: angle_equal
+  - name: transversal_makes_75_degrees
+    type: line_angle
     args:
-    - - P
-      - T
-      - U
-    - - R
-      - U
-      - T
+    - P
+    - T
+    - U
+    - 75
   structural_checks: []
   required_labels:
   - P
@@ -16503,15 +16639,13 @@
     - F
     - C
     - D
-  - name: corresponding_angles_equal
-    type: angle_equal
+  - name: transversal_makes_40_degrees
+    type: line_angle
     args:
-    - - A
-      - E
-      - F
-    - - C
-      - F
-      - E
+    - A
+    - E
+    - F
+    - 40
   structural_checks: []
   required_labels:
   - A
@@ -17076,15 +17210,13 @@
     - F
     - C
     - D
-  - name: corresponding_angles_equal
-    type: angle_equal
+  - name: transversal_makes_55_degrees
+    type: line_angle
     args:
-    - - A
-      - E
-      - F
-    - - C
-      - F
-      - E
+    - A
+    - E
+    - F
+    - 55
   structural_checks: []
   required_labels:
   - A
@@ -17650,15 +17782,13 @@
     - F
     - C
     - D
-  - name: corresponding_angles_equal
-    type: angle_equal
+  - name: transversal_makes_65_degrees
+    type: line_angle
     args:
-    - - A
-      - E
-      - F
-    - - C
-      - F
-      - E
+    - A
+    - E
+    - F
+    - 65
   structural_checks: []
   required_labels:
   - A
@@ -18222,15 +18352,13 @@
     - F
     - C
     - D
-  - name: corresponding_angles_equal
-    type: angle_equal
+  - name: transversal_makes_75_degrees
+    type: line_angle
     args:
-    - - A
-      - E
-      - F
-    - - C
-      - F
-      - E
+    - A
+    - E
+    - F
+    - 75
   structural_checks: []
   required_labels:
   - A
@@ -18794,15 +18922,13 @@
     - O
     - L
     - M
-  - name: corresponding_angles_equal
-    type: angle_equal
+  - name: transversal_makes_40_degrees
+    type: line_angle
     args:
-    - - J
-      - N
-      - O
-    - - L
-      - O
-      - N
+    - J
+    - N
+    - O
+    - 40
   structural_checks: []
   required_labels:
   - J
@@ -19366,15 +19492,13 @@
     - O
     - L
     - M
-  - name: corresponding_angles_equal
-    type: angle_equal
+  - name: transversal_makes_55_degrees
+    type: line_angle
     args:
-    - - J
-      - N
-      - O
-    - - L
-      - O
-      - N
+    - J
+    - N
+    - O
+    - 55
   structural_checks: []
   required_labels:
   - J
@@ -19939,15 +20063,13 @@
     - O
     - L
     - M
-  - name: corresponding_angles_equal
-    type: angle_equal
+  - name: transversal_makes_65_degrees
+    type: line_angle
     args:
-    - - J
-      - N
-      - O
-    - - L
-      - O
-      - N
+    - J
+    - N
+    - O
+    - 65
   structural_checks: []
   required_labels:
   - J
@@ -20511,15 +20633,13 @@
     - O
     - L
     - M
-  - name: corresponding_angles_equal
-    type: angle_equal
+  - name: transversal_makes_75_degrees
+    type: line_angle
     args:
-    - - J
-      - N
-      - O
-    - - L
-      - O
-      - N
+    - J
+    - N
+    - O
+    - 75
   structural_checks: []
   required_labels:
   - J
@@ -21084,15 +21204,13 @@
     - H
     - Y
     - Z
-  - name: corresponding_angles_equal
-    type: angle_equal
+  - name: transversal_makes_40_degrees
+    type: line_angle
     args:
-    - - W
-      - G
-      - H
-    - - Y
-      - H
-      - G
+    - W
+    - G
+    - H
+    - 40
   structural_checks: []
   required_labels:
   - W
@@ -21605,15 +21723,13 @@
     - H
     - Y
     - Z
-  - name: corresponding_angles_equal
-    type: angle_equal
+  - name: transversal_makes_55_degrees
+    type: line_angle
     args:
-    - - W
-      - G
-      - H
-    - - Y
-      - H
-      - G
+    - W
+    - G
+    - H
+    - 55
   structural_checks: []
   required_labels:
   - W
@@ -22125,15 +22241,13 @@
     - H
     - Y
     - Z
-  - name: corresponding_angles_equal
-    type: angle_equal
+  - name: transversal_makes_65_degrees
+    type: line_angle
     args:
-    - - W
-      - G
-      - H
-    - - Y
-      - H
-      - G
+    - W
+    - G
+    - H
+    - 65
   structural_checks: []
   required_labels:
   - W
@@ -22645,15 +22759,13 @@
     - H
     - Y
     - Z
-  - name: corresponding_angles_equal
-    type: angle_equal
+  - name: transversal_makes_75_degrees
+    type: line_angle
     args:
-    - - W
-      - G
-      - H
-    - - Y
-      - H
-      - G
+    - W
+    - G
+    - H
+    - 75
   structural_checks: []
   required_labels:
   - W

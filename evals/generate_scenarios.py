@@ -141,6 +141,7 @@ def _scenario(
     required_labels: list[str],
     expected_properties: list[dict],
     required_entities: list[dict] | None = None,
+    structural_checks: list[dict] | None = None,
 ) -> dict:
     s: dict = {
         "id": id,
@@ -152,6 +153,8 @@ def _scenario(
     }
     if required_entities:
         s["required_entities"] = required_entities
+    if structural_checks:
+        s["structural_checks"] = structural_checks
     return s
 
 
@@ -383,9 +386,11 @@ def t1_circle_with_point() -> Iterator[dict]:
                 ),
                 required_labels=[o, p],
                 required_entities=[{"type": "circle"}],
-                expected_properties=[
-                    {"name": f"{p}_on_circle", "type": "point_on_circle",
-                     "args": [p, o, p]},
+                expected_properties=[],
+                # a circle centred on o that reaches p (point_on_circle [p, o, p] was true of every figure)
+                structural_checks=[
+                    {"name": f"circle_about_{o}_through_{p}", "type": "object_exists",
+                     "args": {"object": "circle", "points": [o, p]}},
                 ],
             )
             idx += 1
@@ -657,10 +662,14 @@ def t2_chord_in_circle() -> Iterator[dict]:
                 required_labels=[o, p, q],
                 required_entities=[{"type": "circle"}],
                 expected_properties=[
-                    {"name": f"{p}_on_circle", "type": "point_on_circle",
-                     "args": [p, o, p]},
                     {"name": f"{q}_on_circle", "type": "point_on_circle",
                      "args": [q, o, p]},
+                ],
+                structural_checks=[
+                    {"name": f"circle_about_{o}_through_{p}", "type": "object_exists",
+                     "args": {"object": "circle", "points": [o, p]}},
+                    {"name": f"chord_{p}{q}_drawn", "type": "object_exists",
+                     "args": {"object": "segment", "points": [p, q]}},
                 ],
             )
             idx += 1
@@ -809,8 +818,11 @@ def t3_parallel_lines_transversal() -> Iterator[dict]:
                      "args": [t, p, q]},
                     {"name": f"{u}_on_second_line", "type": "point_on_line",
                      "args": [u, r, s]},
-                    {"name": "corresponding_angles_equal", "type": "angle_equal",
-                     "args": [[p, t, u], [r, u, t]]},
+                    # Not an angle_equal of a named pair: which pair is equal depends on which way the
+                    # model labels the second line. With the lines parallel and T, U on them, one
+                    # angle fixes all eight (line_angle accepts the angle or its supplement).
+                    {"name": f"transversal_makes_{ang}_degrees", "type": "line_angle",
+                     "args": [p, t, u, ang]},
                 ],
             )
             idx += 1
