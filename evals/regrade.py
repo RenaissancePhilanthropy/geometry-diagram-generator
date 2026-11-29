@@ -147,6 +147,23 @@ def _recompute_structural(rec: dict, scenario: dict | None) -> dict | None:
     return _run_structural_checks(defs, diagram_ir, rec.get("tikz_code"), variable_ids=rec.get("variable_ids"))
 
 
+# tikz_checks keys that are not properties of the scenario (the label and entity checks).
+_TIKZ_NON_PROPERTY_KEYS = frozenset({"required_labels", "forbidden_labels", "required_entities"})
+
+
+def _forget_removed_checks(rec: dict, scenario: dict) -> None:
+    """Drop the recorded result of a property the scenario no longer has. A record keeps the verdicts
+    its run stored; once the scenario has dropped or renamed a property, that stored verdict is not
+    graded any more (it would otherwise fail the gate on a check nobody defines)."""
+    names = {p.get("name") for p in scenario.get("expected_properties") or []}
+    if isinstance(rec.get("sympy_property_checks"), list):
+        rec["sympy_property_checks"] = [r for r in rec["sympy_property_checks"] if r.get("name") in names]
+    if isinstance(rec.get("tikz_checks"), dict):
+        rec["tikz_checks"] = {
+            k: v for k, v in rec["tikz_checks"].items() if k in names or k in _TIKZ_NON_PROPERTY_KEYS
+        }
+
+
 def _regrade_record(
     rec: dict, scenario: dict | None, *, recompute_properties: bool = True, gate_properties: bool = True,
 ) -> tuple[dict, str]:
@@ -177,6 +194,8 @@ def _regrade_record(
             (scenario.get("prompt") or "").split()):
         rec["regrade_prompt_drift"] = True  # graded against a scenario whose prompt has changed since
 
+    if scenario is not None:
+        _forget_removed_checks(rec, scenario)
     drop_unevaluable_tikz_twins(rec, SUPPORTED_PROPERTY_TYPES)
     old_gate = rec.get("gate_status")
     finalize_gate_status(rec, (scenario or {}).get("fail_on_warnings") or [], gate_properties)

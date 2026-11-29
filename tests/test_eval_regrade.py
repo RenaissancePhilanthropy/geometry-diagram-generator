@@ -227,3 +227,18 @@ def test_structural_checks_of_a_stale_figure_are_skipped_not_failed():
     new, _ = _regrade_record(rec, {**_scenario(), "structural_checks": [check]})
     assert new["structural_checks"]["c"]["stale"] and new["structural_checks"]["c"]["passed"] is None
     assert new["regrade_stale"] is True and new["gate_status"] == "soft_pass"
+
+
+def test_a_property_the_scenario_no_longer_has_is_not_graded_from_the_stored_result():
+    """Once a scenario drops (or renames) a property, the verdict the run stored for it must not keep
+    failing the regraded record: regrade used to keep it whenever no property was left to recompute."""
+    rec = _record(
+        sympy_property_checks=[{"name": "gone", "type": "midpoint", "passed": False, "message": "old"}],
+        tikz_code="x", tikz_checks={"gone": {"passed": False, "type": "midpoint"}, "required_labels": {"passed": True}},
+        gate_status="fail", gate_failures=["property:gone", "gone"],
+    )
+    new, _ = _regrade_record(rec, {"id": "s", "prompt": "p", "expected_properties": []})
+    assert new["sympy_property_checks"] == [] and set(new["tikz_checks"]) == {"required_labels"}
+    assert new["gate_failures"] == [] and new["gate_status"] == "pass"
+    kept, _ = _regrade_record(rec, _scenario({"name": "gone", "type": "midpoint", "args": ["M", "A", "B"]}))
+    assert "gone" in kept["tikz_checks"]                        # a property the scenario still has is kept
