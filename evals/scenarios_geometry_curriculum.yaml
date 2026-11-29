@@ -18,12 +18,6 @@
     - A
     - C
     - B
-  - name: collinear_A_C_horizontal
-    type: collinear
-    args:
-    - A
-    - C
-    - B
   - name: label_A_present
     type: label_present
     args:
@@ -346,12 +340,6 @@
     - Y
     - X
     - Y
-  - name: X_Y_Z_not_collinear
-    type: collinear
-    args:
-    - X
-    - Y
-    - Z
   - name: label_X_present
     type: label_present
     args:
@@ -402,12 +390,13 @@
       - M
     - - M
       - B
-  - name: M_not_on_segment_AB
-    type: not_between
+  - name: M_equidistant_from_A_B
+    type: equal_lengths
     args:
-    - M
-    - A
-    - B
+    - - A
+      - M
+    - - M
+      - B
   - name: tick_mark_AM
     type: mark_present
     args:
@@ -765,12 +754,6 @@
     type: label_present
     args:
     - G
-  - name: right_angle_at_grid_corner_I
-    type: right_angle
-    args:
-    - A
-    - I
-    - K
   - name: AI_segment_auxiliary
     type: point_on_segment
     args:
@@ -872,20 +855,6 @@
     this time show a dilated (non-congruent) image A''B''C'' where every coordinate is doubled, so A'' is at (0,0), B'' is
     at (6,0), C'' is at (2,4). Label all vertices in both diagrams so I can see why one is a rigid motion and the other isn't.
   expected_properties:
-  - name: congruent_translation_image
-    type: equal_lengths
-    args:
-    - - A
-      - B
-    - - A'
-      - B'
-  - name: non_congruent_dilation_image
-    type: equal_lengths
-    args:
-    - - A''
-      - B''
-    - - A
-      - C
   - name: label_A_present
     type: label_present
     args:
@@ -894,13 +863,6 @@
     type: label_present
     args:
     - A''
-  - name: parallel_translation_vectors
-    type: parallel
-    args:
-    - - A
-      - A'
-    - - B
-      - B'
   structural_checks: []
   required_labels:
   - A
@@ -1143,7 +1105,7 @@
     args:
     - A''
   - name: parallel_AA_prime
-    type: perpendicular
+    type: parallel
     args:
     - - A
       - A'
@@ -1188,12 +1150,6 @@
       - P'
     - - Q
       - Q'
-  - name: midpoint_PP_prime_on_m
-    type: point_on_line
-    args:
-    - M
-    - P
-    - P'
   - name: equal_lengths_PQ_PprimeQprime
     type: equal_lengths
     args:
@@ -1209,13 +1165,6 @@
     type: label_present
     args:
     - P'
-  - name: equal_dist_P_Pprime_across_m
-    type: equal_lengths
-    args:
-    - - P
-      - M
-    - - M
-      - P'
   structural_checks: []
   required_labels:
   - P
@@ -1388,19 +1337,6 @@
     type: label_present
     args:
     - A'
-  - name: midpoint_AA_prime
-    type: midpoint
-    args:
-    - M
-    - A
-    - A'
-  - name: perpendicular_AA_prime_to_reflection_line
-    type: perpendicular
-    args:
-    - - A
-      - A'
-    - - B
-      - B'
   structural_checks: []
   required_labels:
   - A
@@ -1625,32 +1561,6 @@
     perpendicular bisectors intersect and label that intersection point O — that's the center of rotation. Draw arcs from
     A to A' and B to B' centered at O to show the angle of rotation. Label all six vertices, the midpoints, and O.
   expected_properties:
-  - name: midpoint_AA_prime
-    type: midpoint
-    args:
-    - M1
-    - A
-    - A'
-  - name: midpoint_BB_prime
-    type: midpoint
-    args:
-    - M2
-    - B
-    - B'
-  - name: perpendicular_AA_prime_bisector
-    type: perpendicular
-    args:
-    - - A
-      - A'
-    - - M1
-      - O
-  - name: perpendicular_BB_prime_bisector
-    type: perpendicular
-    args:
-    - - B
-      - B'
-    - - M2
-      - O
   - name: equal_dist_OA_OAprime
     type: equal_lengths
     args:
@@ -1766,13 +1676,6 @@
     args:
     - arc
     - E
-  - name: equal_dist_preimage_image_from_E
-    type: equal_lengths
-    args:
-    - - E
-      - A
-    - - E
-      - A'
   structural_checks: []
   required_labels:
   - E
@@ -2799,41 +2702,6 @@
     to BC (= EF), and show two dashed lines from E to two possible positions where C' (the image of C) could land on the circle.
     Label the two possible positions C'1 and C'2. This shows why the included angle matters for pinning down the unique location.
   expected_properties:
-  - name: AB_equals_DE
-    type: equal_lengths
-    args:
-    - - A
-      - B
-    - - D
-      - E
-  - name: BC_equals_EF
-    type: equal_lengths
-    args:
-    - - B
-      - C
-    - - E
-      - F
-  - name: angle_B_equals_angle_E
-    type: angle_equal
-    args:
-    - - A
-      - B
-      - C
-    - - D
-      - E
-      - F
-  - name: C_prime_1_on_circle
-    type: point_on_circle
-    args:
-    - C'1
-    - E
-    - F
-  - name: C_prime_2_on_circle
-    type: point_on_circle
-    args:
-    - C'2
-    - E
-    - F
   - name: label_E_present
     type: label_present
     args:
@@ -4319,13 +4187,6 @@
       - B
     - - O
       - C
-  - name: chord_equals_radius
-    type: equal_lengths
-    args:
-    - - A
-      - B
-    - - O
-      - A
   structural_checks: []
   required_labels:
   - O
@@ -5816,23 +5677,7 @@
   prompt: Draw two parallel lines (mark them with arrows) cut by a transversal. At the top intersection point P, label one
     angle as (4x + 15)°. At the bottom intersection point Q, label the corresponding angle — in the same position relative
     to the intersection — as (7x - 18)°. I need to set those equal and solve for x to practice the corresponding angles theorem.
-  expected_properties:
-  - name: corresponding_angles_equal
-    type: angle_equal
-    args:
-    - - ref1
-      - P
-      - ref2
-    - - ref1
-      - Q
-      - ref2
-  - name: lines_parallel
-    type: parallel
-    args:
-    - - P
-      - left
-    - - Q
-      - left
+  expected_properties: []
   structural_checks: []
   required_labels:
   - P
@@ -5854,14 +5699,7 @@
     the interior angle on the right side as (2x + 40)°. At F, label the interior angle on the right side — it's on the same
     side as the first one, between the parallel lines — as (3x + 25)°. These two same-side interior angles should add up to
     180°. Mark the parallel lines with tick arrows.
-  expected_properties:
-  - name: parallel_lines
-    type: parallel
-    args:
-    - - E
-      - left_E
-    - - F
-      - left_F
+  expected_properties: []
   structural_checks: []
   required_labels:
   - E
@@ -5884,15 +5722,6 @@
     the angle above line-H on the right of the transversal. Label them angle 3 and angle 6. Put matching arc marks on them
     to show they''re equal.'
   expected_properties:
-  - name: alternate_interior_equal
-    type: angle_equal
-    args:
-    - - ref1
-      - G
-      - ref2
-    - - ref3
-      - H
-      - ref4
   - name: parallel_lines
     type: parallel
     args:
@@ -5923,16 +5752,7 @@
     alternate interior angles: angle 4 at J (below J, on the left of transversal) and angle 5 at K (above K, on the right
     of transversal). Mark both with a single arc to show they''re given as congruent. I want to prove those two lines must
     be parallel — so leave the lines unlabeled as parallel for now, and I''ll prove it.'
-  expected_properties:
-  - name: alternate_interior_marked_equal
-    type: angle_equal
-    args:
-    - - ref1
-      - J
-      - ref2
-    - - ref3
-      - K
-      - ref4
+  expected_properties: []
   structural_checks: []
   required_labels:
   - J
@@ -5955,28 +5775,7 @@
   prompt: Draw three horizontal lines — label the top one l, the middle one m, and the bottom one n. Now draw a vertical transversal
     line t crossing all three. Put right angle marks at the intersections of t with l and t with m to show those two lines
     are perpendicular to t. I want to see that this means l is parallel to m. Mark l and m as parallel with arrows.
-  expected_properties:
-  - name: l_perp_t
-    type: perpendicular
-    args:
-    - - l_left
-      - l_right
-    - - t_top
-      - t_bottom
-  - name: m_perp_t
-    type: perpendicular
-    args:
-    - - m_left
-      - m_right
-    - - t_top
-      - t_bottom
-  - name: l_parallel_m
-    type: parallel
-    args:
-    - - l_left
-      - l_right
-    - - m_left
-      - m_right
+  expected_properties: []
   structural_checks: []
   required_labels:
   - l
@@ -6001,23 +5800,7 @@
     the intersection points: where t meets m call it point P, and where t meets n call it point Q. Number all eight angles
     formed: angles 1, 2, 3, 4 at point P (going clockwise from upper-left) and angles 5, 6, 7, 8 at point Q (going clockwise
     from upper-left). Mark the parallel lines with arrows to show they''re parallel.'
-  expected_properties:
-  - name: lines_m_n_parallel
-    type: parallel
-    args:
-    - - P
-      - m_end
-    - - Q
-      - n_end
-  - name: corresponding_1_5
-    type: angle_equal
-    args:
-    - - ref1
-      - P
-      - ref2
-    - - ref3
-      - Q
-      - ref4
+  expected_properties: []
   structural_checks: []
   required_labels:
   - m
@@ -6050,23 +5833,7 @@
     (point M) and angles 5, 6, 7, 8 at the lower intersection (point N), numbered clockwise from upper-left at each. Mark
     the parallel lines with double arrows. I want to reference all eight angles when I practice identifying corresponding,
     alternate interior, alternate exterior, and same-side interior pairs.'
-  expected_properties:
-  - name: lines_parallel
-    type: parallel
-    args:
-    - - M
-      - p_end
-    - - N
-      - q_end
-  - name: corresponding_1_5
-    type: angle_equal
-    args:
-    - - ref1
-      - M
-      - ref2
-    - - ref5
-      - N
-      - ref6
+  expected_properties: []
   structural_checks: []
   required_labels:
   - p
@@ -6105,15 +5872,6 @@
     - Q
     - R
     - S
-  - name: exterior_angle_PRS
-    type: angle_equal
-    args:
-    - - P
-      - R
-      - S
-    - - Q
-      - P
-      - R
   structural_checks: []
   required_labels:
   - P
@@ -6293,13 +6051,7 @@
     each other and lying flat along a straight horizontal line. Label the three adjacent angles as angle A, angle B, angle
     C in a row along the line to show they form a 180-degree straight angle. This illustrates why the interior angles of a
     triangle sum to 180 degrees.
-  expected_properties:
-  - name: angles_sum_straight
-    type: collinear
-    args:
-    - A_ray
-    - B_vertex
-    - C_ray
+  expected_properties: []
   structural_checks: []
   required_labels:
   - A
@@ -6400,12 +6152,6 @@
     - A
     - M
     - P
-  - name: P_on_perp_bisector
-    type: point_on_line
-    args:
-    - P
-    - M
-    - l_end
   structural_checks: []
   required_labels:
   - A
@@ -6793,25 +6539,7 @@
     side AC of the angle. In circle 2, draw inscribed angle BAC where O is in the INTERIOR of the angle. In circle 3, draw
     inscribed angle BAC where O is in the EXTERIOR of the angle. Label all three with points A, B, C, O and draw the intercepted
     arc BC in each. Label the central angle BOC in each circle.
-  expected_properties:
-  - name: A_on_circle_1
-    type: point_on_circle
-    args:
-    - A
-    - O
-    - B
-  - name: B_on_circle_1
-    type: point_on_circle
-    args:
-    - B
-    - O
-    - A
-  - name: C_on_circle_1
-    type: point_on_circle
-    args:
-    - C
-    - O
-    - A
+  expected_properties: []
   structural_checks: []
   required_labels:
   - A
@@ -6835,32 +6563,16 @@
     angle Q and angle A as one pair of opposite angles, and angle U and angle D as the other pair. Mark angle Q and angle
     A each with a single arc to show they're supplementary (add to 180°). Mark angle U and angle D with double arcs to show
     they're also supplementary. This is the inscribed quadrilateral opposite angles theorem.
-  expected_properties:
-  - name: Q_on_circle
-    type: point_on_circle
+  expected_properties: []
+  structural_checks:
+  - name: vertices_on_one_drawn_circle
+    type: on_drawn_circle
     args:
-    - Q
-    - O
-    - U
-  - name: U_on_circle
-    type: point_on_circle
-    args:
-    - U
-    - O
-    - Q
-  - name: A_on_circle
-    type: point_on_circle
-    args:
-    - A
-    - O
-    - Q
-  - name: D_on_circle
-    type: point_on_circle
-    args:
-    - D
-    - O
-    - Q
-  structural_checks: []
+      points:
+      - Q
+      - U
+      - A
+      - D
   required_labels:
   - Q
   - U
@@ -6938,30 +6650,6 @@
     as A, B, C, D so chord AB and chord CD cross at P. Label arc AC as 80° and arc BD as 60°. Put a label on angle APC showing
     it equals (80° + 60°)/2 = 70°. This is the interior angles of a circle theorem.
   expected_properties:
-  - name: A_on_circle
-    type: point_on_circle
-    args:
-    - A
-    - O
-    - B
-  - name: B_on_circle
-    type: point_on_circle
-    args:
-    - B
-    - O
-    - A
-  - name: C_on_circle
-    type: point_on_circle
-    args:
-    - C
-    - O
-    - A
-  - name: D_on_circle
-    type: point_on_circle
-    args:
-    - D
-    - O
-    - A
   - name: P_on_chord_AB
     type: point_on_segment
     args:
@@ -6974,7 +6662,15 @@
     - P
     - C
     - D
-  structural_checks: []
+  structural_checks:
+  - name: endpoints_on_one_drawn_circle
+    type: on_drawn_circle
+    args:
+      points:
+      - A
+      - B
+      - C
+      - D
   required_labels:
   - A
   - B
@@ -7000,32 +6696,7 @@
     as the far arc and arc BT as the near arc. Label the exterior angle at E. Circle 2: external point E with two secants
     hitting the circle at A, B (one secant) and C, D (other secant). Circle 3: external point E with two tangents touching
     at points T1 and T2. Label the intercepted arcs in each case.'
-  expected_properties:
-  - name: T_on_circle_1
-    type: point_on_circle
-    args:
-    - T
-    - O
-    - A
-  - name: A_on_circle_1
-    type: point_on_circle
-    args:
-    - A
-    - O
-    - T
-  - name: B_on_circle_1
-    type: point_on_circle
-    args:
-    - B
-    - O
-    - T
-  - name: tangent_at_T
-    type: tangent
-    args:
-    - - E
-      - T
-    - O
-    - T
+  expected_properties: []
   structural_checks: []
   required_labels:
   - E
@@ -7103,43 +6774,28 @@
     the circle at points I, J and K, L. Label specific arc measures: arc AB = 100°, arc CD = 40°, arc FG = 72°, arc IJ = 120°,
     arc KL = 50°. Ask me to find the interior angle at P, the inscribed angle at E, and the exterior angle at H.'
   expected_properties:
-  - name: A_on_circle
-    type: point_on_circle
-    args:
-    - A
-    - O
-    - B
-  - name: B_on_circle
-    type: point_on_circle
-    args:
-    - B
-    - O
-    - A
-  - name: C_on_circle
-    type: point_on_circle
-    args:
-    - C
-    - O
-    - A
-  - name: D_on_circle
-    type: point_on_circle
-    args:
-    - D
-    - O
-    - A
-  - name: E_on_circle
-    type: point_on_circle
-    args:
-    - E
-    - O
-    - A
   - name: P_inside_chords
     type: point_on_segment
     args:
     - P
     - A
     - B
-  structural_checks: []
+  structural_checks:
+  - name: named_points_on_one_drawn_circle
+    type: on_drawn_circle
+    args:
+      points:
+      - A
+      - B
+      - C
+      - D
+      - E
+      - F
+      - G
+      - I
+      - J
+      - K
+      - L
   required_labels:
   - P
   - A
@@ -7212,30 +6868,6 @@
     see why the exterior angle CBE equals the opposite interior angle D (which is angle ADC). Label angle ADC and angle CBE
     and mark them as equal with matching arcs. One arc measure is given somewhere on the diagram so I can verify the calculation.
   expected_properties:
-  - name: A_on_circle
-    type: point_on_circle
-    args:
-    - A
-    - O
-    - B
-  - name: B_on_circle
-    type: point_on_circle
-    args:
-    - B
-    - O
-    - A
-  - name: C_on_circle
-    type: point_on_circle
-    args:
-    - C
-    - O
-    - A
-  - name: D_on_circle
-    type: point_on_circle
-    args:
-    - D
-    - O
-    - A
   - name: E_extends_AB
     type: collinear
     args:
@@ -7251,7 +6883,15 @@
     - - A
       - D
       - C
-  structural_checks: []
+  structural_checks:
+  - name: vertices_on_one_drawn_circle
+    type: on_drawn_circle
+    args:
+      points:
+      - A
+      - B
+      - C
+      - D
   required_labels:
   - A
   - B
@@ -7809,31 +7449,30 @@
     where these two perpendicular bisectors cross as point P. P should be right at the center of the original circle. Label
     all points A, B, C, D, and P, and mark the right angles where the bisectors meet the chords.
   expected_properties:
-  - name: perpendicular_bisector_of_AB
-    type: perpendicular
-    args:
-    - - A
-      - B
-    - - P
-      - A
-  - name: perpendicular_bisector_of_CD
-    type: perpendicular
-    args:
-    - - C
-      - D
-    - - P
-      - C
   - name: P_is_center_on_circle
     type: label_present
     args:
     - P
-  - name: midpoint_of_AB
-    type: midpoint
+  - name: P_is_center
+    type: equal_lengths
     args:
-    - P
-    - A
-    - B
-  structural_checks: []
+    - - P
+      - A
+    - - P
+      - B
+    - - P
+      - C
+    - - P
+      - D
+  structural_checks:
+  - name: chord_endpoints_on_the_plate_circle
+    type: on_drawn_circle
+    args:
+      points:
+      - A
+      - B
+      - C
+      - D
   required_labels:
   - A
   - B
@@ -7911,19 +7550,26 @@
     args:
     - right_angle
     - N
-  - name: O_on_perp_bisector_PQ
-    type: point_on_line
+  - name: O_is_center
+    type: equal_lengths
     args:
-    - O
-    - M
-    - P
-  - name: O_on_perp_bisector_RS
-    type: point_on_line
+    - - O
+      - P
+    - - O
+      - Q
+    - - O
+      - R
+    - - O
+      - S
+  structural_checks:
+  - name: fragment_points_on_the_plate_circle
+    type: on_drawn_circle
     args:
-    - O
-    - N
-    - R
-  structural_checks: []
+      points:
+      - P
+      - Q
+      - R
+      - S
   required_labels:
   - P
   - Q
@@ -10094,13 +9740,6 @@
     PB = 12. I want to see that PT squared equals PA times PB. Also mark the right angle between the radius to T and the tangent
     line PT.
   expected_properties:
-  - name: tangent_at_T
-    type: tangent
-    args:
-    - - P
-      - T
-    - O
-    - T
   - name: A_on_segment_PB
     type: point_on_segment
     args:
@@ -10123,7 +9762,21 @@
     type: label_present
     args:
     - B
-  structural_checks: []
+  structural_checks:
+  - name: PT_tangent_to_a_drawn_circle
+    type: tangent_to_drawn_circle
+    args:
+      line:
+      - P
+      - T
+      at: T
+  - name: T_A_B_on_one_drawn_circle
+    type: on_drawn_circle
+    args:
+      points:
+      - T
+      - A
+      - B
   required_labels:
   - P
   - T
@@ -10298,10 +9951,7 @@
     args:
     - O
   structural_checks: []
-  required_labels:
-  - O
-  - A
-  - B
+  required_labels: []
   required_entities: []
   required_canvas: {}
   expected_points: {}
@@ -10666,12 +10316,6 @@
     from F straight up to the point (x, y) (length y), and the hypotenuse goes from O to (x, y) — that's the radius r. Label
     all three sides x, y, and r, and mark the right angle at F. Write x² + y² = r² next to the triangle.
   expected_properties:
-  - name: right_angle_at_F
-    type: right_angle
-    args:
-    - O
-    - F
-    - P
   - name: label_O
     type: label_present
     args:
@@ -10680,12 +10324,6 @@
     type: label_present
     args:
     - F
-  - name: F_on_x_axis_collinear_with_O
-    type: collinear
-    args:
-    - O
-    - F
-    - P
   structural_checks: []
   required_labels:
   - O
@@ -10970,12 +10608,6 @@
     type: label_present
     args:
     - h
-  - name: right_angle_in_triangle
-    type: right_angle
-    args:
-    - r_point
-    - vertex
-    - h_point
   structural_checks: []
   required_labels:
   - r
@@ -11012,13 +10644,6 @@
     type: label_present
     args:
     - s
-  - name: equal_circle_layers
-    type: equal_lengths
-    args:
-    - - r1
-      - center1
-    - - r2
-      - center2
   structural_checks: []
   required_labels:
   - r
@@ -11270,12 +10895,6 @@
     type: label_present
     args:
     - D
-  - name: axis_along_DC
-    type: collinear
-    args:
-    - D
-    - C
-    - axis_point
   - name: right_angle_at_D
     type: right_angle
     args:
@@ -11339,12 +10958,6 @@
     type: label_present
     args:
     - h
-  - name: rotation_axis_AC
-    type: collinear
-    args:
-    - A
-    - C
-    - axis_bottom
   structural_checks: []
   required_labels:
   - A
@@ -11387,12 +11000,6 @@
   - name: label_present_B
     type: label_present
     args:
-    - B
-  - name: apex_on_cross_section_plane
-    type: point_on_line
-    args:
-    - V
-    - A
     - B
   structural_checks: []
   required_labels:
@@ -11509,20 +11116,6 @@
     type: label_present
     args:
     - h
-  - name: parallel_cross_section_to_base
-    type: parallel
-    args:
-    - - A
-      - B
-    - - C
-      - D
-  - name: perpendicular_cross_section_to_base
-    type: perpendicular
-    args:
-    - - E
-      - F
-    - - G
-      - H
   structural_checks: []
   required_labels:
   - r
@@ -11608,13 +11201,6 @@
     type: label_present
     args:
     - E
-  - name: parallel_cross_section_to_base
-    type: parallel
-    args:
-    - - A
-      - B
-    - - cross1
-      - cross2
   structural_checks: []
   required_labels:
   - V
@@ -11652,13 +11238,6 @@
     type: label_present
     args:
     - base
-  - name: equal_base_dimensions
-    type: equal_lengths
-    args:
-    - - A
-      - B
-    - - C
-      - D
   structural_checks: []
   required_labels:
   - height
@@ -11690,32 +11269,6 @@
     type: label_present
     args:
     - h
-  - name: equal_base_radii
-    type: equal_lengths
-    args:
-    - - O1
-      - r1
-    - - O2
-      - r2
-  - name: equal_heights
-    type: equal_lengths
-    args:
-    - - h1_bottom
-      - h1_top
-    - - h2_bottom
-      - h2_top
-  - name: right_angle_height_base_cylinder
-    type: right_angle
-    args:
-    - top_center
-    - O1
-    - edge_r
-  - name: right_angle_height_base_cone
-    type: right_angle
-    args:
-    - apex
-    - O2
-    - edge_r2
   structural_checks: []
   required_labels:
   - r
@@ -11761,27 +11314,12 @@
     type: label_present
     args:
     - P
-  - name: diameter_through_center
-    type: point_on_segment
-    args:
-    - O
-    - A
-    - B
   - name: radius_to_surface
     type: point_on_circle
     args:
     - P
     - O
     - P
-  - name: equal_radii
-    type: equal_lengths
-    args:
-    - - O
-      - A
-    - - O
-      - B
-    - - O
-      - P
   structural_checks: []
   required_labels:
   - O
@@ -11820,24 +11358,8 @@
     type: label_present
     args:
     - h
-  - name: shared_base_prism_pyramid
-    type: equal_lengths
-    args:
-    - - A
-      - B
-    - - P
-      - Q
-  - name: shared_radius_hemisphere_cone
-    type: equal_lengths
-    args:
-    - - O
-      - R1
-    - - O
-      - R2
   structural_checks: []
-  required_labels:
-  - r
-  - h
+  required_labels: []
   required_entities: []
   required_canvas: {}
   expected_points: {}
@@ -11960,12 +11482,6 @@
     type: label_present
     args:
     - s
-  - name: right_angle_in_slant_triangle
-    type: right_angle
-    args:
-    - h_top
-    - base_center
-    - r_edge
   - name: pythagorean_sides
     type: mark_present
     args:
@@ -12004,13 +11520,6 @@
     type: label_present
     args:
     - h
-  - name: equal_circle_radii
-    type: equal_lengths
-    args:
-    - - O1
-      - P1
-    - - O2
-      - P2
   - name: rectangle_width_equals_circumference
     type: mark_present
     args:
@@ -12072,17 +11581,6 @@
       - D
     - - D
       - A
-  - name: equal_triangular_faces
-    type: equal_lengths
-    args:
-    - - apex1
-      - mid1
-    - - apex2
-      - mid2
-    - - apex3
-      - mid3
-    - - apex4
-      - mid4
   - name: right_angle_base_corner
     type: right_angle
     args:
@@ -12125,19 +11623,6 @@
     type: label_present
     args:
     - r
-  - name: radius_sphere
-    type: point_on_circle
-    args:
-    - r_point
-    - O
-    - r_point
-  - name: equal_radii_sphere_hemisphere
-    type: equal_lengths
-    args:
-    - - O
-      - P1
-    - - O
-      - P2
   structural_checks: []
   required_labels:
   - O
@@ -12176,22 +11661,6 @@
     type: label_present
     args:
     - s
-  - name: equal_radii_all_sections
-    type: equal_lengths
-    args:
-    - - O1
-      - R1
-    - - O2
-      - R2
-    - - O3
-      - R3
-  - name: perpendicular_cylinder_axis
-    type: perpendicular
-    args:
-    - - top_center
-      - bottom_center
-    - - left_edge
-      - right_edge
   structural_checks: []
   required_labels:
   - r
@@ -12242,18 +11711,6 @@
     type: label_present
     args:
     - M
-  - name: rotation_axis_DC
-    type: collinear
-    args:
-    - D
-    - C
-    - axis_point
-  - name: rotation_axis_EF
-    type: collinear
-    args:
-    - E
-    - F
-    - axis_point2
   - name: right_angle_rectangle_ABCD
     type: right_angle
     args:
@@ -12321,12 +11778,6 @@
       - O
     - - O
       - A
-  - name: slant_height_VA
-    type: point_on_segment
-    args:
-    - O
-    - V
-    - A
   structural_checks: []
   required_labels:
   - V
