@@ -28,11 +28,13 @@ from collections import Counter
 from pathlib import Path
 
 from evals.property_names import NameResolver
-from evals.gate import finalize_gate_status
+from evals.gate import drop_unevaluable_tikz_twins, finalize_gate_status
 from evals.sympy_checks import _validate_properties_sympy
 from geometry_diagrams.ir.ir import DiagramIR
 from geometry_diagrams.ir.to_sympy import compile_defs, float_point_table
-from geometry_diagrams.util.tikz_geometry import resolve_all_coordinates, validate_geometric_property
+from geometry_diagrams.util.tikz_geometry import (
+    SUPPORTED_PROPERTY_TYPES, resolve_all_coordinates, validate_geometric_property,
+)
 
 # Match the production tolerance from evals/run.py
 _TIKZ_CHECK_TOLERANCE = 1e-2
@@ -123,6 +125,28 @@ def _recompute_properties(rec: dict, scenario: dict | None) -> list[dict] | None
     )
 
 
+def _recompute_structural(rec: dict, scenario: dict | None) -> dict | None:
+    """The scenario's structural_checks re-run on the record's stored figure (or its TikZ), the way
+    the runner runs them; None when the scenario has none. A stored figure that no longer compiles
+    is stale, as for properties: each check comes back skipped (``stale``), not failed."""
+    defs = (scenario or {}).get("structural_checks") or []
+    if not defs:
+        return None
+    diagram_ir = rec.get("diagram_ir")
+    if diagram_ir:
+        try:
+            compile_defs(DiagramIR.model_validate(diagram_ir))
+        except Exception as exc:
+            reason = f"{type(exc).__name__}: {str(exc)[:120]}"
+            return {
+                c["name"]: {"passed": None, "skipped": True, "stale": True, "message": STALE_MESSAGE.replace(
+                    "this property", "this check"), "stale_reason": reason}
+                for c in defs
+            }
+    from evals.run import _run_structural_checks  # lazy: the runner imports far more than regrade needs
+    return _run_structural_checks(defs, diagram_ir, rec.get("tikz_code"), variable_ids=rec.get("variable_ids"))
+
+
 def _regrade_record(
     rec: dict, scenario: dict | None, *, recompute_properties: bool = True, gate_properties: bool = True,
 ) -> tuple[dict, str]:
@@ -141,10 +165,17 @@ def _regrade_record(
         props_changed = sum(1 for r in new_props if old.get(r["name"]) != r["passed"])
         rec["sympy_property_checks"] = new_props
         rec["regrade_stale"] = any(r.get("stale") for r in new_props) or None
+    if recompute_properties:
+        new_structural = _recompute_structural(rec, scenario)
+        if new_structural is not None:
+            rec["structural_checks"] = new_structural
+            if any(r.get("stale") for r in new_structural.values()):
+                rec["regrade_stale"] = True
     if scenario and rec.get("user_prompt") and " ".join(rec["user_prompt"].split()) != " ".join(
             (scenario.get("prompt") or "").split()):
         rec["regrade_prompt_drift"] = True  # graded against a scenario whose prompt has changed since
 
+    drop_unevaluable_tikz_twins(rec, SUPPORTED_PROPERTY_TYPES)
     old_gate = rec.get("gate_status")
     finalize_gate_status(rec, (scenario or {}).get("fail_on_warnings") or [], gate_properties)
     new_gate = rec["gate_status"]

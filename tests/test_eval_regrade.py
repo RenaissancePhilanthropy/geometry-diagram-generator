@@ -156,3 +156,73 @@ def test_regrade_resolves_names_through_the_stored_variable_ids():
     assert ok["sympy_property_checks"][0]["passed"] is True and ok["gate_status"] == "pass"
     old, _ = _regrade_record(_unlabelled_record(), _scenario(MIDPOINT))  # a record from before they were stored
     assert old["gate_failures"] == ["property:m:unresolved"]
+
+
+# --- a TikZ-side entry the TikZ check cannot evaluate must not hold the gate at soft_pass --------
+
+def test_supported_tikz_types_match_the_branches_of_validate_geometric_property():
+    import re
+    from pathlib import Path
+    from geometry_diagrams.util import tikz_geometry as tg
+    source = Path(tg.__file__).read_text()
+    branches = set(re.findall(r'property_type == "([a-z_]+)"', source))
+    assert branches == set(tg.SUPPORTED_PROPERTY_TYPES)
+    assert tg.validate_geometric_property({}, "concyclic", ["A", "B", "C", "D"]) is None   # unknown: not evaluated
+
+
+def test_a_property_the_tikz_check_cannot_evaluate_does_not_soft_pass_a_decided_record():
+    from evals.gate import drop_unevaluable_tikz_twins
+    from geometry_diagrams.util.tikz_geometry import SUPPORTED_PROPERTY_TYPES as supported
+    rec = {
+        "generation_success": True, "svg_rendered": True, "svg_checks": {"passed": True, "failures": []},
+        "tikz_code": "x", "tikz_checks": {
+            "ang": {"passed": None, "type": "line_angle", "skipped": True},          # not evaluable in TikZ
+            "mid": {"passed": True, "type": "midpoint", "skipped": False},
+            "undecided": {"passed": None, "type": "concyclic", "skipped": True},     # sympy has no verdict
+        },
+        "sympy_property_checks": [{"name": "ang", "type": "line_angle", "passed": True}],
+    }
+    drop_unevaluable_tikz_twins(rec, supported)
+    assert set(rec["tikz_checks"]) == {"mid", "undecided"}      # a supported or undecided entry stays
+    rec["tikz_checks"].pop("undecided")
+    from evals.gate import finalize_gate_status
+    finalize_gate_status(rec)
+    assert rec["gate_status"] == "pass"
+
+
+def test_regrade_drops_the_skipped_twin_of_a_property_the_compiled_geometry_decides():
+    prop = {"name": "m", "type": "line_angle", "args": ["A", "O", "B", 90]}
+    rec = _record(tikz_code="x", tikz_checks={"m": {"passed": None, "type": "line_angle", "skipped": True}})
+    rec["diagram_ir"]["define"] = [
+        {"kind": "point_fixed", "id": "pa", "x": 1.0, "y": 0.0}, {"kind": "point_fixed", "id": "pb", "x": 0.0, "y": 1.0},
+        {"kind": "point_fixed", "id": "po", "x": 0.0, "y": 0.0},
+    ]
+    rec["diagram_ir"]["render"] = [{"kind": "label_point", "p": p, "text": t} for p, t in (("pa", "A"), ("pb", "B"), ("po", "O"))]
+    new, _ = _regrade_record(rec, _scenario(prop))
+    assert "m" not in new["tikz_checks"] and new["gate_status"] == "pass"
+
+
+def test_regrade_recomputes_structural_checks_from_the_stored_figure():
+    """A structural check added to a scenario after the run is evaluated and gated on regrade
+    (it used to be copied through, so it was never gated)."""
+    check = {"name": "three_points", "type": "object_exists", "args": {"object": "segment", "points": ["A", "B"]}}
+    scenario = {**_scenario(), "structural_checks": [check]}
+    rec = _record()                              # points A, B, M are drawn as labelled points, no segment
+    assert "structural_checks" not in rec
+    new, _ = _regrade_record(rec, scenario)
+    assert new["structural_checks"]["three_points"]["passed"] is False
+    assert "structural:three_points" in new["gate_failures"] or "three_points" in new["gate_failures"]
+    assert new["gate_status"] == "fail"
+    drawn = _record()
+    drawn["diagram_ir"]["define"].append({"kind": "segment", "id": "seg", "a": "pa", "b": "pb"})
+    drawn["diagram_ir"]["render"].append({"kind": "draw", "obj": "seg"})
+    ok, _ = _regrade_record(drawn, scenario)
+    assert ok["structural_checks"]["three_points"]["passed"] is True and ok["gate_status"] == "pass"
+
+
+def test_structural_checks_of_a_stale_figure_are_skipped_not_failed():
+    check = {"name": "c", "type": "object_exists", "args": {"object": "circle", "points": ["A"]}}
+    rec = _record(diagram_ir={"nonsense": 1})
+    new, _ = _regrade_record(rec, {**_scenario(), "structural_checks": [check]})
+    assert new["structural_checks"]["c"]["stale"] and new["structural_checks"]["c"]["passed"] is None
+    assert new["regrade_stale"] is True and new["gate_status"] == "soft_pass"

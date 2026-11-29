@@ -363,6 +363,16 @@ def _validate_mark_present(tikz: str, mark_type: str, vertex: str) -> bool:
     return False
 
 
+# The property types ``validate_geometric_property`` evaluates; any other type returns None (not
+# evaluated). Callers that record a TikZ-side verdict should skip the others rather than record
+# "skipped", which would hold a scenario at soft_pass whatever the compiled geometry says.
+SUPPORTED_PROPERTY_TYPES = frozenset({
+    "angle_bisector", "angle_equal", "centroid", "collinear", "equal_lengths", "equidistant_from_sides",
+    "intersects", "label_present", "mark_present", "midpoint", "not_between", "opposite_side", "parallel",
+    "perpendicular", "point_on_circle", "point_on_line", "point_on_segment", "right_angle", "tangent",
+})
+
+
 def validate_geometric_property(
     coords: dict[str, tuple[float, float]],
     property_type: str,

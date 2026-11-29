@@ -7,7 +7,9 @@ same rule as a fresh one:
 - ``collect_check_outcomes(record)`` -> ``(failures, skipped, had_checks)``;
 - ``finalize_gate_status(record)`` sets ``deterministic_pass``, ``gate_failures`` and
   ``gate_status`` (``pass`` / ``soft_pass`` when a check was skipped / ``fail``);
-- ``property_gate_failures(results)`` -> the ``property:<name>`` gate entries.
+- ``property_gate_failures(results)`` -> the ``property:<name>`` gate entries;
+- ``drop_unevaluable_tikz_twins(record, supported_types)`` -> no skipped TikZ entry for a property the
+  compiled geometry already decided.
 """
 from __future__ import annotations
 
@@ -31,6 +33,25 @@ def property_gate_failures(
         elif gate and r.get("passed") is False and name not in already_failed:
             failures.append(f"property:{name}" + (f":{r['resolution']}" if r.get("resolution") else ""))
     return failures, skipped
+
+
+def drop_unevaluable_tikz_twins(record: dict, supported_types: "frozenset[str] | set[str]") -> None:
+    """Remove the TikZ-side entries of properties the TikZ check cannot evaluate (a type outside
+    ``supported_types``) when the compiled-geometry check has a verdict for the same property.
+    Such an entry is recorded as skipped, and a skipped check holds the record at ``soft_pass``
+    although the property was checked: the compiled geometry's verdict alone decides. A property
+    the compiled geometry did not evaluate either keeps its skipped entry (not verified)."""
+    tikz = record.get("tikz_checks")
+    if not isinstance(tikz, dict):
+        return
+    decided = {
+        r.get("name") for r in record.get("sympy_property_checks") or []
+        if isinstance(r, dict) and r.get("passed") in (True, False)
+    }
+    for name in [n for n, r in tikz.items()
+                 if isinstance(r, dict) and r.get("type") and r["type"] not in supported_types
+                 and r.get("passed") is None and n in decided]:
+        del tikz[name]
 
 
 def collect_check_outcomes(

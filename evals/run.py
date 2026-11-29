@@ -55,6 +55,7 @@ sys.path.insert(0, str(_REPO_ROOT))
 from evals.ir_diagnostics import classify_ir
 from evals.check_types import structural_type
 from evals.gate import collect_check_outcomes as _collect_check_outcomes
+from evals.gate import drop_unevaluable_tikz_twins
 from evals.gate import finalize_gate_status as _finalize_gate_status
 from evals.property_names import NameResolutionError, NameResolver
 from evals.scenarios import _validate_scenarios, count_unsupported_checks, split_by_required_features
@@ -79,6 +80,7 @@ from geometry_diagrams.strategies.structured import StructureStrategy, Structure
 from geometry_diagrams.strategies.recipe import RecipeStrategy
 from geometry_diagrams.strategies.python_full import PythonFullStrategy
 from geometry_diagrams.strategies.stages import RawRunResult
+from geometry_diagrams.util.tikz_geometry import SUPPORTED_PROPERTY_TYPES
 from geometry_diagrams.util.tikz_renderer import check_renderer_health
 from geometry_diagrams.ir.renderer import Renderer, TikZRenderer, SVGRenderer
 from geometry_diagrams.util.tikz_analysis import (
@@ -732,6 +734,7 @@ async def run_scenario(
             variable_ids=record.get("variable_ids"),
         )
 
+    drop_unevaluable_tikz_twins(record, SUPPORTED_PROPERTY_TYPES)
     _finalize_gate_status(record, scenario.get("fail_on_warnings") or [], gate_properties)
     return record
 
