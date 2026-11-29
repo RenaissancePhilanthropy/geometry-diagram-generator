@@ -12,8 +12,8 @@ A report, not a gate: the loader rejects what no figure can satisfy
   satisfy it by name. A single capital letter counts as named when it sits in a capital-letter run
   the prompt writes (``triangle ABC`` names A, B and C), but not inside an all-caps word or
   acronym (``NOT``, ``SAS``), and a bare ``I`` only beside punctuation or "incenter"/"point"; any
-  other name needs the prompt to say it as a word (primes and subscripts in any spelling). A name
-  that happens to be an English word (``top``, ``left``) counts as named by any prose use of it.
+  other name needs the prompt to say it as a word (primes and subscripts in any spelling). A lowercase
+  word or snake_case id (``top``, ``l_left``) never counts as named, since prose uses the same words.
 - ``unnamed-center``: the same, for a circle or sphere centre (``O``, ``O1``, ``C``) when the
   prompt talks about a circle, sphere or centre without naming it: the fix there is dropping the
   property (the prompt is not edited), not a different name.
@@ -48,6 +48,9 @@ _NOT_POINT_RUNS = frozenset({
 _QUOTED_NAME = re.compile(
     r"""(?<![A-Za-z0-9'"])['"\u2018\u201c]([^'"\s\u2019\u201d]{1,8})['"\u2019\u201d](?![A-Za-z0-9'"])"""
 )
+# A lowercase word of two or more letters, or with an underscore: a made-up helper id. Prose uses the
+# same words ("the top of the cylinder"), so they must not count as named by the prompt.
+_HELPER_ID = re.compile(r"^(?:[a-z]{2,}[a-z0-9]*|[a-z][a-z0-9]*(?:_[a-z0-9]+)+)$")
 _CENTRE_NAME = re.compile(r"^[OC]\d*$")
 _CENTRE_WORDS = re.compile(r"(?i)\b(circle|circles|sphere|spheres|center|centre|radius|radii|hemisphere)\b")
 
@@ -63,6 +66,8 @@ def _normalised_prompt(prompt: str) -> str:
 def prompt_names(prompt: str, name: str) -> bool:
     """Whether ``prompt`` names the point ``name`` (see the module docstring for the rule)."""
     bare = _bare(name)
+    if _HELPER_ID.match(bare):  # `top`, `l_left`: an id the scenario author made up, never a point name
+        return False
     text = _normalised_prompt(prompt)
     if bare == "I":  # the pronoun: only as a point (in a run such as GHI, beside punctuation, "point I", "incenter")
         if any("I" in run for run in _CAPITAL_RUN.findall(text) if len(run) > 1 and run not in _NOT_POINT_RUNS):

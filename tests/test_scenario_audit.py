@@ -24,7 +24,9 @@ from evals import scenario_audit as audit
     ("Circles O_1 and O_{2} touch.", "O2", True),
     ("Circles O1 and O2 touch.", "O", False),                        # O alone is not O1
     ("Draw the center O.", "O", True),
-    ("Use the word top.", "top", True),
+    ("Use the word top.", "top", False),                                     # an English word is not a point name
+    ("Mark the top of the cylinder.", "top", False), ("Label the line l_left.", "l_left", False),
+    ("Draw line m and label it m.", "m", True),                               # one lowercase letter is a name
     ("Draw a line and label it 'm', then a second line 'n'.", "n", True),     # a quoted name, not a prime
     ("Draw a line labelled \"m\".", "m", True),
     ("Reflect triangle ABC to A''B''C''.", "B''", True),                      # double primes are not quotes
