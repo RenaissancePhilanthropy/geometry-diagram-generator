@@ -211,6 +211,7 @@ def test_regrade_recomputes_structural_checks_from_the_stored_figure():
     assert "structural_checks" not in rec
     new, _ = _regrade_record(rec, scenario)
     assert new["structural_checks"]["three_points"]["passed"] is False
+    assert new["regrade_structural_added"] is True          # the record had none: the check is new to it
     assert "structural:three_points" in new["gate_failures"] or "three_points" in new["gate_failures"]
     assert new["gate_status"] == "fail"
     drawn = _record()

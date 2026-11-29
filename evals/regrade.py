@@ -168,6 +168,8 @@ def _regrade_record(
     if recompute_properties:
         new_structural = _recompute_structural(rec, scenario)
         if new_structural is not None:
+            if not rec.get("structural_checks"):
+                rec["regrade_structural_added"] = True  # the run predates (or lacked) these checks
             rec["structural_checks"] = new_structural
             if any(r.get("stale") for r in new_structural.values()):
                 rec["regrade_stale"] = True
@@ -282,7 +284,7 @@ def main() -> None:
     transitions: Counter[tuple[str, str]] = Counter()
     n_total = 0
     problems: Counter[str] = Counter()  # records left as they were: scenario unknown / ambiguous
-    n_stale = n_drift = 0
+    n_stale = n_drift = n_added = 0
     conflicts = scenario_index.conflicting_ids()
     if conflicts:
         print(f"scenario ids defined differently in several files: {sorted(conflicts)} "
@@ -317,6 +319,7 @@ def main() -> None:
                 n_total += 1
                 n_stale += bool(new_rec.get("regrade_stale"))
                 n_drift += bool(new_rec.get("regrade_prompt_drift"))
+                n_added += bool(new_rec.get("regrade_structural_added"))
                 if args.verbose and old_gate != new_gate:
                     print(f"  {rec.get('scenario_id'):35} {summary}")
                 out_f.write(json.dumps(new_rec) + "\n")
@@ -340,6 +343,9 @@ def main() -> None:
               f"{problems['ambiguous']}  (tagged regrade_skipped)")
     if n_stale:
         print(f"Stale (stored diagram_ir no longer compiles; properties skipped, not gated): {n_stale}")
+    if n_added:
+        print(f"Structural checks added by regrade (the run had none recorded; graded by the current "
+              f"verifier, tagged regrade_structural_added): {n_added}")
     if n_drift:
         print(f"Prompt drift (the scenario's prompt differs from the record's user_prompt): {n_drift}")
     print()
