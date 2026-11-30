@@ -128,11 +128,17 @@ def _recompute_properties(rec: dict, scenario: dict | None) -> list[dict] | None
 def _recompute_structural(rec: dict, scenario: dict | None) -> dict | None:
     """The scenario's structural_checks re-run on the record's stored figure (or its TikZ), the way
     the runner runs them; None when the scenario has none. A stored figure that no longer compiles
-    is stale, as for properties: each check comes back skipped (``stale``), not failed."""
+    is stale, as for properties: each check comes back skipped (``stale``), not failed. A record with
+    neither a stored figure nor recorded structural results (an old TikZ-only run) gets none added."""
     defs = (scenario or {}).get("structural_checks") or []
     if not defs:
         return None
     diagram_ir = rec.get("diagram_ir")
+    if not diagram_ir and not rec.get("structural_checks"):
+        # No stored figure and no recorded verdict: all that is left is a regex over the TikZ source,
+        # which was never run for this record, and it would manufacture failures (squares drawn with
+        # \\tkzDrawSegments are not \\tkzDrawPolygon). A record is regraded on what it stored.
+        return None
     if diagram_ir:
         try:
             compile_defs(DiagramIR.model_validate(diagram_ir))

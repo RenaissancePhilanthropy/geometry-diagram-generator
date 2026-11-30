@@ -242,3 +242,17 @@ def test_a_property_the_scenario_no_longer_has_is_not_graded_from_the_stored_res
     assert new["gate_failures"] == [] and new["gate_status"] == "pass"
     kept, _ = _regrade_record(rec, _scenario({"name": "gone", "type": "midpoint", "args": ["M", "A", "B"]}))
     assert "gone" in kept["tikz_checks"]                        # a property the scenario still has is kept
+
+
+def test_structural_checks_are_not_added_to_a_record_with_no_stored_figure():
+    """An old TikZ-only record has nothing to evaluate a structural check on but a regex over its
+    source: adding the check on regrade manufactured failures (9 pythagorean-theorem records)."""
+    check = {"name": "three_squares", "type": "polygon_count", "args": {"min": 3, "sides": 4}}
+    scenario = {**_scenario(), "structural_checks": [check]}
+    rec = _record(diagram_ir=None, tikz_code="\\tkzDrawSegments(A,B)")
+    new, _ = _regrade_record(rec, scenario)
+    assert not new.get("structural_checks") and "regrade_structural_added" not in new
+    assert new["gate_status"] == "pass"
+    recorded = _record(diagram_ir=None, tikz_code="x", structural_checks={"three_squares": {"passed": True, "message": ""}})
+    again, _ = _regrade_record(recorded, scenario)
+    assert again["structural_checks"]["three_squares"]["passed"] is False   # a recorded verdict is re-run
