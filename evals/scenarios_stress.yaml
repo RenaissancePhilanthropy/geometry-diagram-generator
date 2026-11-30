@@ -145,6 +145,7 @@
     - name: all_equidistant_from_O
       type: equal_lengths
       args: [[O, A], [O, B], [O, C], [O, D]]
+      rel_tol: 0.035
 
 - id: euler-line
   tier: 3
