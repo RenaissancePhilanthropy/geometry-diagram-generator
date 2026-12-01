@@ -8,6 +8,8 @@ same rule as a fresh one:
 - ``finalize_gate_status(record)`` sets ``deterministic_pass``, ``gate_failures`` and
   ``gate_status`` (``pass`` / ``soft_pass`` when a check was skipped / ``fail``);
 - ``property_gate_failures(results)`` -> the ``property:<name>`` gate entries;
+- ``verification_level(record)`` -> ``compiled`` / ``structural`` / ``tikz_static`` / ``none``, set by
+  ``finalize_gate_status`` as ``record["verification"]``;
 - ``drop_unevaluable_tikz_twins(record, supported_types)`` -> no skipped TikZ entry for a property the
   compiled geometry already decided.
 """
@@ -138,6 +140,40 @@ def collect_check_outcomes(
     return failures, skipped, had_checks
 
 
+# Property types a check "evaluates" only in the sense of looking for a label or a mark in the output.
+_RENDER_ONLY_TYPES = frozenset({"label_present", "mark_present"})
+_TIKZ_NON_PROPERTY_KEYS = frozenset({"required_labels", "forbidden_labels", "required_entities"})
+
+VERIFICATION_LEVELS = ("compiled", "structural", "tikz_static", "none")
+
+
+def verification_level(record: dict) -> str:
+    """How much of a record's verdict rests on a geometric check that was actually evaluated (passed
+    or failed, not skipped), strongest first:
+
+    - ``compiled``: an ``expected_properties`` check on the compiled geometry (``sympy_property_checks``);
+    - ``structural``: a structural check (drawing, polygon or solid count) on the stored figure;
+    - ``tikz_static``: a property check on coordinates read by regex from the TikZ source (weaker:
+      no compiled geometry, absolute tolerance, a subset of the property types);
+    - ``none``: only rendering, label and judge results, so a ``pass`` says the figure rendered and
+      carries the right labels, nothing about its geometry.
+
+    A tag, not a gate: it says how far to trust a verdict (a ``pass`` at ``none`` or ``tikz_static``
+    is the likeliest false pass), and applies to a failing record as well."""
+    def evaluated(r: object) -> bool:
+        return isinstance(r, dict) and r.get("passed") in (True, False)
+
+    if any(evaluated(p) and p.get("type") not in _RENDER_ONLY_TYPES
+           for p in record.get("sympy_property_checks") or []):
+        return "compiled"
+    if any(evaluated(v) for v in (record.get("structural_checks") or {}).values()):
+        return "structural"
+    if any(evaluated(v) and k not in _TIKZ_NON_PROPERTY_KEYS and v.get("type") not in _RENDER_ONLY_TYPES
+           for k, v in (record.get("tikz_checks") or {}).items()):
+        return "tikz_static"
+    return "none"
+
+
 def finalize_gate_status(
     record: dict, fail_on_warnings: list[str] | None = None, gate_properties: bool = True,
 ) -> None:
@@ -171,6 +207,7 @@ def finalize_gate_status(
         if any(sub in w for w in recorded):
             gate_failures.append(f"warning:{sub}")
     record["gate_failures"] = gate_failures
+    record["verification"] = verification_level(record)
 
     if gate_failures:
         record["gate_status"] = "fail"

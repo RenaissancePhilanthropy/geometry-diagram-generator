@@ -28,7 +28,7 @@ from collections import Counter
 from pathlib import Path
 
 from evals.property_names import NameResolver
-from evals.gate import drop_unevaluable_tikz_twins, finalize_gate_status
+from evals.gate import _TIKZ_NON_PROPERTY_KEYS, drop_unevaluable_tikz_twins, finalize_gate_status
 from evals.sympy_checks import _validate_properties_sympy
 from geometry_diagrams.ir.ir import DiagramIR
 from geometry_diagrams.ir.to_sympy import compile_defs, float_point_table
@@ -151,10 +151,6 @@ def _recompute_structural(rec: dict, scenario: dict | None) -> dict | None:
             }
     from evals.run import _run_structural_checks  # lazy: the runner imports far more than regrade needs
     return _run_structural_checks(defs, diagram_ir, rec.get("tikz_code"), variable_ids=rec.get("variable_ids"))
-
-
-# tikz_checks keys that are not properties of the scenario (the label and entity checks).
-_TIKZ_NON_PROPERTY_KEYS = frozenset({"required_labels", "forbidden_labels", "required_entities"})
 
 
 def _forget_removed_checks(rec: dict, scenario: dict) -> None:
