@@ -166,6 +166,47 @@ def _forget_removed_checks(rec: dict, scenario: dict) -> None:
         }
 
 
+def _ir_label_texts(diagram: DiagramIR) -> list[str]:
+    """The text of every label the stored figure draws: a point label's text (or the point's id when
+    it has none, which is what a renderer shows), and the text of segment, angle, free-text and
+    along-arc labels. The IR twin of the SVG's ``data-label-text`` attributes, which older stored
+    SVGs do not carry."""
+    texts: list[str] = []
+    for op in diagram.render:
+        kind = getattr(op, "kind", None)
+        if kind == "label_point":
+            texts.append(op.text or op.p)
+        elif kind in ("label_segment", "label_angle", "label_free_text", "label_along_arc"):
+            if getattr(op, "text", None):
+                texts.append(op.text)
+    return texts
+
+
+def _recompute_label_checks(rec: dict, scenario: dict | None) -> None:
+    """Re-evaluate the scenario's ``required_labels``/``forbidden_labels`` for an SVG-run record (no
+    TikZ source) from the labels its stored figure draws, into ``tikz_checks`` where the runner puts
+    them. Without this a record whose run never evaluated them (older SVGs have no label text), or
+    whose scenario has since changed them, kept an unchecked or stale verdict."""
+    if scenario is None or rec.get("tikz_code") or not rec.get("diagram_ir"):
+        return
+    required = scenario.get("required_labels") or []
+    forbidden = scenario.get("forbidden_labels") or []
+    checks = dict(rec.get("tikz_checks") or {})
+    for key in ("required_labels", "forbidden_labels"):
+        checks.pop(key, None)
+    if required or forbidden:
+        try:
+            texts = _ir_label_texts(DiagramIR.model_validate(rec["diagram_ir"]))
+        except Exception:
+            return  # a stale figure: its label checks are left as recorded
+        from evals.run import _forbidden_label_check, _required_label_check  # lazy, as for structural
+        if required:
+            checks["required_labels"] = _required_label_check(texts, required)
+        if forbidden:
+            checks["forbidden_labels"] = _forbidden_label_check(texts, forbidden)
+    rec["tikz_checks"] = checks or None
+
+
 def _regrade_record(
     rec: dict, scenario: dict | None, *, recompute_properties: bool = True, gate_properties: bool = True,
 ) -> tuple[dict, str]:
@@ -185,6 +226,7 @@ def _regrade_record(
         rec["sympy_property_checks"] = new_props
         rec["regrade_stale"] = any(r.get("stale") for r in new_props) or None
     if recompute_properties:
+        _recompute_label_checks(rec, scenario)
         new_structural = _recompute_structural(rec, scenario)
         if new_structural is not None:
             if not rec.get("structural_checks"):

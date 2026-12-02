@@ -69,6 +69,17 @@ def _bare(text: str) -> str:
     return "".join(text.replace("$", " ").split())
 
 
+def label_shows_name(text: str, name: str) -> bool:
+    """Whether a label ``text`` shows the point ``name``: the name itself, a prime or subscript
+    spelling of it (``A\u2032``, ``T_1``, ``T\u2081`` for ``T1``), or the name followed by an annotation
+    (``O (circumcenter)``, ``A = (10, 0)``). The one rule the resolver and the label checks share."""
+    text, bare = _bare(text), _bare(name)
+    if text == bare or point_names_match(bare, text, strict=True) \
+            or point_names_match(text, bare, strict=True):
+        return True
+    return text.startswith(bare) and text[len(bare):].startswith(_ANNOTATION_STARTS)
+
+
 class NameResolver:
     """Maps scenario point names to ids of ``points`` (the float symbol table)."""
 
@@ -112,13 +123,7 @@ class NameResolver:
         return point_id
 
     def _label_shows(self, text: str, name: str) -> bool:
-        """Whether a bare label text shows ``name``: the name itself, a prime spelling the strict
-        matcher accepts, or the name followed by an annotation (``O (circumcenter)``)."""
-        bare = _bare(name)
-        if text == bare or point_names_match(bare, text, strict=True) \
-                or point_names_match(text, bare, strict=True):
-            return True
-        return text.startswith(bare) and text[len(bare):].startswith(_ANNOTATION_STARTS)
+        return label_shows_name(text, name)
 
     def _by_label(self, name: str) -> set[str] | None:
         bare = _bare(name)

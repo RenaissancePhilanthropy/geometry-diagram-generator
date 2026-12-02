@@ -379,3 +379,21 @@ def test_a_subscripted_label_is_not_a_prime():
     """``P_1`` is a subscript, never ``P'`` (a loose ``P1`` id spelling still reads as a prime)."""
     with pytest.raises(NameResolutionError):
         _labelled(["x"], {"x": "P_1"}).resolve("P'")
+
+
+# --- the label checks share the resolver's reading of a label -------------------------------
+
+@pytest.mark.parametrize("text, name, shows", [
+    ("G_1", "G1", True), ("$G_{1}$", "G1", True), ("G₁", "G1", True), ("O (circumcenter)", "O", True),
+    ("A′", "A'", True), ("A'", "A", False), ("AB", "A", False), ("G_12", "G1", False),
+])
+def test_label_shows_name(text, name, shows):
+    from evals.property_names import label_shows_name
+    assert label_shows_name(text, name) is shows
+
+
+def test_required_labels_accept_a_subscripted_or_annotated_label():
+    """A figure labelling its point G_1 shows the point the scenario calls G1 (it used to fail the label check)."""
+    from evals.run import _required_label_check
+    assert _required_label_check(["G_1", "G_2", "O (centre)", "x"], ["G1", "G2", "O"]) == {"passed": True, "missing": []}
+    assert _required_label_check(["G_1"], ["G1", "G3"]) == {"passed": False, "missing": ["G3"]}

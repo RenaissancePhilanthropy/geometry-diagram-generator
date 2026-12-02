@@ -256,3 +256,33 @@ def test_structural_checks_are_not_added_to_a_record_with_no_stored_figure():
     recorded = _record(diagram_ir=None, tikz_code="x", structural_checks={"three_squares": {"passed": True, "message": ""}})
     again, _ = _regrade_record(recorded, scenario)
     assert again["structural_checks"]["three_squares"]["passed"] is False   # a recorded verdict is re-run
+
+
+# --- label checks of an SVG-run record are re-evaluated from the stored figure -------------------
+
+def test_regrade_evaluates_required_labels_from_the_stored_figure():
+    """An SVG-run record whose run never evaluated its required labels (old SVGs carry no label text)
+    used to pass with every label missing; regrade now reads the labels the stored figure draws."""
+    rec = _record()    # labelled points A, B, M and no line labels
+    scenario = {**_scenario(), "required_labels": ["A", "M", "l"]}
+    new, _ = _regrade_record(rec, scenario)
+    assert new["tikz_checks"]["required_labels"] == {"passed": False, "missing": ["l"]}
+    assert new["gate_status"] == "fail" and any("required_labels" in g for g in new["gate_failures"])
+    labelled = _record()
+    labelled["diagram_ir"]["render"].append({"kind": "label_free_text", "text": "line l", "at": [1.0, 1.0]})
+    ok, _ = _regrade_record(labelled, scenario)
+    assert ok["tikz_checks"]["required_labels"]["passed"] is True and ok["gate_status"] == "pass"
+
+
+def test_regrade_drops_the_label_check_of_a_scenario_that_no_longer_requires_labels():
+    rec = _record(tikz_checks={"required_labels": {"passed": False, "missing": ["Z"]}}, gate_status="fail")
+    new, _ = _regrade_record(rec, _scenario())
+    assert not (new.get("tikz_checks") or {}).get("required_labels") and new["gate_status"] == "pass"
+
+
+def test_an_untexted_point_label_shows_its_id():
+    from evals.regrade import _ir_label_texts
+    from geometry_diagrams.ir.ir import DiagramIR
+    d = DiagramIR.model_validate(_record()["diagram_ir"])
+    d.render.append(ir.LabelPoint(p="pm"))
+    assert _ir_label_texts(d) == ["A", "B", "M", "pm"]

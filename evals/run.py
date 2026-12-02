@@ -57,7 +57,7 @@ from evals.check_types import structural_type
 from evals.gate import collect_check_outcomes as _collect_check_outcomes
 from evals.gate import drop_unevaluable_tikz_twins
 from evals.gate import finalize_gate_status as _finalize_gate_status
-from evals.property_names import NameResolutionError, NameResolver
+from evals.property_names import NameResolutionError, NameResolver, label_shows_name
 from evals.scenarios import _validate_scenarios, count_unsupported_checks, split_by_required_features
 from evals.sympy_checks import (
     PRISM_PROPERTY_TYPES,
@@ -800,45 +800,49 @@ def _svg_label_texts(svg: str) -> list[str]:
 
 
 def _svg_label_matches(text: str, wanted: str) -> bool:
-    """Whether label ``text`` equals ``wanted`` (prime variants allowed for point
+    """Whether label ``text`` equals ``wanted`` (prime, subscript and annotation variants allowed for point
     names) or contains it as a whole token run."""
     pattern = re.compile(r"(?<![\w.])" + re.escape(wanted) + r"(?![\w.])")
-    return bool(point_names_match(wanted, text, strict=True) or pattern.search(text))
+    return bool(point_names_match(wanted, text, strict=True) or pattern.search(text)
+                or label_shows_name(text, wanted))
 
 
 def _norm_label_text(t: str) -> str:
     return " ".join(t.replace("$", " ").split())
 
 
-def _svg_forbidden_label_checks(svg: str, forbidden: list[str]) -> dict[str, Any]:
-    """``forbidden_labels`` evaluated on a rendered SVG's label text, with the
-    same whole-token matching as ``required_labels`` (``24`` is found in
-    ``V = 24`` but not in ``240``). Gate on a value a label would repeat (the
-    volume) rather than on a word. Returns ``{"passed": bool, "found": [...]}``."""
-    texts = [_norm_label_text(t) for t in _svg_label_texts(svg)]
+def _forbidden_label_check(texts: list[str], forbidden: list[str]) -> dict[str, Any]:
+    """``forbidden_labels`` evaluated on label texts, with the same whole-token matching as
+    ``required_labels`` (``24`` is found in ``V = 24`` but not in ``240``). Gate on a value a
+    label would repeat (the volume) rather than on a word. Returns ``{"passed": bool, "found": [...]}``."""
+    normed = [_norm_label_text(t) for t in texts]
     found = [
         f for f in forbidden
-        if any(_svg_label_matches(t, _norm_label_text(f)) for t in texts)
+        if any(_svg_label_matches(t, _norm_label_text(f)) for t in normed)
     ]
     return {"passed": not found, "found": found}
 
 
-def _svg_required_label_checks(svg: str, required: list[str]) -> dict[str, Any]:
-    """``required_labels`` evaluated on a rendered SVG's label text (used when
-    there is no TikZ source, i.e. the svg renderer). A required label is met by
-    a label equal to it (prime variants allowed for point names) or containing
-    it as a whole token run: ``6 units`` is not met by a label ``6``, and ``6``
-    is not met by ``60``. Returns ``{"passed": bool, "missing": [...]}``."""
-    def norm(t: str) -> str:
-        return " ".join(t.replace("$", " ").split())
-
-    texts = [norm(t) for t in _svg_label_texts(svg)]
-    missing = []
-    for req in required:
-        nreq = norm(req)
-        if not any(_svg_label_matches(t, nreq) for t in texts):
-            missing.append(req)
+def _required_label_check(texts: list[str], required: list[str]) -> dict[str, Any]:
+    """``required_labels`` evaluated on label texts (a rendered SVG's, or a stored figure's). A
+    required label is met by a label equal to it (prime variants allowed for point names) or
+    containing it as a whole token run: ``6 units`` is not met by a label ``6``, and ``6`` is not
+    met by ``60``. Returns ``{"passed": bool, "missing": [...]}``."""
+    normed = [_norm_label_text(t) for t in texts]
+    missing = [req for req in required
+               if not any(_svg_label_matches(t, _norm_label_text(req)) for t in normed)]
     return {"passed": not missing, "missing": missing}
+
+
+def _svg_forbidden_label_checks(svg: str, forbidden: list[str]) -> dict[str, Any]:
+    """``forbidden_labels`` on a rendered SVG's label text (see ``_forbidden_label_check``)."""
+    return _forbidden_label_check(_svg_label_texts(svg), forbidden)
+
+
+def _svg_required_label_checks(svg: str, required: list[str]) -> dict[str, Any]:
+    """``required_labels`` on a rendered SVG's label text, used when there is no TikZ source (the
+    svg renderer; see ``_required_label_check``)."""
+    return _required_label_check(_svg_label_texts(svg), required)
 
 
 def _check_requested_scenario_ids(
