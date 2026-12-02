@@ -132,6 +132,29 @@ def _summary_row(model: str, strategy: str, recs: list[dict]) -> dict:
     }
 
 
+_LEVELS = ("compiled", "structural", "tikz_static", "none")
+_VERIFIED_LEVELS = frozenset({"compiled", "structural"})
+
+
+def _level(rec: dict) -> str:
+    """The record's verification level (``gate.verification_level``): how much of its verdict rests
+    on an evaluated geometric check. Records graded before the tag existed are tagged on the fly."""
+    from evals.gate import verification_level
+    return rec.get("verification") or verification_level(rec)
+
+
+def _by_level(recs: list[dict]) -> dict[str, tuple[int, int]]:
+    """Per verification level, (records that pass the gate, records at that level)."""
+    out: dict[str, list[int]] = {lv: [0, 0] for lv in _LEVELS}
+    for r in recs:
+        if _gate_pass(r) is None:
+            continue
+        cell = out.setdefault(_level(r), [0, 0])
+        cell[1] += 1
+        cell[0] += _gate_pass(r) is True
+    return {k: (v[0], v[1]) for k, v in out.items()}
+
+
 def _by_tier_pass_rate(recs: list[dict], *, strict: bool = False) -> dict[int, float]:
     pred = _gate_strict if strict else _gate_pass
     by_tier: dict[int, list[dict]] = collections.defaultdict(list)
@@ -195,6 +218,20 @@ def _markdown_report(by_combo: dict, all_records: list[dict]) -> str:
             f"{r['mean_dur_s']:.1f} | ${r['mean_cost_usd']:.3f} | ${r['total_cost_usd']:.2f} |"
         )
 
+    out.append("\n## Pass rate by verification level\n")
+    out.append(
+        "Level = the strongest geometric check the record's verdict rests on: `compiled` (a property on the "
+        "compiled geometry), `structural`, `tikz_static` (coordinates a regex read from TikZ) or `none` "
+        "(render and labels only). A pass at a weaker level is less trustworthy; `--verified-only` keeps "
+        "`compiled` and `structural` only.\n"
+    )
+    out.append("| model | strategy | " + " | ".join(f"{lv} pass/n" for lv in _LEVELS) + " |")
+    out.append("|---|---|" + "---:|" * len(_LEVELS))
+    for (model, strategy), recs in sorted(by_combo.items()):
+        bl = _by_level(recs)
+        cells = [f"{bl[lv][0]}/{bl[lv][1]}" if bl[lv][1] else "—" for lv in _LEVELS]
+        out.append(f"| `{_model_short(model)}` | `{strategy}` | " + " | ".join(cells) + " |")
+
     out.append("\n## Per-tier strict pass rate\n")
     out.append("| model | strategy | T1 (easy) | T2 (medium) | T3 (hard) |")
     out.append("|---|---|---:|---:|---:|")
@@ -237,9 +274,16 @@ def main() -> None:
     parser.add_argument("--input-dir", type=Path, required=True)
     parser.add_argument("--output-md", type=Path, default=None)
     parser.add_argument("--output-csv", type=Path, default=None)
+    parser.add_argument(
+        "--verified-only", action="store_true",
+        help="keep only records whose verdict rests on a compiled-geometry or structural check "
+        "(verification level compiled / structural)",
+    )
     args = parser.parse_args()
 
     records = _load_records(args.input_dir)
+    if args.verified_only:
+        records = [r for r in records if _level(r) in _VERIFIED_LEVELS]
     if not records:
         print(f"No records found in {args.input_dir}")
         return
