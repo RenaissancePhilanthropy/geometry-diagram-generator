@@ -180,7 +180,7 @@ A DSL for declaratively specifying geometry constructions:
 
 A Python-native DSL surface: a public builder-shim API plus the sandboxed execution machinery that lets an LLM write plain Python construction scripts against it instead of emitting DSL/IR JSON directly.
 
-- **`api.py`**: Public builder-shim API -- every function records an op against the ambient `Builder` and returns a handle (points, segments, circles, polygons, `label_text`/`label_in_polygon`, `assert_*` wiring, etc.).
+- **`api.py`**: Public builder-shim API -- every function records an op against the ambient `Builder` and returns a handle (points, segments, circles, polygons, `label_text`/`label_in_polygon`, `assert_*` wiring, etc.). `mark_equal`/`mark_proportional` take `ticks=N` (exactly N plain ticks, no upper limit; without it the symbol comes from first-encounter order of the calls, 6 symbols), `mark_parallel` takes `chevrons=N` (1-3; names the group `parallelN`, so two calls with the same N carry the same mark) and `mark_angle(ref, group=N)` draws N arcs (1-3); the python_full prompt tells the model to use them when the request says how many marks.
 - **`stub.py`**: Generates LLM-readable signature+docstring text from the public pydsl API for prompt assembly, from `api.py`'s own signatures/docstrings as the single source of truth.
 - **`sandbox.py`**: Executes untrusted pydsl scripts inside a resource-limited subprocess (`smolagents.LocalPythonExecutor` plus RLIMIT_CPU and an RSS-polling watchdog). The child receives a minimal allowlisted environment (`_build_child_env`; API keys and other secrets are not passed).
 - **`cookbook.py`**: Experimental, opt-in helper functions layered on top of the core `api.py` surface, only exposed to the sandbox when explicitly enabled.

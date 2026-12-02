@@ -601,3 +601,98 @@ def test_marks_and_holes_work_through_the_real_sandbox():
     assert len(right_angle_defs) == 1
     assert len(fill_defs) == 1
     assert fill_defs[0].holes != []
+
+
+# --- explicit tick / chevron counts ---------------------------------------------------------------
+
+def _two_segments():
+    a, b, c, d = point(0, 0), point(4, 0), point(0, 4), point(4, 4)
+    return segment(a, b), segment(c, d)
+
+
+def test_mark_equal_ticks_is_recorded_on_the_group():
+    with new_builder_context() as builder:
+        ab, cd = _two_segments()
+        mark_equal(ab, cd, ticks=4)
+        (op,) = _recorded_mark_segments(builder.build())
+    assert op.ticks == 4 and op.group.startswith("equal")
+
+
+def test_mark_equal_without_ticks_is_unchanged():
+    with new_builder_context() as builder:
+        ab, cd = _two_segments()
+        mark_equal(ab, cd)
+        (op,) = _recorded_mark_segments(builder.build())
+    assert op.ticks is None and op.group.startswith("equal")
+
+
+def test_mark_equal_ticks_reach_both_ops_of_a_mixed_call():
+    from geometry_diagrams.ir.ir import MarkArcs
+    with new_builder_context() as builder:
+        ab, cd = _two_segments()
+        c1 = circle(point(0, 0), 3.0)
+        a1 = arc(c1, point(3.0, 0.0), point(0.0, 3.0))
+        mark_equal(ab, a1, ticks=3)
+        ir = builder.build()
+    (seg_op,) = _recorded_mark_segments(ir)
+    (arc_op,) = [r for r in ir.render if isinstance(r, MarkArcs)]
+    assert seg_op.ticks == arc_op.ticks == 3 and seg_op.group == arc_op.group
+
+
+def test_mark_parallel_chevrons_names_the_group_for_both_renderers_to_read():
+    with new_builder_context() as builder:
+        ab, cd = _two_segments()
+        mark_parallel(ab, cd, chevrons=2)
+        (op,) = _recorded_mark_segments(builder.build())
+    assert op.group == "parallel2" and op.ticks is None          # parallel marks never carry `ticks`
+
+
+def test_two_mark_parallel_calls_with_the_same_chevrons_share_the_mark():
+    with new_builder_context() as builder:
+        ab, cd = _two_segments()
+        e, f, g, h = point(0, 8), point(4, 8), point(0, 9), point(4, 9)
+        mark_parallel(ab, cd, chevrons=2)
+        mark_parallel(segment(e, f), segment(g, h), chevrons=2)
+        groups = [op.group for op in _recorded_mark_segments(builder.build())]
+    assert groups == ["parallel2", "parallel2"]
+
+
+@pytest.mark.parametrize("call, message", [
+    (lambda ab, cd: mark_equal(ab, cd, ticks=0), "ticks"),
+    (lambda ab, cd: mark_equal(ab, cd, ticks=True), "ticks"),
+    (lambda ab, cd: mark_equal(ab, cd, ticks="2"), "ticks"),
+    (lambda ab, cd: mark_parallel(ab, cd, chevrons=4), "chevrons"),
+    (lambda ab, cd: mark_parallel(ab, cd, chevrons=0), "chevrons"),
+    (lambda ab, cd: mark_proportional(ab, cd, ticks=-1), "ticks"),
+])
+def test_explicit_counts_are_validated(call, message):
+    with new_builder_context():
+        ab, cd = _two_segments()
+        with pytest.raises(ValueError, match=message):
+            call(ab, cd)
+
+
+def _mark_strokes(extra: str) -> int:
+    """Stroke elements the SVG draws for two segments marked by ``extra`` (a tick is one stroke per
+    segment, a chevron two)."""
+    import asyncio
+    import re
+    from geometry_diagrams.ir.renderer import SVGRenderer
+    from geometry_diagrams.strategies.python_full import _run_from_script
+    script = (
+        "canvas(x_range=(-1, 9), y_range=(-1, 9))\n"
+        "A = point(0, 0); B = point(4, 0); C = point(0, 4); D = point(4, 4)\n"
+        "ab = segment(A, B); cd = segment(C, D); draw(ab); draw(cd)\n" + extra + "\n"
+    )
+    svg = asyncio.run(_run_from_script(script, SVGRenderer(embed_fonts=False))).svg
+    return len(re.findall(r'data-role="mark-segment"', svg))
+
+
+@pytest.mark.parametrize("extra, strokes", [
+    ("mark_equal(ab, cd)", 2),                       # one tick on each segment, as before
+    ("mark_equal(ab, cd, ticks=4)", 8),              # four plain ticks on each, past the 3-tick symbols
+    ("mark_parallel(ab, cd, chevrons=1)", 4),
+    ("mark_parallel(ab, cd, chevrons=3)", 12),
+])
+def test_the_svg_draws_the_requested_number_of_marks(extra, strokes):
+    assert _mark_strokes(extra) == strokes

@@ -733,7 +733,9 @@ def angle(a: Point, o: Point, b: Point) -> AngleRef:
 
 
 def mark_angle(ref: AngleRef, group: int | None = None) -> None:
-    """Mark an angle arc for rendering, optionally tagged with an equal-angle group."""
+    """Mark an angle arc for rendering, optionally tagged with an equal-angle group. `group` is the
+    number of arcs drawn, 1 to 3 (mark_angle(a, group=2) draws a double arc): angles that must read as
+    equal share a `group`, angles that must read as different use different ones."""
     builder = get_builder()
     builder._add_render(
         MarkAngles(
@@ -743,7 +745,12 @@ def mark_angle(ref: AngleRef, group: int | None = None) -> None:
     )
 
 
-def _mark_group(kind: str, items: "tuple[Segment | Ray | Arc | Sector, ...]") -> None:
+def _mark_group(
+    kind: str,
+    items: "tuple[Segment | Ray | Arc | Sector, ...]",
+    ticks: "int | None" = None,
+    chevrons: "int | None" = None,
+) -> None:
     """Shared implementation of mark_equal/mark_parallel/mark_proportional:
     dispatch each handle in `items` by its concrete type instead of blindly
     forwarding whatever ids it's given.
@@ -760,6 +767,10 @@ def _mark_group(kind: str, items: "tuple[Segment | Ray | Arc | Sector, ...]") ->
     type."""
     if len(items) < 2:
         raise ValueError(f"mark_{kind}() requires at least 2 items, got {len(items)}")
+    if ticks is not None and (isinstance(ticks, bool) or not isinstance(ticks, int) or ticks < 1):
+        raise ValueError(f"mark_{kind}(): ticks must be an integer >= 1, got {ticks!r}")
+    if chevrons is not None and (isinstance(chevrons, bool) or not isinstance(chevrons, int) or not 1 <= chevrons <= 3):
+        raise ValueError(f"mark_{kind}(): chevrons must be 1, 2 or 3, got {chevrons!r}")
 
     straight_ids: "list[str]" = []
     curved_ids: "list[str]" = []
@@ -780,42 +791,50 @@ def _mark_group(kind: str, items: "tuple[Segment | Ray | Arc | Sector, ...]") ->
             )
 
     builder = get_builder()
-    group = builder._fresh_mark_group(kind)
+    # chevrons=N names the group "parallelN", which both renderers read as N chevrons; any other call
+    # gets a fresh group whose symbol comes from first-encounter order, as before.
+    group = f"parallel{chevrons}" if chevrons is not None else builder._fresh_mark_group(kind)
     if straight_ids:
-        builder._add_render(MarkSegments(segs=straight_ids, group=group))
+        builder._add_render(MarkSegments(segs=straight_ids, group=group, ticks=ticks))
     if curved_ids:
-        builder._add_render(MarkArcs(arcs=curved_ids, group=group))
+        builder._add_render(MarkArcs(arcs=curved_ids, group=group, ticks=ticks))
 
 
-def mark_equal(*items: "Segment | Ray | Arc | Sector") -> None:
+def mark_equal(*items: "Segment | Ray | Arc | Sector", ticks: "int | None" = None) -> None:
     """Mark segments, rays, arcs, and/or sectors as equal in length (straight
     items) or equal arc-length (curved items) with matching tick marks. Each
     call gets a fresh tick symbol automatically — pass all mutually-equal
     items in ONE call (e.g. mark_equal(ab, cd, ef)) rather than multiple
     calls, since separate calls always get visually distinct symbols, never
-    the same one. Mixing a straight-line item with a curved one in the same
-    call marks them congruent with EACH OTHER too (e.g. "this chord equals
-    this arc"), not just within their own family. Requires at least 2 items.
-    Note: only 6 distinct tick symbols exist (shared with
-    mark_proportional()'s calls too) and marks draw at each item's midpoint
-    (or arc midpoint) — more than 6 mark_equal()/mark_proportional() calls
-    in one diagram silently reuse a symbol, and an item passed to two
-    different mark_*() calls gets overlapping marks at the same spot."""
-    _mark_group("equal", items)
+    the same one. Pass `ticks=N` (an integer >= 1) to draw exactly N plain
+    ticks instead (e.g. mark_equal(ab, cd, ticks=2) for a double tick, as
+    when a problem says "the segments with two ticks"); N has no upper
+    limit. Without `ticks`, only 6 distinct tick symbols exist (shared with
+    mark_proportional()'s calls too). Mixing a straight-line item with a
+    curved one in the same call marks them congruent with EACH OTHER too
+    (e.g. "this chord equals this arc"), not just within their own family.
+    Requires at least 2 items. Marks draw at each item's midpoint (or arc
+    midpoint) — more than 6 mark_equal()/mark_proportional() calls without
+    `ticks` in one diagram silently reuse a symbol, and an item passed to
+    two different mark_*() calls gets overlapping marks at the same spot."""
+    _mark_group("equal", items, ticks=ticks)
 
 
-def mark_parallel(*items: "Segment | Ray") -> None:
+def mark_parallel(*items: "Segment | Ray", chevrons: "int | None" = None) -> None:
     """Mark segments/rays as parallel with matching chevron marks (>, >>,
-    >>>, ...). Same one-call-per-group contract as mark_equal(). Requires
-    at least 2 items. Note: only 3 distinct chevron counts exist — a 4th
-    mark_parallel() call in one diagram silently reuses one. Rejects an
+    >>>). Same one-call-per-group contract as mark_equal(). Pass
+    `chevrons=N` (1, 2 or 3) to draw exactly N chevrons (e.g.
+    mark_parallel(l1, l2, chevrons=2) for a double arrow); two calls with
+    the same `chevrons` carry the same mark. Without it each call gets the
+    next chevron count in order, and only 3 distinct counts exist (a 4th call
+    silently reuses one). Requires at least 2 items. Rejects an
     Arc/Sector outright (ValueError naming the type) rather than silently
     routing it through the arc-tick-mark op — parallelism isn't a
     renderable claim about a curve."""
-    _mark_group("parallel", items)
+    _mark_group("parallel", items, chevrons=chevrons)
 
 
-def mark_proportional(*items: "Segment | Ray | Arc | Sector") -> None:
+def mark_proportional(*items: "Segment | Ray | Arc | Sector", ticks: "int | None" = None) -> None:
     """Mark segments/rays/arcs/sectors as proportional (not necessarily
     equal) — NOTE: renders with the same tick-mark symbols as mark_equal(),
     since the underlying renderer has no separate visual convention for
@@ -823,8 +842,8 @@ def mark_proportional(*items: "Segment | Ray | Arc | Sector") -> None:
     semantic clarity; the diagram itself won't look different. Requires at
     least 2 items. Shares mark_equal()'s 6-symbol limit and mixed
     straight/curved group-sharing behavior (see its docstring) — the two
-    functions draw from the same symbol cycle."""
-    _mark_group("proportional", items)
+    functions draw from the same symbol cycle — and its `ticks=N` option."""
+    _mark_group("proportional", items, ticks=ticks)
 
 
 def mark_right_angle(ref: AngleRef) -> None:
