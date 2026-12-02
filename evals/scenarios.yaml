@@ -231,7 +231,7 @@
   structural_checks:
     - name: three_squares
       type: polygon_count
-      args: {min: 3, sides: 4}
+      args: {min: 3, sides: 4, square: true}
 
 - id: cyclic-quadrilateral
   tier: 3
@@ -400,7 +400,7 @@
   tier: 3
   tags: [triangle, theorem, construction]
   prompt: "Draw triangle ABC. On each side, construct an equilateral triangle pointing outward: triangle on BC with outer vertex P, on CA with outer vertex Q, on AB with outer vertex R. Find the centroids G1 (of triangle on BC), G2 (of triangle on CA), G3 (of triangle on AB). Label A, B, C, P, Q, R, G1, G2, G3 and show that G1, G2, G3 form an equilateral triangle."
-  required_labels: [A, B, C, G1, G2, G3]
+  required_labels: [A, B, C, P, Q, R, G1, G2, G3]
   expected_properties:
     - name: G1G2G3_equilateral
       type: equal_lengths

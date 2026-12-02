@@ -6559,6 +6559,30 @@
       - U
       - A
       - D
+  - name: Q_and_A_carry_a_single_arc
+    type: mark_group
+    args:
+      mark: angle
+      members:
+      - - D
+        - Q
+        - U
+      - - U
+        - A
+        - D
+      count: 1
+  - name: U_and_D_carry_double_arcs
+    type: mark_group
+    args:
+      mark: angle
+      members:
+      - - Q
+        - U
+        - A
+      - - A
+        - D
+        - Q
+      count: 2
   required_labels:
   - Q
   - U

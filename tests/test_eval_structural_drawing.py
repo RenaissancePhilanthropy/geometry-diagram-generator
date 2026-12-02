@@ -759,3 +759,60 @@ def test_arcs_do_not_change_view_circles_or_object_count():
 def test_new_types_reject_malformed_args(ctype, args):
     with pytest.raises(ValueError):
         ct.structural_type(ctype).validate_args(args, "w")
+
+
+# --- mark_group count: two groups told apart by their exact mark count --------------------------
+
+def test_mark_group_count_requires_that_exact_tick_or_arc_count():
+    d = marked()   # ab, ac carry 1 tick; bc 2 ticks; angles BAC and ABC carry 2 arcs
+    ticks = {"mark": "tick", "members": [["A", "B"], ["A", "C"]]}
+    assert run("mark_group", {**ticks, "count": 1}, d)["passed"] is True
+    res = run("mark_group", {**ticks, "count": 2}, d)
+    assert res["passed"] is False and "2 tick" in res["message"] and "[1]" in res["message"]
+    arcs = {"mark": "angle", "members": [["B", "A", "C"], ["A", "B", "C"]]}
+    assert run("mark_group", {**arcs, "count": 2}, d)["passed"] is True
+    assert run("mark_group", {**arcs, "count": 1}, d)["passed"] is False
+    assert run("mark_group", {"mark": "tick", "members": [["B", "C"]], "count": 2}, d)["passed"] is True
+
+
+@pytest.mark.parametrize("args", [
+    {"mark": "parallel", "members": [["A", "B"], ["B", "C"]], "count": 1},   # chevrons are named, not counted
+    {"mark": "tick", "members": [["A", "B"], ["A", "C"]], "count": 0},
+    {"mark": "tick", "members": [["A", "B"], ["A", "C"]], "count": "2"},
+    {"mark": "tick", "members": [["A", "B"], ["A", "C"]], "count": True},
+])
+def test_mark_group_count_is_validated(args):
+    with pytest.raises(ValueError, match="count"):
+        ct.structural_type("mark_group").validate_args(args, "x")
+
+
+# --- polygon_count square: a polygon counts only if its corners form a square ------------------
+
+def quad(pts, kind="polygon"):
+    names = ["P0", "P1", "P2", "P3"]
+    return {"define": [pt(n, x, y) for n, (x, y) in zip(names, pts)] + [{"id": "q", "kind": kind, "points": names}],
+            "render": [draw("q")], "checks": []}
+
+
+@pytest.mark.parametrize("pts, expected", [
+    ([(0, 0), (4, 0), (4, 4), (0, 4)], True),                 # a square
+    ([(0, 0), (3, 4), (-1, 7), (-4, 3)], True),                # a tilted square
+    ([(0, 0), (4, 0), (4, 2), (0, 2)], False),                 # a rectangle
+    ([(0, 0), (4, 1), (8, 0), (4, -1)], False),                # a rhombus
+    ([(4, 0), (0, 0), (4, 4), (0, 4)], False),                 # a bowtie: the square's corners in the wrong order
+    ([(0, 4), (3, 0), (-4, 1), (-1, -3)], False),              # malformed
+])
+def test_polygon_count_square(pts, expected):
+    res = run("polygon_count", {"min": 1, "sides": 4, "square": True}, quad(pts))
+    assert res["passed"] is expected
+    assert run("polygon_count", {"min": 1, "sides": 4}, quad(pts))["passed"] is True      # without it any quadrilateral counts
+
+
+def test_polygon_count_square_reads_a_polygon_exterior_and_is_validated():
+    d = {"define": [pt("A", 0, 0), pt("B", 3, 0), pt("C", 0, 4),
+                    {"id": "sq", "kind": "polygon_exterior", "a": "A", "b": "B", "ref": "C", "sides": 4}],
+         "render": [draw("sq")], "checks": []}
+    assert run("polygon_count", {"min": 1, "sides": 4, "square": True}, d)["passed"] is True
+    for bad in ({"square": True}, {"sides": 4, "square": "yes"}, {"sides": 3, "square": True}, {"colour": 1}):
+        with pytest.raises(ValueError):
+            ct.structural_type("polygon_count").validate_args(bad, "x")

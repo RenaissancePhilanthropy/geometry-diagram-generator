@@ -726,15 +726,70 @@ def _authored_cube_count(defn: dict) -> int | None:
 _UNSUPPORTED_MESSAGE = "(skipped: check type not supported by this build)"
 
 
+def _validate_polygon_count_args(args: dict, where: str) -> None:
+    """polygon_count args: ``min`` (int >= 1), ``sides`` (int >= 3), ``square`` (bool; four sides only)."""
+    unknown = sorted(set(args) - {"min", "sides", "square"})
+    if unknown:
+        raise ValueError(f"{where}: unknown polygon_count arg(s) {unknown}")
+    for key, low in (("min", 1), ("sides", 3)):
+        if key in args and (isinstance(args[key], bool) or not isinstance(args[key], int) or args[key] < low):
+            raise ValueError(f"{where}: polygon_count '{key}' must be an integer >= {low}")
+    if "square" in args:
+        if not isinstance(args["square"], bool):
+            raise ValueError(f"{where}: polygon_count 'square' must be true or false")
+        if args["square"] and args.get("sides") != 4:
+            raise ValueError(f"{where}: polygon_count 'square' needs 'sides: 4'")
+
+
+_SQUARE_SIDE_TOLERANCE = 0.02  # of a side: how far the four sides and the two diagonals may stray
+
+
+def _is_square(corners: list[tuple[float, float]]) -> bool:
+    """Four corners in order form a square: equal sides and diagonals of side * sqrt(2). A bowtie
+    ordering, a rhombus and a rectangle all fail."""
+    if len(corners) != 4:
+        return False
+    dist = lambda p, q: math.hypot(p[0] - q[0], p[1] - q[1])
+    sides = [dist(corners[i], corners[(i + 1) % 4]) for i in range(4)]
+    side = sum(sides) / 4
+    if side <= 0:
+        return False
+    tol = _SQUARE_SIDE_TOLERANCE * side
+    diagonals = (dist(corners[0], corners[2]), dist(corners[1], corners[3]))
+    return all(abs(x - side) <= tol for x in sides) and all(abs(d - side * math.sqrt(2)) <= 2 * tol for d in diagonals)
+
+
+def _polygon_corners(defn: dict, points: dict) -> list[tuple[float, float]] | None:
+    """The corner coordinates of an authored polygon, polygon_exterior or triangle def, or None."""
+    if defn.get("kind") == "polygon":
+        ids = list(defn.get("points", []))
+    elif defn.get("kind") == "polygon_exterior":
+        # a and b are the base edge's own points; the other corners are the def's derived {id}_v2..
+        ids = [defn.get("a"), defn.get("b")] + [f"{defn['id']}_v{i}" for i in range(2, defn.get("sides", 4))]
+    elif defn.get("kind") == "triangle":
+        ids = [defn.get("a"), defn.get("b"), defn.get("c")]
+    else:
+        return None
+    return [points[i] for i in ids] if all(i in points for i in ids) else None
+
+
 def _eval_polygon_count(args: dict, diagram_ir: dict | None, tikz_code: str | None) -> dict:
     """polygon_count — at least N authored 2D plane polygons (polygon,
-    polygon_exterior, triangle defs) with a given side count. Prisms never
+    polygon_exterior, triangle defs) with a given side count; with ``square: true``
+    (four sides) only those whose corners really form a square, so a bowtie, a rhombus or a
+    malformed quadrilateral does not count. Prisms never
     count: a prism is one rectangular_prism def, its derived faces never
     appear in the authored IR."""
     min_count = int(args.get("min", 1))
     sides = args.get("sides")  # None means any polygon
+    square = bool(args.get("square"))
     count = 0
     if diagram_ir is not None:
+        points: dict = {}
+        if square:
+            from geometry_diagrams.ir.ir import DiagramIR
+            from geometry_diagrams.ir.to_sympy import compile_defs, float_point_table
+            points = float_point_table(compile_defs(DiagramIR.model_validate(diagram_ir)))
         # Count Polygon, PolygonExterior, and Triangle defs in IR
         for defn in diagram_ir.get("define", []):
             kind = defn.get("kind")
@@ -746,20 +801,23 @@ def _eval_polygon_count(args: dict, diagram_ir: dict | None, tikz_code: str | No
                 n = 3
             else:
                 continue
-            if sides is None or n == sides:
-                count += 1
+            if sides is not None and n != sides:
+                continue
+            if square:
+                corners = _polygon_corners(defn, points)
+                if corners is None or not _is_square(corners):
+                    continue
+            count += 1
     elif tikz_code is not None:
-        # Fallback: count \tkzDrawPolygon / \tkzFillPolygon in TikZ
+        # Fallback: count \tkzDrawPolygon / \tkzFillPolygon in TikZ (squareness is not checked here)
         import re as _re
         for m in _re.finditer(r'\\tkz(?:Draw|Fill)Polygon\(([^)]*)\)', tikz_code):
             pts = [p.strip() for p in m.group(1).split(",") if p.strip()]
             if sides is None or len(pts) == sides:
                 count += 1
     ok = count >= min_count
-    msg = "" if ok else (
-        f"expected at least {min_count} polygon(s) with "
-        f"{'any' if sides is None else sides} sides, found {count}"
-    )
+    kind_word = "square(s)" if square else f"polygon(s) with {'any' if sides is None else sides} sides"
+    msg = "" if ok else f"expected at least {min_count} {kind_word}, found {count}"
     return {"passed": ok, "message": msg}
 
 
@@ -800,7 +858,7 @@ def _eval_solid_count(args: dict, diagram_ir: dict | None, tikz_code: str | None
     }
 
 
-register_structural_type("polygon_count", _eval_polygon_count)
+register_structural_type("polygon_count", _eval_polygon_count, validate_args=_validate_polygon_count_args)
 register_structural_type("solid_count", _eval_solid_count, validate_args=_validate_solid_count_args)
 
 # The drawing-reading structural checks (dashed, shaded, mark_group, ...) register themselves

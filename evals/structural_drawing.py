@@ -559,7 +559,7 @@ def _members(args: dict) -> list[list[str]] | None:
 
 
 def _validate_mark_group(args: dict, where: str) -> None:
-    _check_keys(args, where, {"mark", "members", "sides"}, "mark_group")
+    _check_keys(args, where, {"mark", "members", "sides", "count"}, "mark_group")
     mark = args.get("mark")
     if mark not in MARK_FAMILIES:
         raise ValueError(f"{where}: mark_group 'mark' must be one of {list(MARK_FAMILIES)}")
@@ -569,6 +569,11 @@ def _validate_mark_group(args: dict, where: str) -> None:
             f"{where}: mark_group 'members' must be a non-empty list of "
             f"{3 if mark == 'angle' else 2} point names each"
         )
+    count = args.get("count")
+    if count is not None and (
+        mark == "parallel" or isinstance(count, bool) or not isinstance(count, int) or count < 1
+    ):
+        raise ValueError(f"{where}: mark_group 'count' is a tick or arc count (an integer >= 1), not for 'parallel'")
     sides = args.get("sides")
     if sides is None:
         return
@@ -778,8 +783,10 @@ def _eval_line_name(args: dict, diagram_ir: dict | None, tikz_code: str | None) 
 def _eval_mark_group(args: dict, diagram_ir: dict | None, tikz_code: str | None) -> dict:
     """mark_group: the named segments (or angles) carry the same mark, read from
     ``mark_segments``/``mark_angles``: a tick count, a ``parallelN`` group or an arc count
-    common to all members. It never counts marks the claim did not name, so two groups drawn
-    with the same count cannot be told apart (an accepted limit)."""
+    common to all members; the optional ``count`` (ticks or arcs, not parallel) requires that exact
+    number, which is how two groups drawn with different counts are told apart. Without it the check
+    never counts marks the claim did not name, so two groups drawn with the same count cannot be
+    told apart (an accepted limit)."""
     mark, members = args.get("mark"), _members(args)
     if diagram_ir is None or mark not in MARK_FAMILIES or members is None:
         return _skip("needs the authored IR and the named members of the group")
@@ -797,9 +804,17 @@ def _eval_mark_group(args: dict, diagram_ir: dict | None, tikz_code: str | None)
         if not found:
             return _result(False, f"{''.join(member)} carries no {mark} mark")
         keys.append(found)
-    if set(keys[0]).intersection(*keys[1:]):
+    common = set(keys[0]).intersection(*keys[1:])
+    names = ", ".join("".join(m) for m in members)
+    count = args.get("count")
+    if count is not None:   # an exact tick or arc count, so two groups can be told apart by it
+        if count in common:
+            return _result(True)
+        return _result(False, f"{names} do not carry {count} {'tick' if mark == 'tick' else 'arc'}(s)"
+                       + (f" (they carry {sorted(common)})" if common else " in common"))
+    if common:
         return _result(True)
-    return _result(False, f"{', '.join(''.join(m) for m in members)} do not carry the same {_GROUP_NOUN[mark]}")
+    return _result(False, f"{names} do not carry the same {_GROUP_NOUN[mark]}")
 
 
 @register_structural_type("polygon_drawn", validate_args=_validate_polygon_drawn, name_keys=("points",))
