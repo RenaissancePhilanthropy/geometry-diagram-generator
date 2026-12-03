@@ -97,6 +97,10 @@ class TriangleOp(DSLOpBase):
         parsed real-vertex-keyed constraints."""
         v0, v1, v2 = self.vertices
         pairs = [(v0, v1), (v1, v2), (v2, v0)]
+        if not self.spec:
+            # A triangle over already-placed points takes their positions;
+            # lowering decides whether an empty spec is legal.
+            return self
         sides: dict[frozenset, float] = {}
         angles: dict[str, float] = {}
         right_angle_at: Optional[str] = None
@@ -645,6 +649,10 @@ class RectangleOp(DSLOpBase):
     def _validate_and_normalize_spec(self) -> "RectangleOp":
         v0, v1, v2, v3 = self.vertices
         pairs = [(v0, v1), (v1, v2), (v2, v3), (v3, v0)]
+        if not self.spec:
+            # A rectangle over already-placed points takes their positions;
+            # lowering decides whether an empty spec is legal.
+            return self
         sides: dict[frozenset, float] = {}
 
         for key, value in self.spec.items():

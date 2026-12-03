@@ -58,7 +58,7 @@ from .dsl import (
     LabelAlongArc as DSLLabelAlongArc,
     DrawObj,
 )
-from .solve import solve_triangle, solve_rectangle, solve_polygon_from_sides, solve_polygon_from_angles_and_sides
+from .solve import SpecError, verify_spec_against_result, solve_triangle, solve_rectangle, solve_polygon_from_sides, solve_polygon_from_angles_and_sides
 
 
 class LoweringError(ValueError):
@@ -95,6 +95,12 @@ def _string_values(value: Any) -> set[str]:
     if isinstance(value, (list, tuple)):
         return set().union(*(_string_values(v) for v in value))
     return set()
+
+
+_VERTEX_DEFINING_OPS = (
+    TriangleOp, RectangleOp, PolygonFromSidesOp, PolygonFromAnglesAndSidesOp,
+    RegularPolygonOp, PolygonExteriorOp,
+)
 
 
 class _Lowerer:
@@ -168,6 +174,10 @@ class _Lowerer:
         the point to be at (0,0) anyway.
         """
         defined_ids = {op.id for op in construction if hasattr(op, "id") and op.id}
+        # Ops that define their own vertex points: a vertex they name is defined.
+        for op in construction:
+            if isinstance(op, _VERTEX_DEFINING_OPS):
+                defined_ids.update(op.vertices)
 
         def _inject(pid: Any) -> None:
             if pid and isinstance(pid, str) and pid not in defined_ids:
@@ -432,20 +442,60 @@ class _Lowerer:
     # Foundation helpers
     # ------------------------------------------------------------------
 
+    def _placed_vertices(self, vertices: list[str]) -> list[str]:
+        defined = {d.id for d in self._defs}
+        return [v for v in vertices if v in defined]
+
+    def _check_partial_placement(self, label: str, op_id: str, vertices: list[str]) -> bool:
+        """True when every vertex is already a point of the figure, False when
+        none is; a partial predefinition is a LoweringError."""
+        placed = self._placed_vertices(vertices)
+        if not placed:
+            return False
+        if len(placed) == len(vertices):
+            return True
+        missing = [v for v in vertices if v not in placed]
+        raise LoweringError(
+            f"{label} '{op_id}': {placed} already defined but {missing} not; define all "
+            f"of {vertices} with point ops (then the {label.lower()} takes their positions) "
+            "or none of them (then the spec places them)"
+        )
+
     def _lower_triangle(self, op: TriangleOp) -> None:
         # op.spec is already keyed by this triangle's own real vertex letters
         # (side_XY/angle_X/right_angle_at="X") — no positional translation
         # needed, it's the same shape solve_triangle expects natively.
-        try:
-            coords = solve_triangle(op.vertices, op.spec, center=op.center)
-        except Exception as e:
-            raise LoweringError(f"Triangle '{op.id}': {e}") from e
+        if self._check_partial_placement("Triangle", op.id, op.vertices):
+            # The vertices are already points of the figure: the triangle takes
+            # their positions; a spec may only restate them.
+            if op.spec and all(v in self._coord_floats for v in op.vertices):
+                try:
+                    verify_spec_against_result(
+                        op.vertices,
+                        {k: v for k, v in op.spec.items() if k != "right_angle_at"},
+                        {v: self._coord_floats[v] for v in op.vertices},
+                    )
+                except SpecError as e:
+                    raise LoweringError(
+                        f"Triangle '{op.id}': the spec contradicts the already placed points "
+                        f"{op.vertices} ({e}); give no spec (the triangle takes their "
+                        "positions) or drop the point ops (the spec places them)"
+                    ) from e
+        else:
+            if not op.spec:
+                raise LoweringError(
+                    f"Triangle '{op.id}': give a spec, or place {op.vertices} with point ops first"
+                )
+            try:
+                coords = solve_triangle(op.vertices, op.spec, center=op.center)
+            except Exception as e:
+                raise LoweringError(f"Triangle '{op.id}': {e}") from e
 
-        for name in op.vertices:
-            x, y = coords[name]
-            self._add(PointFixed(id=name, x=round(x, 10), y=round(y, 10)))
-            self._point_ids.append(name)
-            self._coord_floats[name] = (round(x, 10), round(y, 10))
+            for name in op.vertices:
+                x, y = coords[name]
+                self._add(PointFixed(id=name, x=round(x, 10), y=round(y, 10)))
+                self._point_ids.append(name)
+                self._coord_floats[name] = (round(x, 10), round(y, 10))
 
         self._add(Triangle(id=op.id, a=op.vertices[0], b=op.vertices[1], c=op.vertices[2]))
         self._drawable.add(op.id)
@@ -462,19 +512,27 @@ class _Lowerer:
     def _lower_rectangle(self, op: RectangleOp) -> None:
         # op.spec is already keyed by this rectangle's own real vertex letters
         # (side_XY) — no positional translation needed.
-        spec_dict: dict[str, Any] = {"rotation": op.rotation, **op.spec}
+        if self._check_partial_placement("Rectangle", op.id, op.vertices):
+            if op.spec and all(v in self._coord_floats for v in op.vertices):
+                self._verify_sides_against_placed("Rectangle", op.id, op.vertices, op.spec)
+        else:
+            if not op.spec:
+                raise LoweringError(
+                    f"Rectangle '{op.id}': give a spec, or place {op.vertices} with point ops first"
+                )
+            spec_dict: dict[str, Any] = {"rotation": op.rotation, **op.spec}
 
-        try:
-            center = tuple(op.center) if op.center is not None else (2.0, 2.0)
-            coords = solve_rectangle(op.vertices, spec_dict, center=center)
-        except Exception as e:
-            raise LoweringError(f"Rectangle '{op.id}': {e}") from e
+            try:
+                center = tuple(op.center) if op.center is not None else (2.0, 2.0)
+                coords = solve_rectangle(op.vertices, spec_dict, center=center)
+            except Exception as e:
+                raise LoweringError(f"Rectangle '{op.id}': {e}") from e
 
-        for name in op.vertices:
-            x, y = coords[name]
-            self._add(PointFixed(id=name, x=round(x, 10), y=round(y, 10)))
-            self._point_ids.append(name)
-            self._coord_floats[name] = (round(x, 10), round(y, 10))
+            for name in op.vertices:
+                x, y = coords[name]
+                self._add(PointFixed(id=name, x=round(x, 10), y=round(y, 10)))
+                self._point_ids.append(name)
+                self._coord_floats[name] = (round(x, 10), round(y, 10))
 
         self._add(Polygon(id=op.id, points=list(op.vertices)))
         self._drawable.add(op.id)
@@ -484,16 +542,54 @@ class _Lowerer:
         a, b, _c, d = op.vertices
         self._right_angle_triples.append((b, a, d))
 
+    def _verify_sides_against_placed(
+        self, label: str, op_id: str, vertices: list[str], spec: dict[str, float]
+    ) -> None:
+        """LoweringError when a side_XY length disagrees with the placed points."""
+        for key, value in spec.items():
+            if not key.startswith("side_"):
+                continue
+            for a in vertices:
+                for b in vertices:
+                    if a != b and key == f"side_{a}{b}":
+                        actual = math.dist(self._coord_floats[a], self._coord_floats[b])
+                        if abs(actual - float(value)) > 5e-3 * max(float(value), actual, 1e-12):
+                            raise LoweringError(
+                                f"{label} '{op_id}': {key}={value} contradicts the already "
+                                f"placed points (they give {actual:.4g}); drop the spec "
+                                "(the figure takes the placed positions) or the point ops"
+                            )
+
+    def _verify_cyclic_sides_against_placed(
+        self, label: str, op_id: str, vertices: list[str], side_lengths: list[float]
+    ) -> None:
+        n = len(vertices)
+        for i, expected in enumerate(side_lengths):
+            a, b = vertices[i], vertices[(i + 1) % n]
+            if a in self._coord_floats and b in self._coord_floats:
+                actual = math.dist(self._coord_floats[a], self._coord_floats[b])
+                if abs(actual - expected) > 5e-3 * max(expected, actual, 1e-12):
+                    raise LoweringError(
+                        f"{label} '{op_id}': side {a}{b} is {expected} in the op but the "
+                        f"already placed points give {actual:.4g}; drop the point ops "
+                        "(the op places its vertices)"
+                    )
+
     def _lower_polygon_from_sides(self, op: PolygonFromSidesOp) -> None:
-        try:
-            coords = solve_polygon_from_sides(op.vertices, op.side_lengths, center=op.center)
-        except Exception as e:
-            raise LoweringError(f"polygon_from_sides '{op.id}': {e}") from e
-        for name in op.vertices:
-            x, y = coords[name]
-            self._add(PointFixed(id=name, x=x, y=y))
-            self._point_ids.append(name)
-            self._coord_floats[name] = (x, y)
+        if self._check_partial_placement("polygon_from_sides", op.id, op.vertices):
+            self._verify_cyclic_sides_against_placed(
+                "polygon_from_sides", op.id, op.vertices, op.side_lengths
+            )
+        else:
+            try:
+                coords = solve_polygon_from_sides(op.vertices, op.side_lengths, center=op.center)
+            except Exception as e:
+                raise LoweringError(f"polygon_from_sides '{op.id}': {e}") from e
+            for name in op.vertices:
+                x, y = coords[name]
+                self._add(PointFixed(id=name, x=x, y=y))
+                self._point_ids.append(name)
+                self._coord_floats[name] = (x, y)
         self._add(Polygon(id=op.id, points=list(op.vertices)))
         self._drawable.add(op.id)
         self._polygon_vertices[op.id] = list(op.vertices)
@@ -508,17 +604,25 @@ class _Lowerer:
 
         if op.base is None:
             # --- Standalone mode: same as before, pass rotation ---
-            try:
-                coords = solve_polygon_from_angles_and_sides(
-                    op.vertices, op.side_lengths, angs, center=op.center, rotation=op.rotation
-                )
-            except Exception as e:
-                raise LoweringError(f"polygon_from_angles_and_sides '{op.id}': {e}") from e
-            for name in op.vertices:
-                x, y = coords[name]
-                self._add(PointFixed(id=name, x=x, y=y))
-                self._point_ids.append(name)
-                self._coord_floats[name] = (x, y)
+            if self._check_partial_placement(
+                "polygon_from_angles_and_sides", op.id, op.vertices
+            ):
+                if len(op.side_lengths) == n:
+                    self._verify_cyclic_sides_against_placed(
+                        "polygon_from_angles_and_sides", op.id, op.vertices, op.side_lengths
+                    )
+            else:
+                try:
+                    coords = solve_polygon_from_angles_and_sides(
+                        op.vertices, op.side_lengths, angs, center=op.center, rotation=op.rotation
+                    )
+                except Exception as e:
+                    raise LoweringError(f"polygon_from_angles_and_sides '{op.id}': {e}") from e
+                for name in op.vertices:
+                    x, y = coords[name]
+                    self._add(PointFixed(id=name, x=x, y=y))
+                    self._point_ids.append(name)
+                    self._coord_floats[name] = (x, y)
             self._add(Polygon(id=op.id, points=list(op.vertices)))
             self._drawable.add(op.id)
             self._polygon_vertices[op.id] = list(op.vertices)
@@ -1633,6 +1737,8 @@ class _Lowerer:
     # ------------------------------------------------------------------
 
     def _add(self, stmt: DefStmt) -> None:
+        if any(d.id == stmt.id for d in self._defs):
+            raise LoweringError(f"'{stmt.id}' is defined twice")
         self._defs.append(stmt)
         # A registered kind that spans more than its points (a solid) records
         # the points the auto canvas must contain (registry canvas_extent).

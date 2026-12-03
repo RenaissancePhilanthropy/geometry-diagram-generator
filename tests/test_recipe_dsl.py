@@ -949,3 +949,8 @@ def test_annotations_accept_mark_angle_pair():
         },
     })
     assert dsl.annotations.marks[0].kind == "mark_angle_pair"
+
+
+def test_triangle_empty_spec_validates():
+    """An empty spec is legal at validation (a triangle over placed points)."""
+    assert TriangleOp(id="T", vertices=["A", "B", "C"]).spec == {}

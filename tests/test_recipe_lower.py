@@ -1459,7 +1459,7 @@ def test_label_segment_pos_auto_lowered_to_none():
 def test_rectangle_lowering_with_non_abcd_vertices():
     """Non-ABCD vertices keyed by their own real letters should lower correctly."""
     from geometry_diagrams.recipe.dsl import RectangleOp
-    dsl = _dsl([RectangleOp(id="R", vertices=["P","Q","R","S"],
+    dsl = _dsl([RectangleOp(id="rect", vertices=["P","Q","R","S"],
                              spec={"side_PQ": 4, "side_QR": 3})])
     ir = lower_to_ir(dsl)
     kinds = [d.kind for d in ir.define]
@@ -1476,7 +1476,7 @@ def test_rectangle_lowering_qr_rs():
     """QR + RS adjacent pair should lower correctly."""
     import math
     from geometry_diagrams.recipe.dsl import RectangleOp
-    dsl = _dsl([RectangleOp(id="R", vertices=["P","Q","R","S"],
+    dsl = _dsl([RectangleOp(id="rect", vertices=["P","Q","R","S"],
                              spec={"side_QR": 3, "side_RS": 4})])
     ir = lower_to_ir(dsl)
     kinds = [d.kind for d in ir.define]
@@ -1491,7 +1491,7 @@ def test_rectangle_lowering_rs_sp():
     """RS + SP adjacent pair should lower correctly."""
     import math
     from geometry_diagrams.recipe.dsl import RectangleOp
-    dsl = _dsl([RectangleOp(id="R", vertices=["P","Q","R","S"],
+    dsl = _dsl([RectangleOp(id="rect", vertices=["P","Q","R","S"],
                              spec={"side_RS": 4, "side_SP": 3})])
     ir = lower_to_ir(dsl)
     kinds = [d.kind for d in ir.define]
@@ -1505,7 +1505,7 @@ def test_rectangle_lowering_sp_pq():
     """SP + PQ adjacent pair should lower correctly."""
     import math
     from geometry_diagrams.recipe.dsl import RectangleOp
-    dsl = _dsl([RectangleOp(id="R", vertices=["P","Q","R","S"],
+    dsl = _dsl([RectangleOp(id="rect", vertices=["P","Q","R","S"],
                              spec={"side_SP": 3, "side_PQ": 4})])
     ir = lower_to_ir(dsl)
     kinds = [d.kind for d in ir.define]
@@ -2737,3 +2737,104 @@ def test_point_external_inside_the_circle_warns(ratio):
 def test_point_external_on_or_outside_the_circle_does_not_warn(ratio, recwarn):
     lower_to_ir(_external(CircleOp(id="c1", center="O", radius=2.0), ratio))
     assert not [w for w in recwarn if "inside the circle" in str(w.message)]
+
+
+# ---------------------------------------------------------------------------
+# triangle/rectangle/polygon ops over already-defined vertices
+# ---------------------------------------------------------------------------
+
+def _placed_abc():
+    return [
+        PointOp(id="A", coords=[0, 0]),
+        PointOp(id="B", coords=[4, 0]),
+        PointOp(id="C", coords=[0, 3]),
+    ]
+
+
+def _fixed(ir, pid):
+    stmts = [d for d in ir.define if d.id == pid]
+    assert len(stmts) == 1, f"{pid} defined {len(stmts)} times"
+    return stmts[0]
+
+
+def test_triangle_empty_spec_on_placed_points_keeps_coordinates():
+    ir = lower_to_ir(_dsl(_placed_abc() + [
+        TriangleOp(id="T", vertices=["A", "B", "C"]),
+        AltitudeOp(id="alt_A", from_vertex="A", triangle="T", foot="H"),
+    ]))
+    assert (_fixed(ir, "A").x, _fixed(ir, "A").y) == (0, 0)
+    assert (_fixed(ir, "B").x, _fixed(ir, "B").y) == (4, 0)
+    assert (_fixed(ir, "C").x, _fixed(ir, "C").y) == (0, 3)
+    assert _kinds(ir).count("point_fixed") == 3
+    assert "T" in _ids(ir) and "alt_A" in _ids(ir)
+
+
+def test_triangle_consistent_spec_on_placed_points_keeps_coordinates_and_check():
+    ir = lower_to_ir(_dsl(_placed_abc() + [
+        TriangleOp(id="T", vertices=["A", "B", "C"],
+                   spec={"right_angle_at": "A", "side_AB": 4, "side_CA": 3}),
+    ]))
+    assert (_fixed(ir, "B").x, _fixed(ir, "B").y) == (4, 0)
+    assert (_fixed(ir, "C").x, _fixed(ir, "C").y) == (0, 3)
+    assert any(c.kind == "right_angle" for c in ir.checks)
+
+
+def test_triangle_contradictory_spec_on_placed_points_raises():
+    with pytest.raises(LoweringError, match="side_AB"):
+        lower_to_ir(_dsl(_placed_abc() + [
+            TriangleOp(id="T", vertices=["A", "B", "C"],
+                       spec={"side_AB": 7, "side_BC": 5, "side_CA": 3}),
+        ]))
+
+
+def test_triangle_on_derived_midpoint_keeps_the_relation():
+    ir = lower_to_ir(_dsl([
+        PointOp(id="A", coords=[0, 0]),
+        PointOp(id="B", coords=[6, 0]),
+        PointOp(id="C", coords=[1, 5]),
+        MidpointOp(id="M", of=["A", "B"]),
+        TriangleOp(id="T", vertices=["A", "M", "C"]),
+    ]))
+    assert _fixed(ir, "M").kind == "point_midpoint"
+
+
+@pytest.mark.parametrize("placed", [["A"], ["A", "B"]])
+def test_triangle_partially_placed_vertices_raise(placed):
+    pts = [PointOp(id=p, coords=[i, 0]) for i, p in enumerate(placed)]
+    with pytest.raises(LoweringError, match="already defined"):
+        lower_to_ir(_dsl(pts + [
+            TriangleOp(id="T", vertices=["A", "B", "C"], spec={"side_AB": 3, "side_BC": 4, "side_CA": 5}),
+        ]))
+
+
+def test_triangle_no_points_and_empty_spec_raises():
+    with pytest.raises(LoweringError, match="give a spec"):
+        lower_to_ir(_dsl([TriangleOp(id="T", vertices=["A", "B", "C"])]))
+
+
+def test_triangle_vertex_as_circle_center_is_defined_once():
+    ir = lower_to_ir(_dsl([
+        TriangleOp(id="T", vertices=["A", "B", "C"], spec={"side_AB": 3, "side_BC": 4, "side_CA": 5}),
+        CircleOp(id="c", center="A", radius=1),
+    ]))
+    assert _ids(ir).count("A") == 1
+
+
+def test_rectangle_empty_spec_on_placed_points_keeps_coordinates():
+    ir = lower_to_ir(_dsl([
+        PointOp(id="P", coords=[0, 0]), PointOp(id="Q", coords=[3, 0]),
+        PointOp(id="R", coords=[3, 2]), PointOp(id="S", coords=[0, 2]),
+        RectangleOp(id="rect", vertices=["P", "Q", "R", "S"]),
+    ]))
+    assert (_fixed(ir, "R").x, _fixed(ir, "R").y) == (3, 2)
+    assert _kinds(ir).count("point_fixed") == 4
+
+
+def test_rectangle_contradictory_spec_on_placed_points_raises():
+    with pytest.raises(LoweringError, match="side_PQ"):
+        lower_to_ir(_dsl([
+            PointOp(id="P", coords=[0, 0]), PointOp(id="Q", coords=[3, 0]),
+            PointOp(id="R", coords=[3, 2]), PointOp(id="S", coords=[0, 2]),
+            RectangleOp(id="rect", vertices=["P", "Q", "R", "S"],
+                        spec={"side_PQ": 5, "side_QR": 2}),
+        ]))

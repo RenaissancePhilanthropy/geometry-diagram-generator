@@ -271,6 +271,10 @@ the same segment) — but give each edge only once, not both orderings.
   a triangle" or "a right triangle at B". A standard scale/shape is picked automatically in
   that case. If the prompt gives ANY explicit size (a side length, or another element's size
   the triangle must match), use that instead of the default.
+  If the three vertices are already placed (point ops or an earlier construction), give an
+  empty spec: the triangle takes their positions, and altitude/median/mark_angle work on it.
+  A spec on placed points must agree with them. Placing only some of the vertices is an
+  error. rectangle and polygon_from_* behave the same way.
 - circle: {op, id, center, radius} or {op, id, center, through}
   Use this for ANY plain round shape — a circle circumscribed/inscribed in a
   triangle, a circle through given points, a dot, etc. Do NOT reach for "oval"

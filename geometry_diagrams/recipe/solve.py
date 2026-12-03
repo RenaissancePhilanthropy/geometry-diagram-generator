@@ -226,6 +226,15 @@ _VERIFY_ANGLE_TOL_DEG = 1.0  # matches the 3-angle sum tolerance above
 _VERIFY_SIDE_REL_TOL = 5e-3
 
 
+def verify_spec_against_result(
+    vertices: list[str],
+    spec: dict[str, Any],
+    result: dict[str, tuple[float, float]],
+) -> None:
+    """Public alias of `_verify_spec_against_result`."""
+    _verify_spec_against_result(vertices, spec, result)
+
+
 def _verify_spec_against_result(
     vertices: list[str],
     spec: dict[str, Any],
