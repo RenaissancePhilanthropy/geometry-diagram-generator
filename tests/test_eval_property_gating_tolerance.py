@@ -169,6 +169,7 @@ _SCALED = {
     "point_on_line": (lambda k: {"P": (5 * k, 0.01 * k), "A": (0.0, 0.0), "B": (10 * k, 0.0)}, ["P", "A", "B"]),
     "distance_equals": (lambda k: {"A": (0.0, 0.0), "B": (10.01 * k, 0.0)}, [["A", "B"], None]),
     "collinear": (lambda k: {"A": (0.0, 0.0), "B": (10 * k, 0.0), "C": (5 * k, 0.01 * k)}, ["A", "B", "C"]),
+    "distinct_points": (lambda k: {"A": (0.0, 0.0), "B": (10 * k, 0.0), "H": (10.01 * k, 0.0)}, ["A", "B", "H"]),
     "concyclic": (
         lambda k: {"A": (5 * k, 0.0), "B": (0.0, 5 * k), "C": (-5 * k, 0.0), "D": (0.0, -5.04 * k)}, ["A", "B", "C", "D"],
     ),

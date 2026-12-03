@@ -38,6 +38,10 @@
     - name: H_on_AB
       type: point_on_line
       args: [H, A, B]
+    - name: H_not_a_vertex
+      type: distinct_points
+      args: [A, B, C, H]
+      rel_tol: 0.02
     - name: A_on_circumcircle
       type: point_on_circle
       args: [A, O, B]

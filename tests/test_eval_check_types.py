@@ -27,7 +27,7 @@ def test_every_registered_type_is_complete():
         assert t.evaluate is None and t.dimension is None, name  # evaluated on the full symbol table
     for name in ct.structural_type_names():
         assert ct.structural_type(name).evaluate is not None, name
-    assert len(ct.property_type_names()) == 30 and ct.structural_type_names() == {
+    assert len(ct.property_type_names()) == 31 and ct.structural_type_names() == {
         "polygon_count", "solid_count",
         # the drawing-reading checks (evals/structural_drawing.py)
         "dashed", "shaded", "concentric_circles", "line_name", "mark_group", "polygon_drawn",
@@ -230,3 +230,12 @@ def test_line_angle_holds_for_the_angle_or_its_supplement():
 def test_the_new_angle_and_circle_checks_reject_malformed_arguments(ptype, args):
     with pytest.raises(ValueError):
         ct.property_type(ptype).validate_args(args, "x")
+
+
+def test_distinct_points_rejects_a_foot_on_a_vertex():
+    run = ct.property_type("distinct_points").evaluate
+    ok_figure = {"A": (0.0, 0.0), "B": (4.0, 0.0), "C": (1.0, 3.0), "H": (1.0, 0.0)}
+    assert run(["A", "B", "C", "H"], _ctx(ok_figure, tol=0.02))[0] is True
+    ok, message = run(["A", "B", "C", "H"], _ctx({**ok_figure, "H": (4.0, 0.0)}, tol=0.02))
+    assert ok is False and "B and H coincide" in message
+    assert run(["A", "B", "C", "H"], _ctx({**ok_figure, "H": (4.01, 0.0)}, tol=0.1))[0] is False   # near-coincident

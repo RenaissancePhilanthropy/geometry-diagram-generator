@@ -373,6 +373,18 @@ def _collinear(args, c):
     return ok, "" if ok else f"Points {args} are not collinear (distance from the line {args[0]}{args[1]}={worst:.4f})"
 
 
+@register_property_type("distinct_points", dimension=1, validate_args=_validate_distinct_points_args(None, 2))
+def _distinct_points(args, c):
+    """Every pair of the named points is at least ``tol`` apart: a foot, intersection or chosen
+    point the prompt presents as a new point did not land on an existing one."""
+    pts = [c.pt(n) for n in args]
+    worst, pair = min(
+        (c.dist(pts[i], pts[j]), (args[i], args[j])) for i in range(len(pts)) for j in range(i + 1, len(pts))
+    )
+    ok = worst >= c.tol
+    return ok, "" if ok else f"{pair[0]} and {pair[1]} coincide (distance {worst:.4g})"
+
+
 def _validate_grid_point_at_args(args: list, where: str) -> None:
     """grid_point_at [point, x, y, tol_x, tol_y]: a name, a position in grid units and a
     positive tolerance along each axis."""
