@@ -571,9 +571,9 @@ def _validate_mark_group(args: dict, where: str) -> None:
         )
     count = args.get("count")
     if count is not None and (
-        mark == "parallel" or isinstance(count, bool) or not isinstance(count, int) or count < 1
+        isinstance(count, bool) or not isinstance(count, int) or count < 1 or (mark == "parallel" and count > 3)
     ):
-        raise ValueError(f"{where}: mark_group 'count' is a tick or arc count (an integer >= 1), not for 'parallel'")
+        raise ValueError(f"{where}: mark_group 'count' is a tick or arc count (an integer >= 1), 1 to 3 for 'parallel'")
     sides = args.get("sides")
     if sides is None:
         return
@@ -783,7 +783,7 @@ def _eval_line_name(args: dict, diagram_ir: dict | None, tikz_code: str | None) 
 def _eval_mark_group(args: dict, diagram_ir: dict | None, tikz_code: str | None) -> dict:
     """mark_group: the named segments (or angles) carry the same mark, read from
     ``mark_segments``/``mark_angles``: a tick count, a ``parallelN`` group or an arc count
-    common to all members; the optional ``count`` (ticks or arcs, not parallel) requires that exact
+    common to all members; the optional ``count`` (ticks, arcs, or 1-3 chevrons read from the ``parallelN`` group name) requires that exact
     number, which is how two groups drawn with different counts are told apart. Without it the check
     never counts marks the claim did not name, so two groups drawn with the same count cannot be
     told apart (an accepted limit)."""
@@ -808,9 +808,11 @@ def _eval_mark_group(args: dict, diagram_ir: dict | None, tikz_code: str | None)
     names = ", ".join("".join(m) for m in members)
     count = args.get("count")
     if count is not None:   # an exact tick or arc count, so two groups can be told apart by it
-        if count in common:
+        want = f"parallel{count}" if mark == "parallel" else count   # chevrons are the group name's N
+        if want in common:
             return _result(True)
-        return _result(False, f"{names} do not carry {count} {'tick' if mark == 'tick' else 'arc'}(s)"
+        noun = {"tick": "tick", "parallel": "chevron", "angle": "arc"}[mark]
+        return _result(False, f"{names} do not carry {count} {noun}(s)"
                        + (f" (they carry {sorted(common)})" if common else " in common"))
     if common:
         return _result(True)

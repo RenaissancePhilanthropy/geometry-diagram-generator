@@ -775,8 +775,17 @@ def test_mark_group_count_requires_that_exact_tick_or_arc_count():
     assert run("mark_group", {"mark": "tick", "members": [["B", "C"]], "count": 2}, d)["passed"] is True
 
 
+def test_mark_group_parallel_count_reads_the_group_name():
+    d = marked()   # ab and bc carry the group parallel1: one chevron
+    par = {"mark": "parallel", "members": [["A", "B"], ["B", "C"]]}
+    assert run("mark_group", {**par, "count": 1}, d)["passed"] is True
+    res = run("mark_group", {**par, "count": 2}, d)
+    assert res["passed"] is False and "2 chevron" in res["message"]
+
+
 @pytest.mark.parametrize("args", [
-    {"mark": "parallel", "members": [["A", "B"], ["B", "C"]], "count": 1},   # chevrons are named, not counted
+    {"mark": "parallel", "members": [["A", "B"], ["B", "C"]], "count": 4},   # at most 3 chevrons
+    {"mark": "parallel", "members": [["A", "B"], ["B", "C"]], "count": 0},
     {"mark": "tick", "members": [["A", "B"], ["A", "C"]], "count": 0},
     {"mark": "tick", "members": [["A", "B"], ["A", "C"]], "count": "2"},
     {"mark": "tick", "members": [["A", "B"], ["A", "C"]], "count": True},
