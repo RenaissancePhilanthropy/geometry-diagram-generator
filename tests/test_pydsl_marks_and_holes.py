@@ -696,3 +696,29 @@ def _mark_strokes(extra: str) -> int:
 ])
 def test_the_svg_draws_the_requested_number_of_marks(extra, strokes):
     assert _mark_strokes(extra) == strokes
+
+
+def _angle_mark_svg(**kwargs):
+    from geometry_diagrams.ir.ir import MarkAngles
+    from geometry_diagrams.ir.to_svg import ir_to_svg
+    from geometry_diagrams.ir.to_sympy import compile_defs
+    from geometry_diagrams.pydsl.api import angle, mark_angle
+
+    with new_builder_context() as builder:
+        o, p, q = point(0, 0), point(4, 0), point(0, 4)
+        mark_angle(angle(p, o, q), **kwargs)
+        ir = builder.build()
+    (op,) = [r for r in ir.render if isinstance(r, MarkAngles)]
+    return op, ir_to_svg(ir, compile_defs(ir))
+
+
+def test_mark_angle_reflex_sets_the_other_side_and_draws_a_different_arc():
+    plain_op, plain_svg = _angle_mark_svg()
+    reflex_op, reflex_svg = _angle_mark_svg(reflex=True)
+    assert plain_op.which == "interior" and reflex_op.which == "reflex"
+    assert plain_svg != reflex_svg
+
+
+def test_mark_angle_reflex_keeps_the_group_count():
+    op, _ = _angle_mark_svg(group=2, reflex=True)
+    assert op.which == "reflex" and op.group == "2"

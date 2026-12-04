@@ -732,15 +732,18 @@ def angle(a: Point, o: Point, b: Point) -> AngleRef:
     return AngleRef(a=a, o=o, b=b, _builder=builder)
 
 
-def mark_angle(ref: AngleRef, group: int | None = None) -> None:
+def mark_angle(ref: AngleRef, group: int | None = None, reflex: bool = False) -> None:
     """Mark an angle arc for rendering, optionally tagged with an equal-angle group. `group` is the
     number of arcs drawn, 1 to 3 (mark_angle(a, group=2) draws a double arc): angles that must read as
-    equal share a `group`, angles that must read as different use different ones."""
+    equal share a `group`, angles that must read as different use different ones. `reflex=True` marks
+    the reflex side (the part of the turn greater than 180 degrees) instead of the ordinary angle
+    between the two rays."""
     builder = get_builder()
     builder._add_render(
         MarkAngles(
             angles=[AnglePoints(a=ref.a.id, o=ref.o.id, b=ref.b.id)],
             group=str(group) if group is not None else None,
+            which="reflex" if reflex else "interior",
         )
     )
 

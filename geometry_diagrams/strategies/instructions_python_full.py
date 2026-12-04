@@ -225,6 +225,7 @@ works if you prefer to write it explicitly, but it isn't required.
   how many marks to draw, say so: `mark_equal(a, b, ticks=2)` draws exactly 2 ticks,
   `mark_parallel(l1, l2, chevrons=2)` exactly 2 chevrons (1-3), and `mark_angle(ref, group=2)`
   exactly 2 arcs (1-3); give groups that must look different different counts.
+  To mark a reflex angle (the side over 180 degrees), use `mark_angle(ref, reflex=True)`, not a hand-drawn arc.
   `mark_right_angle(ref)` (from `t.angle_at(v)`) marks a right angle with the small square
   symbol, distinct from `mark_angle()`'s arc.
   `fill(obj, color=..., opacity=..., holes=[shape1, shape2])` can now punch transparent
