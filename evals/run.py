@@ -57,6 +57,7 @@ from evals.check_types import structural_type
 from evals.gate import collect_check_outcomes as _collect_check_outcomes
 from evals.gate import drop_unevaluable_tikz_twins
 from evals.gate import finalize_gate_status as _finalize_gate_status
+from evals.point_checks import validate_expected_points_compiled
 from evals.property_names import NameResolutionError, NameResolver, label_shows_name
 from evals.scenarios import _validate_scenarios, count_unsupported_checks, split_by_required_features
 from evals.sympy_checks import (
@@ -426,6 +427,7 @@ async def run_scenario(
         "tikz_checks": None,
         "canvas_checks": None,
         "expected_point_checks": None,
+        "expected_point_checks_tikz": None,
         "deterministic_pass": None,
         "gate_status": "fail",
         "gate_failures": [],
@@ -508,6 +510,16 @@ async def run_scenario(
                 resolver=NameResolver(result.sym_table, result.diagram_ir, result.variable_ids),
             )
         record["sympy_property_checks"] = sympy_property_checks
+
+        # expected_points on the compiled geometry (an SVG-only run has no TikZ source to read them
+        # from); when TikZ exists the compiled verdict decides and the TikZ one is kept apart.
+        if result.sym_table is not None and scenario.get("expected_points"):
+            record["expected_point_checks"] = validate_expected_points_compiled(
+                scenario["expected_points"],
+                result.sym_table,
+                scenario.get("coordinate_tolerance", _DEFAULT_POINT_TOLERANCE),
+                resolver=NameResolver(result.sym_table, result.diagram_ir, result.variable_ids),
+            )
 
         # Prism properties resolve through query_prism on the FULL compiled
         # symbol table (never on the 2D projected float table above).
@@ -666,11 +678,15 @@ async def run_scenario(
 
         expected_points = scenario.get("expected_points", {})
         if expected_points:
-            record["expected_point_checks"] = validate_expected_points(
+            tikz_points = validate_expected_points(
                 coords,
                 expected_points,
                 tolerance=scenario.get("coordinate_tolerance", _DEFAULT_POINT_TOLERANCE),
             )
+            if isinstance(record.get("expected_point_checks"), dict):
+                record["expected_point_checks_tikz"] = tikz_points  # informational: compiled decides
+            else:
+                record["expected_point_checks"] = tikz_points
 
     elif scenario.get("required_labels") or scenario.get("forbidden_labels"):
         # No TikZ source (svg renderer): evaluate the label checks on the SVG's

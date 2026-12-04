@@ -94,6 +94,10 @@ def collect_check_outcomes(
     if isinstance(expected_point_checks, dict):
         had_checks = True
         failures.extend(f"point:{name}:missing" for name in expected_point_checks.get("missing", []))
+        failures.extend(f"point:{name}:unresolved" for name in expected_point_checks.get("unresolved") or [])
+        failures.extend(f"point:{name}:ambiguous" for name in expected_point_checks.get("ambiguous") or [])
+        if expected_point_checks.get("passed") is None:
+            skipped.append("expected_points")  # a stale stored figure: not re-checked, never a pass
         failures.extend(
             f"point:{name}:mismatch"
             for name in sorted((expected_point_checks.get("mismatches") or {}).keys())
@@ -151,9 +155,10 @@ def verification_level(record: dict) -> str:
     """How much of a record's verdict rests on a geometric check that was actually evaluated (passed
     or failed, not skipped), strongest first:
 
-    - ``compiled``: an ``expected_properties`` check on the compiled geometry (``sympy_property_checks``);
+    - ``compiled``: an ``expected_properties`` check on the compiled geometry (``sympy_property_checks``)
+      or the scenario's ``expected_points`` compared with the compiled points (``source: compiled``);
     - ``structural``: a structural check (drawing, polygon or solid count) on the stored figure;
-    - ``tikz_static``: a property check on coordinates read by regex from the TikZ source (weaker:
+    - ``tikz_static``: a property check, or an ``expected_points`` check, on coordinates read by regex from the TikZ source (weaker:
       no compiled geometry, absolute tolerance, a subset of the property types);
     - ``none``: only rendering, label and judge results, so a ``pass`` says the figure rendered and
       carries the right labels, nothing about its geometry.
@@ -166,10 +171,14 @@ def verification_level(record: dict) -> str:
     if any(evaluated(p) and p.get("type") not in _RENDER_ONLY_TYPES
            for p in record.get("sympy_property_checks") or []):
         return "compiled"
+    points = record.get("expected_point_checks")
+    if evaluated(points) and points.get("source") == "compiled":
+        return "compiled"
     if any(evaluated(v) for v in (record.get("structural_checks") or {}).values()):
         return "structural"
-    if any(evaluated(v) and k not in _TIKZ_NON_PROPERTY_KEYS and v.get("type") not in _RENDER_ONLY_TYPES
-           for k, v in (record.get("tikz_checks") or {}).items()):
+    if (evaluated(points) and points.get("source") != "compiled") or any(
+            evaluated(v) and k not in _TIKZ_NON_PROPERTY_KEYS and v.get("type") not in _RENDER_ONLY_TYPES
+            for k, v in (record.get("tikz_checks") or {}).items()):
         return "tikz_static"
     return "none"
 

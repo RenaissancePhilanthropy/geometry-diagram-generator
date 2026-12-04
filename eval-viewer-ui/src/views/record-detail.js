@@ -439,13 +439,17 @@ function renderAllChecks(record) {
     const epc = record.expected_point_checks
     const parts = []
     if (epc.missing && epc.missing.length) parts.push(`missing: ${epc.missing.join(', ')}`)
+    if (epc.unresolved && epc.unresolved.length) parts.push(`no such point in the figure: ${epc.unresolved.join(', ')}`)
+    if (epc.ambiguous && epc.ambiguous.length) parts.push(`name shared by several points: ${epc.ambiguous.join(', ')}`)
     if (epc.mismatches) {
       for (const [pt, info] of Object.entries(epc.mismatches)) {
-        parts.push(`${pt}: expected (${info.expected}), got (${info.actual}), err=${info.error?.toFixed(4)}`)
+        parts.push(`${pt}: expected (${info.expected}), got (${info.actual})`)
       }
     }
+    if (epc.stale) parts.push(epc.stale_reason || 'figure no longer compiles')
     const msg = parts.join('; ')
-    sections.push(`<h3 style="margin-top:12px">Point Checks</h3><div class="check-list">${checkItem('expected points', epc.passed, false, msg)}</div>`)
+    const skipped = epc.passed === null || epc.passed === undefined
+    sections.push(`<h3 style="margin-top:12px">Point Checks</h3><div class="check-list">${checkItem('expected points', epc.passed, skipped, msg)}</div>`)
   }
 
   if (!sections.length) return '<p style="color:#888;font-size:12px">No checks available.</p>'

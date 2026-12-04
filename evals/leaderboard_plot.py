@@ -329,7 +329,7 @@ def _geometric_predicate_types() -> frozenset[str]:
 
 
 def _failure_bucket(rec: dict, failure_name: str, failure: str = "") -> str:
-    if failure_name == "property" and failure.endswith((":unresolved", ":ambiguous")):
+    if failure_name in ("property", "point") and failure.endswith((":unresolved", ":ambiguous")):
         return "point naming"
     checks = rec.get("tikz_checks") or {}
     check = checks.get(failure_name)

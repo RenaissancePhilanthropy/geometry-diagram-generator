@@ -40,7 +40,7 @@ Scenario fields (gates, property checks, `requires_features`, `fail_on_warnings`
 |---|---|
 | `run.py` | Main runner: scenarios x strategies x repeats |
 | `compare.py` | Diff results across runs |
-| `regrade.py` | Re-grade stored records against the current verifier, without regenerating: TikZ checks, expected properties (recomputed from the stored `diagram_ir`) and the gate; `--no-property-gate`, `--keep-recorded-properties`; a record whose stored figure no longer compiles is marked stale (properties skipped), an id defined differently in several files is graded only by a matching `benchmark`, and a changed prompt is tagged `regrade_prompt_drift` |
+| `regrade.py` | Re-grade stored records against the current verifier, without regenerating: TikZ checks, expected properties and `expected_points` (both recomputed from the stored `diagram_ir`) and the gate; `--no-property-gate`, `--keep-recorded-properties`; a record whose stored figure no longer compiles is marked stale (properties skipped), an id defined differently in several files is graded only by a matching `benchmark`, and a changed prompt is tagged `regrade_prompt_drift` |
 | `sample_scenarios.py` | Deterministic stratified sample from a scenarios YAML |
 | `generate_scenarios.py` | Build `scenarios_generated.yaml` from templates (see [docs/templated-scenarios.md](../docs/templated-scenarios.md)) |
 | `ir_diagnostics.py` | Static analysis of a `DiagramIR` to classify failure modes |

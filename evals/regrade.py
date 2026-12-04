@@ -27,6 +27,7 @@ import yaml
 from collections import Counter
 from pathlib import Path
 
+from evals.point_checks import SOURCE_COMPILED, stale_expected_points, validate_expected_points_compiled
 from evals.property_names import NameResolver
 from evals.gate import _TIKZ_NON_PROPERTY_KEYS, drop_unevaluable_tikz_twins, finalize_gate_status
 from evals.sympy_checks import _validate_properties_sympy
@@ -125,6 +126,37 @@ def _recompute_properties(rec: dict, scenario: dict | None) -> list[dict] | None
     )
 
 
+def _recompute_expected_points(rec: dict, scenario: dict | None) -> bool:
+    """The scenario's ``expected_points`` re-run on the figure recompiled from the record's
+    ``diagram_ir`` into ``expected_point_checks`` (the compiled verdict decides; a TikZ-source
+    result the run recorded moves to ``expected_point_checks_tikz``). Returns whether the verdict
+    changed. A record with no stored figure keeps what it recorded. A stored figure that no longer
+    compiles is stale: with no recorded TikZ verdict to fall back on the check is skipped (``stale``),
+    never gated."""
+    expected = (scenario or {}).get("expected_points") or {}
+    if not expected or not rec.get("diagram_ir"):
+        return False
+    old = rec.get("expected_point_checks")
+    recorded_tikz = old if isinstance(old, dict) and old.get("source") != SOURCE_COMPILED else None
+    try:
+        diagram = DiagramIR.model_validate(rec["diagram_ir"])
+        points = float_point_table(compile_defs(diagram))
+    except Exception as exc:
+        rec["regrade_stale"] = True
+        if recorded_tikz is None:
+            rec["expected_point_checks"] = stale_expected_points(
+                expected, f"{type(exc).__name__}: {str(exc)[:120]}")
+        return False
+    new = validate_expected_points_compiled(
+        expected, points, (scenario or {}).get("coordinate_tolerance", 1e-4),
+        NameResolver(points, diagram, rec.get("variable_ids")),
+    )
+    if recorded_tikz is not None:
+        rec["expected_point_checks_tikz"] = recorded_tikz
+    rec["expected_point_checks"] = new
+    return not isinstance(old, dict) or old.get("passed") != new["passed"]
+
+
 def _recompute_structural(rec: dict, scenario: dict | None) -> dict | None:
     """The scenario's structural_checks re-run on the record's stored figure (or its TikZ), the way
     the runner runs them; None when the scenario has none. A stored figure that no longer compiles
@@ -158,6 +190,10 @@ def _forget_removed_checks(rec: dict, scenario: dict) -> None:
     its run stored; once the scenario has dropped or renamed a property, that stored verdict is not
     graded any more (it would otherwise fail the gate on a check nobody defines)."""
     names = {p.get("name") for p in scenario.get("expected_properties") or []}
+    if not scenario.get("expected_points"):
+        rec.pop("expected_point_checks_tikz", None)
+        if rec.get("expected_point_checks") is not None:
+            rec["expected_point_checks"] = None
     if isinstance(rec.get("sympy_property_checks"), list):
         rec["sympy_property_checks"] = [r for r in rec["sympy_property_checks"] if r.get("name") in names]
     if isinstance(rec.get("tikz_checks"), dict):
@@ -225,6 +261,7 @@ def _regrade_record(
         props_changed = sum(1 for r in new_props if old.get(r["name"]) != r["passed"])
         rec["sympy_property_checks"] = new_props
         rec["regrade_stale"] = any(r.get("stale") for r in new_props) or None
+    points_changed = _recompute_expected_points(rec, scenario) if recompute_properties else False
     if recompute_properties:
         _recompute_label_checks(rec, scenario)
         new_structural = _recompute_structural(rec, scenario)
@@ -254,6 +291,8 @@ def _regrade_record(
         summary += f" demoted={demoted}"
     if props_changed:
         summary += f" properties_changed={props_changed}"
+    if points_changed:
+        summary += " expected_points_changed"
     return rec, summary.strip() or "unchanged"
 
 

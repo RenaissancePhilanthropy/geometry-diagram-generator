@@ -27,3 +27,11 @@ def test_the_report_has_a_level_table_and_the_verified_levels_are_compiled_and_s
     md = _markdown_report(_aggregate(recs), recs)
     assert "## Pass rate by verification level" in md and "| `m` | `s` | 1/1 | — | — | 1/1 |" in md
     assert _VERIFIED_LEVELS == {"compiled", "structural"}
+
+
+def test_an_unresolved_expected_point_is_a_naming_failure_not_a_point_failure():
+    from evals import leaderboard_analyze as la, leaderboard_plot as lp
+    rec = {"gate_status": "fail", "gate_failures": ["point:A:unresolved", "point:B:mismatch"]}
+    modes = la._failure_modes([rec])
+    assert modes["property:naming"] == 1 and modes["point"] == 1
+    assert lp._failure_bucket(rec, "point", "point:A:unresolved") == "point naming"
