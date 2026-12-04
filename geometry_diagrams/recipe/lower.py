@@ -108,6 +108,7 @@ class _Lowerer:
 
     def __init__(self) -> None:
         self._defs: list[DefStmt] = []
+        self._ghosts: dict[str, DefStmt] = {}  # guessed-origin points injected for undefined references, by id
         self._checks: list[Check] = []
         self._renders: list[RenderOp] = []
         self._canvas: Canvas | None = None
@@ -181,7 +182,9 @@ class _Lowerer:
 
         def _inject(pid: Any) -> None:
             if pid and isinstance(pid, str) and pid not in defined_ids:
-                self._defs.insert(0, PointFixed(id=pid, x=0.0, y=0.0))
+                ghost = PointFixed(id=pid, x=0.0, y=0.0)
+                self._defs.insert(0, ghost)
+                self._ghosts[pid] = ghost
                 self._point_ids.insert(0, pid)
                 defined_ids.add(pid)
 
@@ -1737,8 +1740,14 @@ class _Lowerer:
     # ------------------------------------------------------------------
 
     def _add(self, stmt: DefStmt) -> None:
-        if any(d.id == stmt.id for d in self._defs):
-            raise LoweringError(f"'{stmt.id}' is defined twice")
+        ghost = self._ghosts.pop(stmt.id, None)
+        if ghost is not None:   # an op that names its own output point (`mid`, `center`) supersedes the guessed origin
+            self._defs.remove(ghost)
+        for d in self._defs:
+            if d.id == stmt.id:
+                if d == stmt:   # the same definition said twice (a `mid` naming an existing midpoint): harmless
+                    return
+                raise LoweringError(f"'{stmt.id}' is defined twice")
         self._defs.append(stmt)
         # A registered kind that spans more than its points (a solid) records
         # the points the auto canvas must contain (registry canvas_extent).

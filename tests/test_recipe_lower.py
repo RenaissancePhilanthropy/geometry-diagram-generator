@@ -2820,6 +2820,25 @@ def test_triangle_vertex_as_circle_center_is_defined_once():
     assert _ids(ir).count("A") == 1
 
 
+def test_output_point_named_by_an_op_replaces_the_guessed_origin():
+    """`mid: O` on a perpendicular bisector defines O; a circle centred on O must not also get a
+    guessed-origin O (two definitions) and must not be rejected as a duplicate."""
+    ir = lower_to_ir(_dsl([
+        PointOp(id="A", coords=[3, 0]), PointOp(id="B", coords=[-3, 0]),
+        PerpendicularBisectorOp(id="pb", of=["A", "B"], mid="O"),
+        CircleOp(id="circ", center="O", through="A"),
+    ]))
+    assert _ids(ir).count("O") == 1
+
+
+def test_the_same_definition_twice_is_accepted_and_a_different_one_is_not():
+    two = [PointOp(id="A", coords=[0, 0]), PointOp(id="B", coords=[4, 0])]
+    lower_to_ir(_dsl([*two, MidpointOp(id="M", of=["A", "B"]),
+                      PerpendicularBisectorOp(id="pb", of=["A", "B"], mid="M")]))
+    with pytest.raises(LoweringError, match="defined twice"):
+        lower_to_ir(_dsl([*two, PointOp(id="P", coords=[1, 1]), PointOp(id="P", coords=[2, 2])]))
+
+
 def test_rectangle_empty_spec_on_placed_points_keeps_coordinates():
     ir = lower_to_ir(_dsl([
         PointOp(id="P", coords=[0, 0]), PointOp(id="Q", coords=[3, 0]),
