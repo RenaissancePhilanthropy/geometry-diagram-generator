@@ -45,7 +45,7 @@ _TIKZ_CHECK_TOLERANCE = 1e-2
 # scenario (tags, tier or the run-time prompt wording do not change a verdict).
 _GRADING_KEYS = (
     "prompt", "expected_properties", "required_labels", "structural_checks", "fail_on_warnings",
-    "forbidden_labels", "required_entities", "required_canvas", "expected_points",
+    "forbidden_labels", "required_entities", "required_canvas", "expected_points", "coordinate_tolerance",
 )
 
 
@@ -154,7 +154,8 @@ def _recompute_expected_points(rec: dict, scenario: dict | None) -> bool:
     if recorded_tikz is not None:
         rec["expected_point_checks_tikz"] = recorded_tikz
     rec["expected_point_checks"] = new
-    return not isinstance(old, dict) or old.get("passed") != new["passed"]
+    # nothing recorded counts as a pass, so a record newly failing is the change worth reporting
+    return (old.get("passed") if isinstance(old, dict) else True) != new["passed"]
 
 
 def _recompute_structural(rec: dict, scenario: dict | None) -> dict | None:

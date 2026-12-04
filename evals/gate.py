@@ -91,7 +91,11 @@ def collect_check_outcomes(
             failures.extend(f"canvas:{name}" for name in missing)
 
     expected_point_checks = record.get("expected_point_checks")
-    if isinstance(expected_point_checks, dict):
+    # Compiled-source points are graded like expected_properties: --no-property-gate records them
+    # without gating, so a run before that check existed regrades to its old verdict.
+    if isinstance(expected_point_checks, dict) and (
+        gate_properties or expected_point_checks.get("source") != "compiled"
+    ):
         had_checks = True
         failures.extend(f"point:{name}:missing" for name in expected_point_checks.get("missing", []))
         failures.extend(f"point:{name}:unresolved" for name in expected_point_checks.get("unresolved") or [])

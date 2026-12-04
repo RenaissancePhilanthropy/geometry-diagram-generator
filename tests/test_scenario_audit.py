@@ -86,3 +86,10 @@ def test_required_labels_the_prompt_never_asks_for_are_reported():
 @pytest.mark.parametrize("path", sorted(glob.glob("evals/scenarios*.yaml")))
 def test_every_scenario_file_can_be_audited(path):
     assert isinstance(audit.audit_file(path), dict)
+
+
+def test_expected_points_the_prompt_never_names_are_reported():
+    from evals.scenario_audit import audit_scenario
+    found = audit_scenario({"id": "s", "prompt": "Plot A at (0, 0) and B at (4, 0).",
+                            "expected_points": {"A": [0, 0], "apex": [1, 1]}})
+    assert [(f["property"], f["detail"]) for f in found] == [("expected_points", "apex")]

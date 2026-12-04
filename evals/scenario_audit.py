@@ -127,6 +127,9 @@ def audit_scenario(scenario: dict) -> list[dict]:
         reason = vacuous_reason(ptype, args)
         if reason:
             findings.append({"property": prop["name"], "kind": "vacuous", "detail": reason})
+    unnamed_points = sorted(n for n in scenario.get("expected_points") or {} if not prompt_names(prompt, n))
+    if unnamed_points:   # a position the model cannot give a name it was never told
+        findings.append({"property": "expected_points", "kind": "unnamed-helper", "detail": ", ".join(unnamed_points)})
     unlabelled = [
         t for t in scenario.get("required_labels") or []
         if isinstance(t, str) and not re.fullmatch(r"[\d.,/+\-\s]+", t) and not label_in_prompt(prompt, t)

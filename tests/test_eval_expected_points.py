@@ -140,3 +140,28 @@ def test_removed_expected_points_also_forget_the_tikz_verdict():
     rec, _ = _regrade_record(
         _record(expected_point_checks=stored, expected_point_checks_tikz=stored), {"id": "s", "prompt": "p"})
     assert "expected_point_checks_tikz" not in rec
+
+
+def test_no_property_gate_records_compiled_points_without_gating():
+    from evals.gate import collect_check_outcomes
+    rec = {"generation_success": True, "svg_rendered": True,
+           "expected_point_checks": {"passed": False, "source": "compiled", "missing": [],
+                                     "mismatches": {"B": {}}, "unresolved": [], "ambiguous": []}}
+    assert collect_check_outcomes(rec, gate_properties=True)[0] == ["point:B:mismatch"]
+    assert collect_check_outcomes(rec, gate_properties=False)[0] == []
+    rec["expected_point_checks"]["source"] = None   # a TikZ-source verdict always gated
+    assert collect_check_outcomes(rec, gate_properties=False)[0] == ["point:B:mismatch"]
+
+
+def test_stale_figure_keeps_a_recorded_tikz_verdict():
+    d = _diagram().model_dump(mode="json")
+    d["define"].append({"kind": "point_midpoint", "id": "pz", "a": "nope", "b": "pa"})
+    tikz = {"passed": False, "missing": [], "mismatches": {"B": {"expected": [4.0, 3.0], "actual": [4.0, 0.0]}}}
+    rec, _ = _regrade_record(_record(diagram_ir=d, tikz_code="x", expected_point_checks=tikz), _scenario({"B": [4, 3]}))
+    assert rec["regrade_stale"] is True and rec["expected_point_checks"] == tikz
+    assert rec["gate_failures"] == ["point:B:mismatch"]
+
+
+def test_a_record_that_recorded_nothing_is_not_reported_changed_when_it_passes():
+    _, summary = _regrade_record(_record(), _scenario({"A": [0, 0]}))
+    assert "expected_points_changed" not in summary
