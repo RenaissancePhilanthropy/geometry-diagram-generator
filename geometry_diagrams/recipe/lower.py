@@ -226,6 +226,7 @@ class _Lowerer:
         self._inject_implicit_points(dsl.construction)
         for op in dsl.construction:
             self._lower_op(op)
+        self._point_ids = list(dict.fromkeys(self._point_ids))   # an identical re-definition lists a point twice
         self._solid_origins = self._anchor_only_origins(dsl.construction)
         self._apply_annotations(dsl.annotations, dsl.construction)
         self._lower_checks(dsl.checks)
@@ -1743,6 +1744,7 @@ class _Lowerer:
         ghost = self._ghosts.pop(stmt.id, None)
         if ghost is not None:   # an op that names its own output point (`mid`, `center`) supersedes the guessed origin
             self._defs.remove(ghost)
+            self._point_ids.remove(stmt.id)   # the op that defined it lists it again, once
         for d in self._defs:
             if d.id == stmt.id:
                 if d == stmt:   # the same definition said twice (a `mid` naming an existing midpoint): harmless

@@ -2829,6 +2829,10 @@ def test_output_point_named_by_an_op_replaces_the_guessed_origin():
         CircleOp(id="circ", center="O", through="A"),
     ]))
     assert _ids(ir).count("O") == 1
+    for r in ir.render:   # and it is drawn and labelled once, not once per definition
+        if getattr(r, "kind", "") == "draw_points":
+            assert list(r.points).count("O") == 1
+    assert [getattr(r, "p", None) for r in ir.render if getattr(r, "kind", "") == "label_point"].count("O") <= 1
 
 
 def test_the_same_definition_twice_is_accepted_and_a_different_one_is_not():
