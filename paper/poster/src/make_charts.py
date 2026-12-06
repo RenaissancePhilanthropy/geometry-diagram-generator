@@ -32,6 +32,7 @@ plt.rcParams.update({"axes.spines.top": False, "axes.spines.right": False, "axes
 # ---- Q1: stated confidence vs probe, one dot pair per setup --------------------------------
 TASKS = ["MMLU-Pro", "MATH", "GPQA", "Geometry"]
 MODELS = ["Gemma-4", "Qwen3.6", "GLM", "Mistral"]
+FULL = {"Gemma-4": "Gemma-4-26B", "Qwen3.6": "Qwen3.6-27B", "GLM": "GLM-4.7-Flash", "Mistral": "Mistral-Small-24B"}
 CELLS = {  # (stated, probe), tab:cells
     "Gemma-4": [(0.76, 0.74), (0.57, 0.75), (0.80, 0.75), (0.66, 0.71)],
     "Qwen3.6": [(0.74, 0.75), (0.59, 0.90), (0.61, 0.81), (0.87, 0.70)],
@@ -62,7 +63,7 @@ def q1():
         if t == 1:  # MATH: where the gap is largest
             ax.set_facecolor("#FFF6F2")
     axes[0].set_yticks(range(len(MODELS)))
-    axes[0].set_yticklabels(MODELS[::-1], fontsize=15)
+    axes[0].set_yticklabels([FULL[m] for m in MODELS[::-1]], fontsize=15, fontweight="bold", color=INK)
     axes[0].text(0.5, -0.55, "chance", color=GRAY, fontsize=12, ha="left", va="bottom")
     fig.supxlabel("AUROC at predicting the model's own correctness", fontsize=15, color=INK, y=0.02)
     h1 = plt.Line2D([], [], marker="o", ls="", ms=10, color=STATED, label="stated confidence")
