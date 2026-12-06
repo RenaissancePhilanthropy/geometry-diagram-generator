@@ -389,11 +389,16 @@ def kbs():
     TW = 134
     tag_x = MX + MW - 18 - TW
     rx, rw = MX + 16, tag_x - 12 - (MX + 16)
-    text(rx, y, rw, 100, "Confidence: <b style='font-size:64px'>90</b>", size=32, align="center", valign="middle")
+    # "Confidence", then the ':' as a token chip (the read site), then a big "90".
+    # Widths from Liberation Sans, metric-matched to Helvetica: "Confidence" 161.9 px at 32, bold "90" 71.2 px at 64.
+    CW, CH, g1, g2 = 34, 54, 8, 12
+    start = rx + rw / 2 - (161.9 + g1 + CW + g2 + 71.2) / 2
+    text(start, y + 11, 166, 100, "Confidence", size=32, valign="middle")           # +11 aligns its baseline with the 90
+    chip_x = start + 161.9 + g1
+    box(chip_x, y + 23, CW, CH, ":", fill=TINT, stroke=ORANGE, sw=4, size=38, bold=True, arc=18, spacing=0)
+    text(chip_x + CW + g2, y, 80, 100, "<b>90</b>", size=64, valign="middle")
     box(tag_x, y + 28, TW, 44, "✗ wrong", fill=RED, stroke="none", sw=0, size=26, color="#FFFFFF", bold=True, arc=50)
-    # x of the ':' in the centred text (Liberation Sans metrics, which match Helvetica):
-    # "Confidence: " 179.7 px at 32, bold "90" 71.2 px at 64, "Confidence" 161.9, half a colon 4.4
-    colon_x = rx + rw / 2 - (179.7 + 71.2) / 2 + 161.9 + 4.4
+    colon_x = chip_x + CW / 2
     text(colon_x + 18, y + 100 + 8, MX + MW - colon_x - 18, 70, "The probe flags this answer as wrong.", size=27,
          color=ORANGE, bold=True)
     y += 184 + 22
@@ -422,7 +427,7 @@ def kbs():
     # one line from the end of the Token row, across to under the colon, up to the ':' after "Confidence"
     tok_end = x + 140 + 562 + 18           # Token text is 562 px at 26 px (measured)
     dot(tok_end, token_cy, ORANGE, r=8)
-    arrow(tok_end, token_cy, colon_x, t3_y + 100 + 4, color=ORANGE, sw=6, via=[(colon_x, token_cy)])
+    arrow(tok_end, token_cy, colon_x, t3_y + 23 + 54 + 3, color=ORANGE, sw=6, via=[(colon_x, token_cy)])
     y += sh + 40
     text(x, y, COL_W, 36, f"<span style='color:{GREEN}'>●</span> right answer &nbsp;&nbsp;&nbsp;"
          f"<span style='color:{RED}'>●</span> wrong answer &nbsp;&nbsp;&nbsp;"
