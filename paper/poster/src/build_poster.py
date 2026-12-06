@@ -305,8 +305,8 @@ def geogenbench():
                "600 templated prompts, 3 repeats. *Fewer runs (partial coverage).")
     y += 10
     # the loose rate (tab:headline) changes the picture; say so on the poster, not only in the paper
-    text(x, y, COL_W, 70, "<b>Counting soft passes</b>, raw TikZ matches or beats the scaffold for four of five models "
-         "(top three: 95% vs 93–94%). Much of the gain is drawings the grader can fully check.",
+    text(x, y, COL_W, 70, "<b>Counting soft passes</b>, raw TikZ comes close or ahead for four of five models "
+         "(top three: 95% vs 93–94%). Part of the gain may be that every check can run.",
          size=T_SMALL, color=GRAY)
     y += 70 + 20
     text(x, y, COL_W, 44, q(2, "Does the model still matter?"), size=31, bold=True)
@@ -331,13 +331,13 @@ def geogenbench():
     y += 100
 
     # bottom of the column: "Conclusion and next steps", one short line per bullet, QR top right of Next steps
-    concl = [("Exact grading works:", "a program grades every drawing the same way."),
-             ("Verifiable drawings:", "with the scaffold, the top three are within a point."),
-             ("The grader errs one way:", "lenient on about 1 pass in 6, never harsh."),
-             ("New:", "the model draws, and a program grades it exactly.")]
-    nxt = [("Check the stated angles:", "numeric checks for the T2 templates."),
-           ("Harder prompts:", "every model on the 201 curriculum prompts."),
-           ("More templates,", "so the top models stop hitting the ceiling.")]
+    concl = [("Exact grading is practical:", "same verdict, every time."),
+             ("Verifiable drawings:", "the top three land within a point."),
+             ("Slightly lenient:", "about 1 pass in 6 may be generous."),
+             ("New:", "the model draws; a program checks.")]
+    nxt = [("Check the angles:", "numeric checks on T2."),
+           ("Compare fairly:", "let every check run on raw TikZ."),
+           ("Go harder:", "curriculum prompts, more templates.")]
     CB = 22 + 4 * 36 + 3 * 10 + 22
     NB = 40 + 8 + 36 + 10 + 3 * 36 + 2 * 10 + 10 + 36
     nb_top = BOTTOM - NB
@@ -348,7 +348,7 @@ def geogenbench():
         fill=TINT, stroke=ORANGE, sw=5, size=29, align="left", valign="middle", spacing=22)
     text(x, nb_top, COL_W, 40, "Next steps", size=30, color=ORANGE, bold=True)
     text(x, nb_top + 48, COL_W, NB - 48,
-         f"<i style='color:{GRAY}'>Open questions: try them with our data, or work on them with us.</i>" + gap
+         f"<i style='color:{GRAY}'>Try these with our data, or with us.</i>" + gap
          + gap.join(line(b, r) for b, r in nxt) + gap
          + f"<span style='color:{GRAY}'>Prompts, templates, grader: </span><b>huggingface.co/datasets/meix/geogenbench</b>",
          size=29)
