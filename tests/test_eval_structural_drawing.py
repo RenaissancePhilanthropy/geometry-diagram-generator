@@ -924,3 +924,19 @@ def test_tick_groups_past_the_third_palette_entry_are_slash_glyphs_without_a_tic
     assert _ticks(d, ["A", "B"], 4) is False
     res = run("mark_group", {"mark": "tick", "members": [["A", "B"]], "count": 4}, d)
     assert "'s'" in res["message"]
+
+
+def test_read_drawing_repairs_a_figure_stored_before_the_arm_points_were_kept():
+    from geometry_diagrams.ir.angle_pairs import resolve_angle_pairs
+    from geometry_diagrams.ir.ir import DiagramIR, PendingAnglePair, PointFixed
+    from geometry_diagrams.ir.to_sympy import compile_defs
+    from evals.structural_drawing import read_drawing
+    diagram = DiagramIR(
+        define=[PointFixed(id=n, x=x, y=y) for n, x, y in (
+            ("A", 0, 0), ("B", 4, 0), ("C", 0, 2), ("D", 4, 2), ("G", 2.25, 0), ("H", 2.75, 2))],
+        pending_angle_pairs=[PendingAnglePair(
+            v1="G", v2="H", relation="alternate_exterior", ray_ref_v1="B", ray_ref_v2="D", group="1")],
+    )
+    resolved = resolve_angle_pairs(diagram, compile_defs(diagram))
+    legacy = resolved.model_copy(update={"define": [d for d in resolved.define if not d.id.startswith("__pair")]})
+    assert len(read_drawing(legacy.model_dump(mode="json")).angle_marks) == 2

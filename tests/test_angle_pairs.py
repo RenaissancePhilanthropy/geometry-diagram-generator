@@ -458,3 +458,56 @@ def test_resolving_twice_does_not_duplicate_definitions():
     _, sym, result = _resolved("corresponding", "B", "D")
     again = resolve_angle_pairs(result, sym)
     assert len({d.id for d in again.define}) == len(again.define)
+
+
+# --- restoring the arm points of a figure stored before they were kept -------------------------
+
+def _legacy(result):
+    """The resolved IR as older runs stored it: marks pointing at synthesized ids no definition owns."""
+    return result.model_copy(update={"define": [d for d in result.define if not d.id.startswith("__pair")]})
+
+
+def _restore_matches(relation, ray1, ray2, g=(2.25, 0.0), h=(2.75, 2.0)):
+    from geometry_diagrams.ir.angle_pairs import restore_pair_points
+    diagram_ir = DiagramIR(
+        define=[PointFixed(id=n, x=x, y=y) for n, (x, y) in (
+            ("A", (0, 0)), ("B", (4, 0)), ("C", (0, 2)), ("D", (4, 2)), ("G", g), ("H", h))],
+        pending_angle_pairs=[PendingAnglePair(
+            v1="G", v2="H", relation=relation, ray_ref_v1=ray1, ray_ref_v2=ray2, group="1")],
+    )
+    sym = compile_defs(diagram_ir)
+    resolved = resolve_angle_pairs(diagram_ir, sym)
+    truth = compile_defs(resolved)
+    legacy = _legacy(resolved)
+    restored = restore_pair_points(legacy)
+    again = compile_defs(restored)
+    synthesized = [d.id for d in resolved.define if d.id.startswith("__pair")]
+    for pid in synthesized:
+        assert pid in again, f"{relation}: {pid} not restored"
+        assert abs(float(again[pid].x) - float(truth[pid].x)) < 5e-3, (relation, pid)
+        assert abs(float(again[pid].y) - float(truth[pid].y)) < 5e-3, (relation, pid)
+    return synthesized, legacy, restored
+
+
+@pytest.mark.parametrize("relation, ray1, ray2", _RELATIONS)
+def test_restore_rebuilds_each_relations_arm_points(relation, ray1, ray2):
+    synthesized, _, _ = _restore_matches(relation, ray1, ray2)
+    assert synthesized or relation == "alternate_interior"   # the right-side pair needs no new point
+
+
+@pytest.mark.parametrize("relation, ray1, ray2", [("corresponding", "B", "C"), ("alternate_interior", "B", "D"),
+                                                   ("alternate_exterior", "A", "C")])
+def test_restore_covers_the_line_ray_variants(relation, ray1, ray2):
+    _restore_matches(relation, ray1, ray2)
+
+
+@pytest.mark.parametrize("relation, ray1, ray2", _RELATIONS)
+def test_restore_handles_a_perpendicular_transversal(relation, ray1, ray2):
+    # at 90 degrees both directions give equal angles: only the side rule can tell them apart
+    _restore_matches(relation, ray1, ray2, g=(2.0, 0.0), h=(2.0, 2.0))
+
+
+def test_restore_leaves_a_complete_figure_alone():
+    from geometry_diagrams.ir.angle_pairs import restore_pair_points
+    _, _, result = _resolved("corresponding", "B", "D")
+    assert restore_pair_points(result) is result

@@ -310,10 +310,10 @@ def load_figures(results: Path, sample: int, seed: int) -> list[dict[str, Any]]:
 
 
 async def _render(diagram_ir: dict) -> str:
-    from geometry_diagrams.ir.ir import DiagramIR
+    from evals.stored_ir import load_stored_diagram
     from geometry_diagrams.ir.renderer import SVGRenderer
     from geometry_diagrams.strategies.ir_pipeline import run_ir_pipeline
-    result = await run_ir_pipeline(DiagramIR.model_validate(diagram_ir), SVGRenderer(embed_fonts=False))
+    result = await run_ir_pipeline(load_stored_diagram(diagram_ir), SVGRenderer(embed_fonts=False))
     return result.svg
 
 

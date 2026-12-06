@@ -200,7 +200,8 @@ async def compile_ir(request: Request) -> JSONResponse:
 
     # Validate IR
     try:
-        diagram = DiagramIR.model_validate(ir_data)
+        from evals.stored_ir import load_stored_diagram
+        diagram = load_stored_diagram(ir_data)   # a figure stored before the arm points were kept is repaired in memory
     except ValidationError as e:
         return JSONResponse(
             {"error": str(e), "stage": "validate"},

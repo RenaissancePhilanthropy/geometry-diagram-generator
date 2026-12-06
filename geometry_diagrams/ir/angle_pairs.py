@@ -19,6 +19,7 @@ too instead of silently dropping the marks that use them.
 from __future__ import annotations
 
 import math
+import re
 
 import sympy as sp
 import sympy.geometry as spg
@@ -214,3 +215,85 @@ def resolve_angle_pairs(diagram_ir: DiagramIR, sym: SymTable) -> DiagramIR:
     new_ids = {d.id for d in new_defs}
     define = [d for d in diagram_ir.define if d.id not in new_ids] + new_defs  # a stale copy is replaced
     return diagram_ir.model_copy(update={"define": define, "render": new_render, "pending_angle_pairs": []})
+
+
+_PAIR_ID = re.compile(r"^__pair(\d+)_(.+)_(line|trans)$")
+
+
+def restore_pair_points(diagram_ir: DiagramIR) -> DiagramIR:
+    """Define the arm points of an IR stored before ``resolve_angle_pairs`` kept them.
+
+    Older stored figures have ``MarkAngles`` ops pointing at ``__pair{i}_{V}_trans`` / ``_line`` ids
+    that no definition owns, so a recompile drops those marks. The two marks of one pair are
+    consecutive ops, and the relation is readable from which ids exist: a ``_trans`` at both vertices
+    is alternate exterior, only at the second corresponding, neither alternate interior. Each point is
+    rebuilt as the resolver made it (a unit point from V away from the other vertex; for ``_line``,
+    along the first arm's direction from the second vertex, or against it unless the pair is
+    corresponding) and added as a hidden ``point_fixed``. Returns ``diagram_ir`` itself when no mark
+    has a dangling pair id.
+    """
+    from .ir import LineThrough, PointFixed
+    from .to_sympy import compile_defs, float_point_table
+
+    defined = {d.id for d in diagram_ir.define}
+    ops = diagram_ir.render
+    dangling: dict[int, dict[str, tuple[int, str]]] = {}   # pair index -> id -> (op index, vertex)
+    for j, op in enumerate(ops):
+        if isinstance(op, MarkAngles):
+            for ang in op.angles:
+                for pid in (ang.a, ang.b):
+                    m = _PAIR_ID.match(pid)
+                    if m and pid not in defined:
+                        dangling.setdefault(int(m[1]), {})[pid] = (j, ang.o)
+    if not dangling:
+        return diagram_ir
+    try:
+        pts = float_point_table(compile_defs(diagram_ir))
+    except Exception:
+        return diagram_ir
+
+    def unit(frm, to):
+        d = math.hypot(to[0] - frm[0], to[1] - frm[1])
+        return ((to[0] - frm[0]) / d, (to[1] - frm[1]) / d) if d > 1e-12 else None
+
+    added: dict[str, tuple[float, float]] = {}
+    vertex_of: dict[str, str] = {pid: vertex for found in dangling.values() for pid, (_, vertex) in found.items()}
+    for idx, found in dangling.items():
+        marks = sorted({j for j, _ in found.values()})
+        if len(marks) == 2:                       # alternate exterior: both marks carry a synthesized id
+            first, second = marks
+        else:                                     # the pair's first mark is the one before
+            second, first = marks[0], marks[0] - 1
+            if first < 0:
+                continue
+        m1, m2 = ops[first], ops[second]
+        if not (isinstance(m1, MarkAngles) and isinstance(m2, MarkAngles)):
+            continue
+        v1, v2 = m1.angles[0].o, m2.angles[0].o
+        if v1 not in pts or v2 not in pts:
+            continue
+        trans = {pid: vertex for pid, (_, vertex) in found.items() if pid.endswith("_trans")}
+        for pid, vertex in trans.items():
+            other = v2 if vertex == v1 else v1
+            u = unit(pts[other], pts[vertex])     # away from the other vertex
+            if u:
+                added[pid] = (pts[vertex][0] + u[0], pts[vertex][1] + u[1])
+        for pid, (_, vertex) in found.items():
+            if not pid.endswith("_line"):
+                continue
+            ref = next((p for p in (m1.angles[0].a, m1.angles[0].b) if p in pts and p != v2), None)
+            u = unit(pts[v1], pts[ref]) if ref else None
+            if not u:
+                continue
+            corresponding = (len(trans) == 1 and next(iter(trans)).startswith(f"__pair{idx}_{v2}_"))
+            sign = 1.0 if corresponding else -1.0
+            added[pid] = (pts[vertex][0] + sign * u[0], pts[vertex][1] + sign * u[1])
+    if not added:
+        return diagram_ir
+    # a hidden line from the vertex through each point: the angle-mark arm check wants a defined
+    # line through the vertex that holds the arm point (point_dilate gives it one in a fresh run)
+    new_defs: list = []
+    for pid, (x, y) in added.items():
+        new_defs.append(PointFixed(id=pid, x=x, y=y))
+        new_defs.append(LineThrough(id=f"{pid}_arm", p=vertex_of[pid], q=pid))
+    return diagram_ir.model_copy(update={"define": list(diagram_ir.define) + new_defs})

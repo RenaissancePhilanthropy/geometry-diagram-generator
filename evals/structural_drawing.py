@@ -363,7 +363,8 @@ def read_drawing(diagram_ir: dict) -> DrawingView:
     hit = _VIEW_CACHE.get("last")
     if hit is not None and hit[0] == key:
         return hit[1]
-    diagram = DiagramIR.model_validate(diagram_ir)
+    from evals.stored_ir import load_stored_diagram
+    diagram = load_stored_diagram(diagram_ir)
     view = DrawingView(diagram, compile_defs(diagram))
     _VIEW_CACHE["last"] = (key, view)
     return view

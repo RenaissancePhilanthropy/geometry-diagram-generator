@@ -28,6 +28,7 @@ from collections import Counter
 from pathlib import Path
 
 from evals.point_checks import SOURCE_COMPILED, stale_expected_points, validate_expected_points_compiled
+from evals.stored_ir import load_stored_diagram
 from evals.property_names import NameResolver
 from evals.gate import _TIKZ_NON_PROPERTY_KEYS, drop_unevaluable_tikz_twins, finalize_gate_status
 from evals.sympy_checks import _validate_properties_sympy
@@ -111,7 +112,7 @@ def _recompute_properties(rec: dict, scenario: dict | None) -> list[dict] | None
     if not props or not rec.get("diagram_ir"):
         return None
     try:
-        diagram = DiagramIR.model_validate(rec["diagram_ir"])
+        diagram = load_stored_diagram(rec["diagram_ir"])
         sym = compile_defs(diagram)
     except Exception as exc:
         reason = f"{type(exc).__name__}: {str(exc)[:120]}"
@@ -139,7 +140,7 @@ def _recompute_expected_points(rec: dict, scenario: dict | None) -> bool:
     old = rec.get("expected_point_checks")
     recorded_tikz = old if isinstance(old, dict) and old.get("source") != SOURCE_COMPILED else None
     try:
-        diagram = DiagramIR.model_validate(rec["diagram_ir"])
+        diagram = load_stored_diagram(rec["diagram_ir"])
         points = float_point_table(compile_defs(diagram))
     except Exception as exc:
         rec["regrade_stale"] = True
@@ -174,7 +175,7 @@ def _recompute_structural(rec: dict, scenario: dict | None) -> dict | None:
         return None
     if diagram_ir:
         try:
-            compile_defs(DiagramIR.model_validate(diagram_ir))
+            compile_defs(load_stored_diagram(diagram_ir))
         except Exception as exc:
             reason = f"{type(exc).__name__}: {str(exc)[:120]}"
             return {
@@ -233,7 +234,7 @@ def _recompute_label_checks(rec: dict, scenario: dict | None) -> None:
         checks.pop(key, None)
     if required or forbidden:
         try:
-            texts = _ir_label_texts(DiagramIR.model_validate(rec["diagram_ir"]))
+            texts = _ir_label_texts(load_stored_diagram(rec["diagram_ir"]))
         except Exception:
             return  # a stale figure: its label checks are left as recorded
         from evals.run import _forbidden_label_check, _required_label_check  # lazy, as for structural
