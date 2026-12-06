@@ -568,12 +568,14 @@ def kbs():
              ("The report may use it:", "on Mistral, erasing one direction blunts it."),
              ("A caveat:", "that direction may track question difficulty."),
              ("New:", "erase a direction; see what the report loses.")]
-    nxt = [("Split ŵ", "into difficulty and per&#8209;attempt error; erase each."),
-           ("Test", "whether the report tracks commitment or correctness."),
-           ("Add", "a second dense model, and controls on all four.")]
+    nxt = [("Erase", "ŵ's difficulty and per&#8209;attempt parts one at a time."),
+           ("Add", "a commit&#8209;or&#8209;abstain turn, and erase its direction too."),
+           ("Repeat", "the erase on a second dense model, Qwen2.5&#8209;14B."),
+           ("Probe", "the question alone on all four models, as a control.")]
     line = lambda b, r: bul + (f"<b>{b}</b> " if b else "") + r
     CB = 22 + 4 * 36 + 3 * 10 + 22
-    NB = 40 + 8 + 3 * 36 + 2 * 10 + 10 + 36           # heading, three bullets, link line
+    QS, QL = 176, 40                                   # QR code size; its label line above
+    NB = max(40 + 8 + len(nxt) * 36 + (len(nxt) - 1) * 10, QL + QS)
     nb_top = BOTTOM - NB
     cb_top = nb_top - 22 - CB
     sec_y = cb_top - 108
@@ -581,13 +583,10 @@ def kbs():
     box(x, cb_top, COL_W, CB, gap.join(line(b, r) for b, r in concl),
         fill=TINT, stroke=ORANGE, sw=5, size=29, align="left", valign="middle", spacing=22)
     text(x, nb_top, COL_W, 40, "Next steps", size=30, color=ORANGE, bold=True)
-    text(x, nb_top + 48, COL_W, NB - 48,
-         gap.join(line(b, r) for b, r in nxt) + gap
-         + f"<span style='color:{GRAY}'>Code and data: </span><b>github.com/RenaissancePhilanthropy/llm&#8209;knows&#8209;vs&#8209;says</b>",
-         size=29)
-    # QR code to the repository, top right of Next steps, beside the short lines and clear of the long third bullet
-    QS = 176
-    image(img("qr_repo.png"), x + COL_W - QS, nb_top, w=QS)
+    text(x, nb_top + 48, COL_W - QS - 24, NB - 48, gap.join(line(b, r) for b, r in nxt), size=29)
+    # no link printed: a label over the QR code to the repository, whose README links everything else
+    text(x + COL_W - 640, nb_top, 640, 36, "Code and data", size=26, color=GRAY, align="right")
+    image(img("qr_repo.png"), x + COL_W - QS, nb_top + QL, w=QS)
     print("kbs col2 text ends at", y, "; section 4 header at", sec_y, "slack", sec_y - 24 - y)
 
 
