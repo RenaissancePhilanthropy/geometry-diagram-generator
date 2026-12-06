@@ -186,8 +186,8 @@ def geogenbench():
     x = COL_X[0]
     y = section(0, BODY_Y, 1, "The problem")
     text(x, y, COL_W, 90,
-         "Every geometry benchmark asks a model to read a diagram. None asks it to draw one, "
-         "because grading a drawing has been the hard part.")
+         "Most geometry benchmarks ask a model to read a diagram. GeoGenBench asks it to draw one, "
+         "and grading a drawing has been the hard part.")
     y += 100
     text(x, y, COL_W, 80,
          "Both drawings below answer: <i>“Draw an acute triangle ABC with 60° at B and 70° at C. "
@@ -196,13 +196,15 @@ def geogenbench():
     pill(x + (half - 200) / 2, y, 200, 64, "PASS", GREEN)
     pill(x + half + g2 + (half - 200) / 2, y, 200, 64, "FAIL", RED)
     y += 84
-    FH = 400
+    FH = 360
     box(x, y, half, FH, "", fill="#FFFFFF", stroke=GREEN, sw=4, arc=4)
     box(x + half + g2, y, half, FH, "", fill="#FFFFFF", stroke=RED, sw=4, arc=4)
-    w1, h1 = fit(img("c10.png"), h=FH - 40)
-    image(img("c10.png"), x + (half - w1) / 2, y + 20, h=FH - 40)
-    w2, h2 = fit(img("c11.png"), w=half - 50)
-    image(img("c11.png"), x + half + g2 + 25, y + (FH - h2) / 2, w=half - 50)
+    for i, name in enumerate(("c10_poster.png", "c11_poster.png")):     # labels enlarged by prep_gg_images.py
+        bx = x + i * (half + g2)
+        iw_, ih_ = fit(img(name), h=FH - 40)
+        if iw_ > half - 40:
+            iw_, ih_ = fit(img(name), w=half - 40)
+        image(img(name), bx + (half - iw_) / 2, y + (FH - ih_) / 2, w=iw_)
     y += FH + 14
     text(x, y, half, 110, "60° at B, 70° at C, altitude from A, foot H on BC. Every check holds.", size=T_SMALL, color=GRAY)
     text(x + half + g2, y, half, 110, "Obtuse at B, so H lands outside BC. The right angle is still there. "
@@ -211,16 +213,7 @@ def geogenbench():
     text(x, y, COL_W, 56, "Looking right is not the same as being right.", size=36, color=ORANGE, bold=True, align="center")
     y += 90
 
-    y = section(0, y, 2, "What is new")
-    th, g = 180, 36
-    stat(x, y, half, th, "801", "prompts, each paired with the checks a correct drawing must pass")
-    stat(x + half + g2, y, half, th, "15", "checks, each a few lines of arithmetic. No human, no vision judge")
-    y += th + g
-    stat(x, y, half, th, "6", "frontier models. A typed scaffold lifts every one, by 2 to 25 points")
-    stat(x + half + g2, y, half, th, "0", "correct drawings failed by the grader in a 200-output human audit")
-    y += th + 50
-
-    y = section(0, y, 3, "How a drawing is graded")
+    y = section(0, y, 2, "How a drawing is graded")
     text(x, y, COL_W, 100,
          "<b>One template writes both.</b> A Python function emits the sentence the model sees and the "
          "checks the grader runs, from the same variables, so the two cannot disagree.")
@@ -256,23 +249,35 @@ def geogenbench():
     box(x, y, tw3, 96, "<b>T1</b><br>a single shape", fill="#FFFFFF", stroke=LINE, sw=2, size=28)
     box(x + tw3 + 26, y, tw3, 96, "<b>T2</b><br>adds one construction", fill="#FFFFFF", stroke=LINE, sw=2, size=28)
     box(x + 2 * (tw3 + 26), y, tw3, 96, "<b>T3</b><br>combines several", fill="#FFFFFF", stroke=LINE, sw=2, size=28)
-    y += 96
+    y += 96 + 20
+
+    y = section(0, y, 3, "Can the grader be trusted?")
+    _, iw, ih = image(img("grader_kappa.png"), x, y, w=500)
+    stat(x + 530, y, COL_W - 530, ih, "18%", "of the grader's <b>passes</b> overturned by two blind raters<br><br>"
+         f"<span style='font-size:{T_STAT}px;font-weight:bold;color:{ORANGE}'>0%</span><br>of its <b>fails</b>")
+    y += ih + 10
+    text(x, y, COL_W, 70, "The misses sit in T2, where the templates check the construction "
+         "but not the angles the prompt gave.", size=T_SMALL, color=GRAY)
+    y += 70
     print("gg col1 ends at", y, "of", BOTTOM)
 
     # ---------------- column 2 ----------------
     x = COL_X[1]
-    y = section(1, BODY_Y, 4, "What we found")
-    _, iw, ih = image(img("c44.png"), x + (COL_W - 1060) / 2, y, w=1060)
+    y = section(1, BODY_Y, 4, "Results")
+    _, iw, ih = image(img("results_bars.png"), x, y, w=COL_W)
     y += ih + 6
     text(x, y, COL_W, 70, "Strict pass rate on 600 templated prompts, 3 repeats. Dashed box: three models "
          "within one point of each other at a 7× cost spread.", size=T_SMALL, color=GRAY)
     y += 86
-    fh, fg = 156, 20
-    finding(x, y, COL_W, fh, "+2 to +25", "<b>The scaffold lifts every model.</b> The weaker a model is at raw TikZ, the more it gains.")
+    fh, fg = 168, 20
+    finding = lambda *a: globals()["finding"](*a, num_size=58, size=31)
+    finding(x, y, COL_W, fh, "+2 to +25", "<b>The scaffold lifts every model,</b> the weakest most: "
+            "Gemini 2.5 Pro +25, GPT&#8209;5.5 +2.")
     y += fh + fg
-    finding(x, y, COL_W, fh, "1 point", "<b>The frontier converges.</b> GPT-5.5, Sonnet, and Opus finish within one point. Opus costs seven times more.")
+    finding(x, y, COL_W, fh, "1 point", "<b>The frontier converges.</b> GPT&#8209;5.5, Sonnet, and Opus finish "
+            "within one point. Opus costs seven times what GPT&#8209;5.5 does.")
     y += fh + fg
-    finding(x, y, COL_W, fh, "92 → 36%", "<b>Without the scaffold</b> the same six models spread across 56 points.")
+    finding(x, y, COL_W, fh, "92 → 36%", "<b>Without the scaffold</b> the same models spread across 56 points.")
     y += fh + 30
     text(x, y, COL_W, 100, "<b>Wrong drawings, not broken code.</b> Most failures are clean, rendered diagrams with the "
          "wrong geometry. The grader catches them. A person glancing at the picture often would not.")
@@ -280,23 +285,34 @@ def geogenbench():
     text(x, y, COL_W, 100, "<b>Limits.</b> The top models are near the ceiling on T1 and T2. On the curriculum prompts "
          "every score we ran roughly halved. The scaffold bundles format, compile path, and retries; we have not separated them.",
          size=T_SMALL, color=GRAY)
-    y += 120
+    y += 100
 
-    y = section(1, y, 5, "Can the grader be trusted")
-    _, iw, ih = image(img("c41.png"), x, y, w=640)
-    stat(x + 670, y, COL_W - 670, ih, "18%", "of the grader's <b>passes</b> overturned by two blind raters<br><br>"
-         f"<span style='font-size:{T_STAT}px;font-weight:bold;color:{ORANGE}'>0%</span><br>of its <b>fails</b>")
-    y += ih + 10
-    text(x, y, COL_W, 70, "The disagreement sits in one tier, T2, where the templates check the construction "
-         "but not the angles the prompt gave.", size=T_SMALL, color=GRAY)
-    y += 80
-
-    top = takeaway(1, "Each requirement on a drawing can be checked exactly, from its coordinates.<br>"
-                      "Graded this way, the scaffold matters more than the model.")
-    qr_y = top - 40 - 200
-    print("gg col2 text ends at", y, "; qr row at", qr_y)
-    qr_row(x, qr_y, "Prompts, templates, grader, and leaderboard.<br>"
-           "<span style='color:#737382'>huggingface.co/datasets/meix/geogenbench</span>", qr=img("qr_hf.png"))
+    # bottom of the column: "Conclusion and next steps", one short line per bullet, then the dataset QR
+    bul = f"<span style='color:{ORANGE}'>&#9679;</span>&nbsp; "
+    gap = "<div style='height:10px'></div>"
+    line = lambda b, r: bul + (f"<b>{b}</b> " if b else "") + r
+    concl = [("Exact grading works:", "a program grades every drawing the same way."),
+             ("The scaffold matters most:", "with it, the top three are within a point."),
+             ("The grader errs one way:", "lenient on about 1 pass in 6, never harsh."),
+             ("New:", "the model draws, and a program grades it exactly.")]
+    nxt = [("Check the stated angles:", "numeric checks for the T2 templates."),
+           ("Harder prompts:", "every model on the 201 curriculum prompts, where scores halve."),
+           ("More templates,", "so the top models stop hitting the ceiling.")]
+    QS = 230
+    CB = 22 + 4 * 36 + 3 * 10 + 22
+    NB = 40 + 8 + 3 * 36 + 2 * 10
+    qr_top = BOTTOM - QS
+    nb_top = qr_top - 30 - NB
+    cb_top = nb_top - 22 - CB
+    sec_y = cb_top - 108
+    section(1, sec_y, 5, "Conclusion and next steps")
+    box(x, cb_top, COL_W, CB, gap.join(line(b, r) for b, r in concl),
+        fill=TINT, stroke=ORANGE, sw=5, size=29, align="left", valign="middle", spacing=22)
+    text(x, nb_top, COL_W, 40, "Next steps", size=30, color=ORANGE, bold=True)
+    text(x, nb_top + 48, COL_W, NB - 48, gap.join(line(b, r) for b, r in nxt), size=29)
+    qr_row(x, qr_top, "Prompts, templates, grader, and leaderboard.<br>"
+           "<span style='color:#737382'>huggingface.co/datasets/meix/geogenbench</span>", size=QS, qr=img("qr_hf.png"))
+    print("gg col2 text ends at", y, "; section 5 header at", sec_y, "slack", sec_y - 24 - y)
 
 
 # ===========================================================================
