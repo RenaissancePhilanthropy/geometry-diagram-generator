@@ -565,14 +565,13 @@ def kbs():
     gap = "<div style='height:10px'></div>"
     concl = [("The state knows more:", "the residual&#8209;state probe wins in 12 of 16 setups."),
              ("The self&#8209;report may use that signal:", "on Mistral, erasing one direction blunts it."),
-             ("A caveat:", "that direction may track question difficulty."),
-             ("New:", "erase a direction; see what the report loses.")]
+             ("A caveat:", "that direction may track question difficulty.")]
     nxt = [("Erase", "ŵ's difficulty and per&#8209;attempt parts one at a time."),
            ("Add", "a commit&#8209;or&#8209;abstain turn, and erase its direction too."),
            ("Repeat", "the erase on a second dense model, Qwen2.5&#8209;14B."),
            ("Probe", "the question alone on all four models, as a control.")]
     line = lambda b, r: bul + (f"<b>{b}</b> " if b else "") + r
-    CB = 22 + 4 * 36 + 3 * 10 + 22
+    CB = 22 + len(concl) * 36 + (len(concl) - 1) * 10 + 22
     QS, QL = 176, 40                                   # QR code size; its label line above
     NB = max(40 + 8 + len(nxt) * 36 + (len(nxt) - 1) * 10, QL + QS)
     nb_top = BOTTOM - NB
