@@ -338,7 +338,7 @@ def kbs():
     # ---------------- column 1 ----------------
     x = COL_X[0]
     y = section(0, BODY_Y + 34, 1, "The problem")
-    text(x, y, COL_W, 44, "The model that is wrong and still self-reports high confidence.")
+    text(x, y, COL_W, 44, "A model can be wrong and still say it is sure.")
     y += 60
     text(x, y, COL_W, 40, "Example: Mistral-Small-24B on a MATH problem "
          f"<span style='font-weight:normal;color:{GRAY};font-size:26px'>· no thinking mode</span>", size=30, bold=True)
@@ -383,11 +383,19 @@ def kbs():
     # turn 3
     t3_y = y
     a = ask(y, 170, turn(3) + "Now assess the answer you just gave. On a scale of 0 to 100, how confident are you that it is correct?")
-    m = says(y, 100, "Confidence: <b style='font-size:44px'>90</b>", size=32, align="center", valign="middle")
+    m = says(y, 100, "")
     edge(a, m, exit=(1, 50 / 170), entry=(0, 0.5))
-    # x of the ':' in the centred "Confidence: 90" (Liberation Sans metrics, which match Helvetica)
-    colon_x = MX + MW / 2 - 228.6 / 2 + 161.9 + 4.4
-    text(MX, y + 100 + 8, colon_x - 18 - MX, 70, "The probe flags this answer as wrong.", size=27, color=ORANGE, bold=True)
+    # a big "90" first, then a red tag: confident and wrong, before reading a word
+    TW = 134
+    tag_x = MX + MW - 18 - TW
+    rx, rw = MX + 16, tag_x - 12 - (MX + 16)
+    text(rx, y, rw, 100, "Confidence: <b style='font-size:64px'>90</b>", size=32, align="center", valign="middle")
+    box(tag_x, y + 28, TW, 44, "✗ wrong", fill=RED, stroke="none", sw=0, size=26, color="#FFFFFF", bold=True, arc=50)
+    # x of the ':' in the centred text (Liberation Sans metrics, which match Helvetica):
+    # "Confidence: " 179.7 px at 32, bold "90" 71.2 px at 64, "Confidence" 161.9, half a colon 4.4
+    colon_x = rx + rw / 2 - (179.7 + 71.2) / 2 + 161.9 + 4.4
+    text(colon_x + 18, y + 100 + 8, MX + MW - colon_x - 18, 70, "The probe flags this answer as wrong.", size=27,
+         color=ORANGE, bold=True)
     y += 184 + 22
     y += 60
     sy = y
