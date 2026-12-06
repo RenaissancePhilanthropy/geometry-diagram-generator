@@ -344,7 +344,7 @@ def geogenbench():
     CB = 22 + 4 * 36 + 3 * 10 + 22
     QS, QL = 176, 40                                   # QR code size; its label line above
     NB = max(40 + 8 + len(nxt) * 36 + (len(nxt) - 1) * 10, QL + QS)
-    nb_top = BOTTOM - NB
+    nb_top = BOTTOM - NB - 92                          # up, to end level with the left column
     cb_top = nb_top - 22 - CB
     sec_y = cb_top - 108
     section(1, sec_y, 4, "Conclusion and next steps")
