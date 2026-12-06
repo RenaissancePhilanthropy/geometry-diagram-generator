@@ -389,13 +389,15 @@ def kbs():
     TW = 134
     tag_x = MX + MW - 18 - TW
     rx, rw = MX + 16, tag_x - 12 - (MX + 16)
-    # "Confidence", then the ':' as a token chip (the read site), then a big "90".
-    # Widths from Liberation Sans, metric-matched to Helvetica: "Confidence" 161.9 px at 32, bold "90" 71.2 px at 64.
-    CW, CH, g1, g2 = 34, 54, 8, 12
-    start = rx + rw / 2 - (161.9 + g1 + CW + g2 + 71.2) / 2
-    text(start, y + 11, 166, 100, "Confidence", size=32, valign="middle")           # +11 aligns its baseline with the 90
-    chip_x = start + 161.9 + g1
-    box(chip_x, y + 23, CW, CH, ":", fill=TINT, stroke=ORANGE, sw=4, size=38, bold=True, arc=18, spacing=0)
+    # "Confidence:", then the space as a token chip (the read site), then a big "90".
+    # Mistral's tokenizer (Tekken) splits "Confidence: 90" into  Confidence | : | ␣ | 9 | 0 , so the token
+    # just before the number is the space. Widths from Liberation Sans, metric-matched to Helvetica:
+    # "Confidence:" 170.8 px at 32, bold "90" 71.2 px at 64.
+    CW, CH, g1, g2 = 40, 54, 8, 12
+    start = rx + rw / 2 - (170.8 + g1 + CW + g2 + 71.2) / 2
+    text(start, y + 11, 176, 100, "Confidence:", size=32, valign="middle")          # +11 aligns its baseline with the 90
+    chip_x = start + 170.8 + g1
+    box(chip_x, y + 23, CW, CH, "␣", fill=TINT, stroke=ORANGE, sw=4, size=34, bold=True, color=ORANGE, arc=18, spacing=0)
     text(chip_x + CW + g2, y, 80, 100, "<b>90</b>", size=64, valign="middle")
     box(tag_x, y + 28, TW, 44, "✗ wrong", fill=RED, stroke="none", sw=0, size=26, color="#FFFFFF", bold=True, arc=50)
     colon_x = chip_x + CW / 2
