@@ -397,17 +397,19 @@ def kbs():
     text(colon_x + 18, y + 100 + 8, MX + MW - colon_x - 18, 70, "Probe: 0.1% chance<br>this answer is right.", size=27,
          color=ORANGE, bold=True)
     y += 184 + 22
-    y += 80
+    y += 66
     sy = y
-    y = section(0, y, 2, "Method: reading model state")
+    y = section(0, y, 2, "Method")
     # the arrow up to the ':' in turn 3 is drawn after the spec, starting from its Token row
     text(colon_x + 18, sy - 6, x + COL_W - colon_x - 18, 76, "We read at<br>this state.", size=30, color=ORANGE,
          bold=True, valign="middle")
     # the method in two steps, labelled like the Results questions: A read the state, B erase one direction
-    step = lambda l, t, note="": (f"<span style='color:{ORANGE}'>{l}</span>&nbsp; {t}"
-                                  + (f" <span style='color:{GRAY};font-weight:normal;font-size:24px'>{note}</span>" if note else ""))
-    text(x, y, COL_W, 44, step("A", "Read the state"), size=31, bold=True)
-    y += 52
+    def step(yy, letter, title, note=""):
+        box(x, yy, 46, 46, letter, fill=ORANGE, stroke="none", sw=0, size=28, color="#FFFFFF", bold=True, arc=22)
+        text(x + 60, yy, COL_W - 60, 46, title + (f" <span style='color:{GRAY};font-weight:normal;font-size:25px'>"
+                                                  f"{note}</span>" if note else ""), size=34, bold=True, valign="middle")
+        return yy + 60
+    y = step(y, "A", "Read the state")
     # spec: what exactly is read, where, and with what probe
     spec = [("State", "residual-stream hidden state, 2,048 to 5,120 dimensions"),
             ("Token", "the one just before the turn&#8209;3 confidence number"),
@@ -428,33 +430,33 @@ def kbs():
     dot(tok_end, token_cy, ORANGE, r=8)
     arrow(tok_end, token_cy, colon_x, t3_y + 23 + 54 + 3, color=ORANGE, sw=6, via=[(colon_x, token_cy)])
     y += sh + 26
-    text(x, y, COL_W, 44, step("B", "Erase one direction", "(mean ablation)"), size=31, bold=True)
-    y += 52
-    text(x, y, COL_W, 36, f"<span style='color:{GREEN}'>●</span> right answer &nbsp;&nbsp;&nbsp;"
+    y = step(y, "B", "Erase one direction", "(mean ablation)")
+    text(x, y, COL_W, 36, f"<b style='color:{GRAY};font-size:24px'>THE IDEA</b> &nbsp;&nbsp;&nbsp;"
+         f"<span style='color:{GREEN}'>●</span> right answer &nbsp;&nbsp;&nbsp;"
          f"<span style='color:{RED}'>●</span> wrong answer &nbsp;&nbsp;&nbsp;"
          f"<span style='color:{GRAY}'>each dot is one answer's hidden state (schematic)</span>", size=26)
-    y += 52
+    y += 48
 
     # two panels: read the direction, then erase it
     import math, random
     PG = 60                                  # gap between panels, holds the arrow
-    PW, PH = (COL_W - PG) // 2, 480
-    SC = 1.15                                # scatter scale inside a panel
+    PW, PH = (COL_W - PG) // 2, 440
+    SC = 1.05                                # scatter scale inside a panel
     a = math.radians(35)
     u = (math.cos(a), -math.sin(a))          # correctness direction (screen coords, y down)
     v = (math.sin(a), math.cos(a))           # perpendicular to it
     rng = random.Random(7)
     pts = [(SC * rng.gauss(52 if ok else -52, 16), SC * rng.uniform(-82, 82), ok) for ok in [True] * 14 + [False] * 14]
     rng.shuffle(pts)
-    panels = [("1. Right and wrong separate<br>along one direction",
+    panels = [("1. ŵ splits right from wrong",
                "ŵ runs from the average wrong answer to the average right answer."),
-              ("2. Erase that direction",
+              ("2. Erase ŵ",
                "Slide every answer to the average along ŵ. Does stated confidence still tell right from wrong?")]
     for k, (head, cap) in enumerate(panels):
         px = x + k * (PW + PG)
         box(px, y, PW, PH, "", fill=CREAM, stroke="none", sw=0)
-        text(px + 26, y + 18, PW - 52, 80, head, size=31, color=ORANGE, bold=True)
-        cx, cy = px + PW / 2 - 66, y + 108 + (PH - 108 - 128) / 2
+        text(px + 26, y + 18, PW - 52, 44, head, size=31, color=ORANGE, bold=True)
+        cx, cy = px + PW / 2 - 66, y + 72 + (PH - 72 - 128) / 2
         if k == 0:
             arrow(cx - 125 * SC * u[0], cy - 125 * SC * u[1], cx + 150 * SC * u[0], cy + 150 * SC * u[1], color=ORANGE, sw=6)
             text(cx + 150 * SC * u[0] + 10, cy + 150 * SC * u[1] - 30, 150, 64, "ŵ",
@@ -488,6 +490,8 @@ def kbs():
                ("μ", "the average of h·ŵ over the fit half"),
                ("g", "0 erases (every answer moves to μ), 1 leaves it, 2 and 4 amplify"),
                ("", "at the read layer, from the last turn&#8209;3 prompt token on; the rest of h is untouched")]
+    text(x, y, COL_W, 34, "THE EDIT, EXACTLY", size=24, color=GRAY, bold=True)
+    y += 40
     EQ_H = 20 + 54 + 12 + len(eq_rows) * 36 + (len(eq_rows) - 1) * 6 + 20
     box(x, y, COL_W, EQ_H, "", fill=CREAM, stroke="none", sw=0)
     text(x, y + 20, COL_W, 54, "h &larr; h + (g &minus; 1) (h·ŵ &minus; μ) ŵ", size=40, align="center",
