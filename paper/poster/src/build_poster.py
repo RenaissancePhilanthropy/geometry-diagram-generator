@@ -517,11 +517,16 @@ def kbs():
     q = lambda n, t: f"<span style='color:{ORANGE}'>Q{n}</span>&nbsp; {t}"
     text(x, y, COL_W, 44, q(1, "Does the hidden state know more than the stated confidence?"), size=31, bold=True)
     y += 54
-    _, iw, ih = image(img("c34.png"), x + (COL_W - 1040) / 2, y, w=1040)
+    _, iw, ih = image(img("c34.png"), x + (COL_W - 1000) / 2, y, w=1000)
     y += ih + 12
-    finding(x, y, COL_W, 140, "12 / 16", "<b>Yes, in 12 of 16 cells.</b> The probe beats stated confidence by 0.10 "
-            "on average, and by 0.20 on MATH.")
-    y += 140 + 30
+    box(x, y, COL_W, 170,
+        f"<b style='color:{ORANGE};font-size:34px'>In 12 of 16 setups, a probe on the hidden state predicts correctness "
+        "better than the model&#8217;s own stated confidence.</b>"
+        "<div style='height:8px'></div>"
+        f"<span style='color:{GRAY};font-size:26px'>A setup is one model on one task (4 models &#215; 4 tasks). "
+        "Mean gap 0.10 AUROC, 0.20 on MATH; one tie.</span>",
+        fill=CREAM, stroke="none", sw=0, size=26, align="left", valign="middle", spacing=24)
+    y += 170 + 30
     text(x, y, COL_W, 44, q(2, "Does the stated confidence use it? Erase ŵ, Mistral on MATH."), size=31, bold=True)
     y += 54
     pw = 700
@@ -548,7 +553,7 @@ def kbs():
     # bottom of the column: one section, "Conclusion and next steps", one short line per bullet
     bul = f"<span style='color:{ORANGE}'>&#9679;</span>&nbsp; "
     gap = "<div style='height:10px'></div>"
-    concl = [("The state knows more than the report:", "the probe wins 12 of 16 cells."),
+    concl = [("The state knows more than the report:", "the probe wins in 12 of 16 setups."),
              ("On Mistral, erasing one direction", "takes most of it out of the report."),
              ("", "That direction may be question difficulty, not per&#8209;attempt error."),
              ("New:", "erase a direction, measure what the report loses.")]
