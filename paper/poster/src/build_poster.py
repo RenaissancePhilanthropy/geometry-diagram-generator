@@ -300,7 +300,7 @@ def geogenbench():
     cw = 1000
     _, iw, ih = image(img("results_bars.png"), x + (COL_W - cw) / 2, y, w=cw)
     y += ih + 10
-    y = answer(y, 140, "On strict pass, yes: +2 to +25 points for all five models it ran on.",
+    y = answer(y, 140, "Scaffold helps on strict pass: +2 to +25 points for all five models.",
                "Gemini 2.5 Pro gains most (+25), GPT&#8209;5.5 least (+2). 600 prompts × 3 runs. "
                "*Partial coverage.")
     y += 10
