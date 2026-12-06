@@ -440,15 +440,15 @@ def kbs():
     rng = random.Random(7)
     pts = [(SC * rng.gauss(52 if ok else -52, 16), SC * rng.uniform(-82, 82), ok) for ok in [True] * 14 + [False] * 14]
     rng.shuffle(pts)
-    panels = [("1. Read", "A linear probe reads right versus wrong from this state. ŵ points from the wrong answers "
+    panels = [("1. Linear probe", "A linear probe reads right versus wrong from this state. ŵ points from the wrong answers "
                           "to the right ones."),
-              ("2. Erase", "Every answer moves to the average along ŵ (g = 0). Does stated confidence still "
+              ("2. Erasing the<br>correctness direction", "Every answer moves to the average along ŵ (g = 0). Does stated confidence still "
                            "tell right from wrong?")]
     for k, (head, cap) in enumerate(panels):
         px = x + k * (PW + PG)
         box(px, y, PW, PH, "", fill=CREAM, stroke="none", sw=0)
-        text(px + 26, y + 20, PW - 52, 44, head, size=34, color=ORANGE, bold=True)
-        cx, cy = px + PW / 2 - 66, y + 70 + (PH - 70 - 128) / 2
+        text(px + 26, y + 18, PW - 52, 80, head, size=31, color=ORANGE, bold=True)
+        cx, cy = px + PW / 2 - 66, y + 96 + (PH - 96 - 128) / 2
         if k == 0:
             arrow(cx - 125 * SC * u[0], cy - 125 * SC * u[1], cx + 150 * SC * u[0], cy + 150 * SC * u[1], color=ORANGE, sw=6)
             text(cx + 150 * SC * u[0] + 10, cy + 150 * SC * u[1] - 30, 150, 64, "ŵ",
