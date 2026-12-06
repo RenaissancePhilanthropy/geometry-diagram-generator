@@ -388,19 +388,10 @@ def kbs():
     y += 184 + 22
     y += 50
     y = section(0, y, 2, "Method: reading model state")
-    # where we read: the example's turn-3 reply as tokens, pinned at the step that writes the number
-    y0, tx = y, x + 180
-    text(x, y0, 170, 64, "Turn 3 of<br>the example", size=24, color=GRAY, bold=True, valign="middle")
-    box(tx, y0, 200, 64, "Confidence", fill="#FFFFFF", stroke=INK, sw=3, size=30)
-    box(tx + 208, y0, 56, 64, ":", fill=TINT, stroke=ORANGE, sw=4, size=36, bold=True)
-    box(tx + 272, y0, 90, 64, "90", fill=GRAY, stroke="none", sw=0, size=34, color="#FFFFFF", bold=True)
-    pin_x, bend_y, pill_x = tx + 236, y0 + 126, x + 600
-    text(x, y0 + 74, pin_x - 14 - x, 56, "▲ read here: just before<br>it writes the number", size=24,
-         color=ORANGE, bold=True, align="right")
-    arrow(pin_x, y0 + 66, pill_x, bend_y, color=ORANGE, sw=5, via=[(pin_x, bend_y)])
-    pill(pill_x, y0 + 30, COL_W - (pill_x - x), 120,
-         "Probe on this state<br><span style='font-size:40px'>likely wrong</span>", ORANGE, size=27)
-    y += 170 + 30
+    # where we read: point back at the ▲ in the example instead of redrawing it
+    text(x, y, COL_W, 80, f"We read the hidden state at the <b style='color:{ORANGE}'>▲</b> in the example: the token "
+         "that writes the turn&#8209;3 confidence number, 70% of the way through the layers.")
+    y += 80 + 36
     text(x, y, COL_W, 36, f"<span style='color:{GREEN}'>●</span> right answer &nbsp;&nbsp;&nbsp;"
          f"<span style='color:{RED}'>●</span> wrong answer &nbsp;&nbsp;&nbsp;"
          f"<span style='color:{GRAY}'>each dot is one answer's hidden state (schematic)</span>", size=26)
@@ -409,8 +400,8 @@ def kbs():
     # two panels: read the direction, then erase it
     import math, random
     PG = 60                                  # gap between panels, holds the arrow
-    PW, PH = (COL_W - PG) // 2, 560
-    SC = 1.2                                 # scatter scale inside a panel
+    PW, PH = (COL_W - PG) // 2, 680
+    SC = 1.3                                 # scatter scale inside a panel
     a = math.radians(35)
     u = (math.cos(a), -math.sin(a))          # correctness direction (screen coords, y down)
     v = (math.sin(a), math.cos(a))           # perpendicular to it
@@ -447,7 +438,7 @@ def kbs():
                 dot(cx + t * v[0] + j * u[0], cy + t * v[1] + j * u[1], GREEN if ok else RED)
         text(px + 26, y + PH - 118, PW - 52, 104, cap, size=27)
     arrow(x + PW + 10, y + PH / 2, x + PW + PG - 10, y + PH / 2, color=INK, sw=6)
-    y += PH + 36
+    y += PH + 48
 
     # gain row
     lw = 250
@@ -465,6 +456,7 @@ def kbs():
     box(x, y, COL_W, 84, "<b>Reading the charts.</b> AUROC is how well a score ranks right answers above wrong ones. "
         "0.5 is a coin flip, 1 is perfect.", fill=CREAM, stroke="none", sw=0, size=27, align="left", spacing=20)
     y += 84 + 18
+    print("kbs col1 slack above the probe note:", BOTTOM - 90 - y)
     y = max(y, BOTTOM - 90)
     text(x, y, COL_W, 90, "Probe: standardize, 50 principal components, logistic regression. Five folds grouped by "
          "question, so it is scored only on questions it never saw. Thinking mode off, except in the answer turn of "
