@@ -1023,20 +1023,40 @@ class MarkRightAngle(BaseModel):
         return self
 
 
+def _mark_count(value: Optional[int], name: str) -> Optional[int]:
+    if value is not None and (isinstance(value, bool) or not isinstance(value, int) or value < 1):
+        raise ValueError(f"{name} must be an integer >= 1, got {value!r}")
+    return value
+
+
 class MarkEqualLengths(BaseModel):
-    """Mark equal-length tick marks on a group of segments."""
+    """Mark equal-length tick marks on a group of segments. `group` only says which segments
+    share a mark; `ticks=N` draws exactly N ticks (use it when the request states a count)."""
     model_config = ConfigDict(extra="forbid")
     kind: Literal["mark_equal_lengths"] = "mark_equal_lengths"
     segments: list[list[str]]   # [[A,B],[C,D], ...]
     group: Optional[int] = None
+    ticks: Optional[int] = None
+
+    @field_validator("ticks", mode="before")
+    @classmethod
+    def _ticks_positive(cls, v):
+        return _mark_count(v, "ticks")
 
 
 class MarkParallel(BaseModel):
-    """Mark parallel arrow marks on a group of segments."""
+    """Mark parallel arrow marks on a group of segments. `group` only says which segments share a
+    mark; `chevrons=N` draws exactly N chevrons (use it when the request says single, double, ...)."""
     model_config = ConfigDict(extra="forbid")
     kind: Literal["mark_parallel"] = "mark_parallel"
     segments: list[list[str]]
     group: Optional[int] = None
+    chevrons: Optional[int] = None
+
+    @field_validator("chevrons", mode="before")
+    @classmethod
+    def _chevrons_positive(cls, v):
+        return _mark_count(v, "chevrons")
 
 
 class MarkProportional(BaseModel):
@@ -1051,6 +1071,12 @@ class MarkProportional(BaseModel):
     kind: Literal["mark_proportional"] = "mark_proportional"
     segments: list[list[str]]   # [[A,B],[D,E], ...] — corresponding segments
     group: Optional[int] = None
+    ticks: Optional[int] = None
+
+    @field_validator("ticks", mode="before")
+    @classmethod
+    def _ticks_positive(cls, v):
+        return _mark_count(v, "ticks")
 
 
 class MarkAnglePair(BaseModel):

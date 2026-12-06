@@ -2861,3 +2861,74 @@ def test_rectangle_contradictory_spec_on_placed_points_raises():
             RectangleOp(id="rect", vertices=["P", "Q", "R", "S"],
                         spec={"side_PQ": 5, "side_QR": 2}),
         ]))
+
+
+# --- explicit mark counts (ticks / chevrons) ----------------------------------------------
+
+def _marked(mark: dict):
+    from geometry_diagrams.ir.ir import MarkSegments
+    dsl = RecipeDSL.model_validate({
+        "construction": [
+            {"op": "point", "id": "A", "coords": [0, 0]}, {"op": "point", "id": "B", "coords": [4, 0]},
+            {"op": "point", "id": "C", "coords": [0, 3]}, {"op": "point", "id": "D", "coords": [4, 3]},
+        ],
+        "annotations": {"auto_draw_all": False, "auto_label_points": False, "marks": [mark]},
+    })
+    return [op for op in lower_to_ir(dsl).render if isinstance(op, MarkSegments)]
+
+
+def _svg_mark_strokes(mark: dict) -> int:
+    import asyncio
+    import re
+    from geometry_diagrams.ir.renderer import SVGRenderer
+    from geometry_diagrams.strategies.ir_pipeline import run_ir_pipeline
+    dsl = RecipeDSL.model_validate({
+        "construction": [
+            {"op": "point", "id": "A", "coords": [0, 0]}, {"op": "point", "id": "B", "coords": [4, 0]},
+            {"op": "point", "id": "C", "coords": [0, 3]}, {"op": "point", "id": "D", "coords": [4, 3]},
+        ],
+        "annotations": {"auto_draw_all": True, "auto_label_points": False, "marks": [mark]},
+    })
+    svg = asyncio.run(run_ir_pipeline(lower_to_ir(dsl), SVGRenderer(embed_fonts=False))).svg
+    return len(re.findall(r'data-role="mark-segment"', svg))
+
+
+def test_mark_parallel_chevrons_names_the_group_the_renderers_read_as_a_count():
+    (op,) = _marked({"kind": "mark_parallel", "segments": [["A", "B"], ["C", "D"]], "chevrons": 2})
+    assert op.group == "parallel2"
+
+
+def test_mark_parallel_group_alone_is_still_only_an_identity():
+    (op,) = _marked({"kind": "mark_parallel", "segments": [["A", "B"], ["C", "D"]], "group": 2})
+    assert op.group == "parallel_2"
+
+
+@pytest.mark.parametrize("mark, strokes", [
+    ({"kind": "mark_parallel", "segments": [["A", "B"], ["C", "D"]], "group": 2}, 4),        # no count: one chevron
+    ({"kind": "mark_parallel", "segments": [["A", "B"], ["C", "D"]], "chevrons": 2}, 8),     # 2 x 2 strokes x 2 segments
+    ({"kind": "mark_parallel", "segments": [["A", "B"], ["C", "D"]], "chevrons": 5}, 20),    # no cap
+    ({"kind": "mark_equal_lengths", "segments": [["A", "B"], ["C", "D"]], "ticks": 4}, 8),   # one stroke per tick
+    ({"kind": "mark_proportional", "segments": [["A", "B"], ["C", "D"]], "ticks": 3}, 6),
+])
+def test_the_svg_draws_the_requested_recipe_mark_counts(mark, strokes):
+    assert _svg_mark_strokes(mark) == strokes
+
+
+def test_ticks_reach_the_mark_op_for_equal_and_proportional_marks():
+    (eq,) = _marked({"kind": "mark_equal_lengths", "segments": [["A", "B"], ["C", "D"]], "ticks": 2})
+    (pr,) = _marked({"kind": "mark_proportional", "segments": [["A", "B"], ["C", "D"]], "ticks": 3})
+    assert (eq.ticks, pr.ticks) == (2, 3)
+    (plain,) = _marked({"kind": "mark_equal_lengths", "segments": [["A", "B"], ["C", "D"]], "group": 1})
+    assert plain.ticks is None
+
+
+@pytest.mark.parametrize("mark", [
+    {"kind": "mark_parallel", "segments": [["A", "B"], ["C", "D"]], "chevrons": 0},
+    {"kind": "mark_parallel", "segments": [["A", "B"], ["C", "D"]], "chevrons": True},
+    {"kind": "mark_equal_lengths", "segments": [["A", "B"], ["C", "D"]], "ticks": 0},
+    {"kind": "mark_proportional", "segments": [["A", "B"], ["C", "D"]], "ticks": -1},
+])
+def test_recipe_mark_counts_must_be_positive_integers(mark):
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError):
+        _marked(mark)

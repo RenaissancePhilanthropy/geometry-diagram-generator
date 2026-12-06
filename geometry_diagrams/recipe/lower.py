@@ -1440,7 +1440,7 @@ class _Lowerer:
             elif isinstance(mark, MarkEqualLengths):
                 seg_ids = [self._ensure_segment(pair[0], pair[1]) for pair in mark.segments]
                 group_str = str(mark.group) if mark.group is not None else None
-                self._renders.append(MarkSegments(segs=seg_ids, group=group_str))
+                self._renders.append(MarkSegments(segs=seg_ids, group=group_str, ticks=mark.ticks))
                 if len(seg_ids) >= 2:
                     self._checks.append(EqualLength(
                         segs=seg_ids,
@@ -1448,7 +1448,12 @@ class _Lowerer:
                     ))
             elif isinstance(mark, MarkParallel):
                 seg_ids = [self._ensure_segment(pair[0], pair[1]) for pair in mark.segments]
-                group_str = f"parallel_{mark.group}" if mark.group is not None else "parallel"
+                # chevrons=N names the group "parallelN", which both renderers read as N chevrons;
+                # otherwise `group` is only an identity and the count comes from encounter order
+                if mark.chevrons is not None:
+                    group_str = f"parallel{mark.chevrons}"
+                else:
+                    group_str = f"parallel_{mark.group}" if mark.group is not None else "parallel"
                 self._renders.append(MarkSegments(segs=seg_ids, group=group_str))
                 for i in range(len(seg_ids)):
                     for j in range(i + 1, len(seg_ids)):
@@ -1459,7 +1464,7 @@ class _Lowerer:
             elif isinstance(mark, MarkProportional):
                 seg_ids = [self._ensure_segment(pair[0], pair[1]) for pair in mark.segments]
                 group_str = f"proportional_{mark.group}" if mark.group is not None else "proportional"
-                self._renders.append(MarkSegments(segs=seg_ids, group=group_str))
+                self._renders.append(MarkSegments(segs=seg_ids, group=group_str, ticks=mark.ticks))
                 # Collect the pair for cross-entry ratio checks below
                 if len(seg_ids) >= 2:
                     proportional_pairs.append(seg_ids)

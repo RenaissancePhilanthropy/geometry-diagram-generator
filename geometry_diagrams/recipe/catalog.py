@@ -538,6 +538,15 @@ distance from segment[0].
     {"kind":"mark_equal_lengths", "segments":[["A","B"]], "group":1}
     {"kind":"mark_arcs", "arcs":["arc1"], "group":1}
 
+### mark counts — single, double, triple marks
+  {"kind":"mark_equal_lengths", "segments":[["A","B"],["C","D"]], "ticks":2}
+  {"kind":"mark_proportional", "segments":[["A","B"],["D","E"]], "ticks":3}
+  {"kind":"mark_parallel", "segments":[["A","B"],["C","D"]], "chevrons":2}
+  "group" only says which segments share a mark and never sets how many marks are
+  drawn. When the request says how many ("double arrows", "two tick marks"), give
+  "ticks" / "chevrons" (an integer >= 1); segments that must look different get
+  different counts. Without a count the marks follow the order of the groups.
+
 ### annotations.labels — explicit text callouts
   {"kind":"label_segment", "endpoints":["A","B"], "text":"c"}
       Text beside midpoint of segment AB (side lengths, etc.)
