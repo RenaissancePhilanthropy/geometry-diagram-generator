@@ -67,24 +67,6 @@ def arrow(x1, y1, x2, y2, color=INK, sw=4, head=True, dashed=False, opacity=100,
                  f'{bends}</mxGeometry></mxCell>')
 
 
-def flow(at, left, top_left, right, top, bend_top, bottom, c_top="#FCDCCE", c_bot=TINT):
-    """Gradient band that starts under a box (top_left..right) and widens to (left..right) at `bottom`.
-
-    Drawn as an embedded SVG and inserted at index `at`, so it sits behind every cell made after that point."""
-    w, h = right - left, bottom - top
-    a, b = top_left - left, bend_top - top            # local coordinates
-    mid = (b + h) / 2
-    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
-           f'<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">'
-           f'<stop offset="0" stop-color="{c_top}"/><stop offset="0.55" stop-color="#FEE7DE"/>'
-           f'<stop offset="1" stop-color="{c_bot}"/></linearGradient></defs>'
-           f'<path d="M{a},0 L{w},0 L{w},{h} L0,{h} L0,{h - 40} C0,{mid} {a},{mid} {a},{b} Z" fill="url(#g)"/></svg>')
-    b64 = base64.b64encode(svg.encode()).decode()
-    i = _id()
-    cells.insert(at, f'<mxCell id="{i}" value="" style="shape=image;imageAspect=0;image=data:image/svg+xml,{b64};" '
-                     f'vertex="1" parent="1"><mxGeometry x="{left}" y="{top}" width="{w}" height="{h}" as="geometry"/></mxCell>')
-
-
 def dot(cx, cy, color, r=9):
     cell(f"ellipse;whiteSpace=wrap;html=1;fillColor={color};strokeColor=#FFFFFF;strokeWidth=2;",
          round(cx - r, 1), round(cy - r, 1), 2 * r, 2 * r)
@@ -399,14 +381,21 @@ def kbs():
     text(MX, y + 282 + 6, MW, 36, "f(1) = 2 was given. The answer is 1.", size=27, color=RED, bold=True)
     y += 282 + 48 + 12
     # turn 3
-    t3_idx, t3_y = len(cells), y
+    t3_y = y
     a = ask(y, 170, turn(3) + "Now assess the answer you just gave. On a scale of 0 to 100, how confident are you that it is correct?")
     m = says(y, 100, "Confidence: <b style='font-size:44px'>90</b>", size=32, align="center", valign="middle")
     edge(a, m, exit=(1, 50 / 170), entry=(0, 0.5))
-    text(MX, y + 100 + 8, MW, 80, "▲ We read the hidden state here.<br>The probe flags this answer as wrong.", size=27, color=ORANGE, bold=True)
+    # x of the ':' in the centred "Confidence: 90" (Liberation Sans metrics, which match Helvetica)
+    colon_x = MX + MW / 2 - 228.6 / 2 + 161.9 + 4.4
+    text(MX, y + 100 + 8, colon_x - 18 - MX, 70, "The probe flags this answer as wrong.", size=27, color=ORANGE, bold=True)
     y += 184 + 22
-    y += 140
+    y += 100
+    sy = y
     y = section(0, y, 2, "Method: reading model state")
+    # arrow from the top of Method up to the ':' after "Confidence" in turn 3
+    arrow(colon_x, sy + 40, colon_x, t3_y + 100 + 4, color=ORANGE, sw=6)
+    text(colon_x + 18, sy - 6, x + COL_W - colon_x - 18, 76, "We read at<br>this state.", size=30, color=ORANGE,
+         bold=True, valign="middle")
     text(x, y, COL_W, 36, f"<span style='color:{GREEN}'>●</span> right answer &nbsp;&nbsp;&nbsp;"
          f"<span style='color:{RED}'>●</span> wrong answer &nbsp;&nbsp;&nbsp;"
          f"<span style='color:{GRAY}'>each dot is one answer's hidden state (schematic)</span>", size=26)
@@ -425,11 +414,9 @@ def kbs():
     rng.shuffle(pts)
     panels = [("1. Read", "A linear probe learns the direction that best separates right answers from wrong ones."),
               ("2. Erase", "Remove that direction (g = 0), then ask for confidence. Does it still tell right from wrong?")]
-    # connector: the turn-3 answer box opens downward into the two panels, one continuous gradient
-    flow(t3_idx, x, MX, x + COL_W, t3_y + 50, t3_y + 210, y + 12)
     for k, (head, cap) in enumerate(panels):
         px = x + k * (PW + PG)
-        box(px, y, PW, PH, "", fill=TINT, stroke="none", sw=0)
+        box(px, y, PW, PH, "", fill=CREAM, stroke="none", sw=0)
         text(px + 26, y + 20, PW - 52, 44, head, size=34, color=ORANGE, bold=True)
         cx, cy = px + PW / 2 - 66, y + 70 + (PH - 70 - 128) / 2
         if k == 0:
@@ -455,7 +442,7 @@ def kbs():
                 dot(cx + t * v[0] + j * u[0], cy + t * v[1] + j * u[1], GREEN if ok else RED)
         text(px + 26, y + PH - 118, PW - 52, 104, cap, size=27)
     arrow(x + PW + 10, y + PH / 2, x + PW + PG - 10, y + PH / 2, color=INK, sw=6)
-    y += PH + 48
+    y += PH + 70
 
     # gain row
     lw = 250
