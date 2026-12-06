@@ -176,7 +176,7 @@ def write(path, name):
 def geogenbench():
     img = lambda n: os.path.join(HERE, "img_gg", n)
     header("GeoGenBench: Symbolically Verified<br>Generation of Geometry Diagrams",
-           "Mei Chen · Gordon Stein", "Renaissance Philanthropy")
+           "Mei Chen · Gordon Stein", "Renaissance Philanthropy", title_size=50)
     band("A scaffold makes drawings verifiable, and with it, the top models perform almost the same.", h=92)
     TOP_Y = BAND_Y + 92 + 40              # sections start just under the band, as on the confidence poster
     half = (COL_W - 46) // 2        # 540
@@ -261,7 +261,7 @@ def geogenbench():
     s1 = box(x, y, bw, 100, "the drawing<br>in <b>TikZ</b>", fill=CREAM, stroke=LINE, sw=2, size=28)
     s2 = box(x + bw + bg, y, bw, 100, "parse the<br><b>coordinates</b>", fill=CREAM, stroke=LINE, sw=2, size=28)
     s3 = box(x + 2 * (bw + bg), y, bw, 100, "run the<br><b>checks</b>", fill=TINT, stroke=ORANGE, sw=4, size=28)
-    s4 = box(x + 3 * (bw + bg), y, bw, 100, "<b>pass</b> · soft pass<br>· fail", fill=CREAM, stroke=LINE, sw=2, size=28)
+    s4 = box(x + 3 * (bw + bg), y, bw, 100, "<b>pass</b>, soft pass<br>or fail", fill=CREAM, stroke=LINE, sw=2, size=28)
     for a, b in ((s1, s2), (s2, s3), (s3, s4)):
         edge(a, b, exit=(1, 0.5), entry=(0, 0.5))
     y += 100 + 14
@@ -301,12 +301,12 @@ def geogenbench():
     _, iw, ih = image(img("results_bars.png"), x + (COL_W - cw) / 2, y, w=cw)
     y += ih + 10
     y = answer(y, 140, "On strict pass, yes: +2 to +25 points for all five models it ran on.",
-               "Most for the weakest, Gemini 2.5 Pro (+25); least for GPT&#8209;5.5 (+2). "
-               "600 templated prompts, 3 repeats. *Fewer runs (partial coverage).")
+               "Gemini 2.5 Pro gains most (+25), GPT&#8209;5.5 least (+2). 600 prompts × 3 runs. "
+               "*Partial coverage.")
     y += 10
     # the loose rate (tab:headline) changes the picture; say so on the poster, not only in the paper
-    text(x, y, COL_W, 70, "<b>Counting soft passes</b>, raw TikZ comes close or ahead for four of five models "
-         "(top three: 95% vs 93–94%). Part of the gain may be that every check can run.",
+    text(x, y, COL_W, 70, "<b>Counting soft passes</b>, raw TikZ comes close (top three: 95% vs 93–94%), "
+         "so part of the gain may be that every check can run.",
          size=T_SMALL, color=GRAY)
     y += 70 + 20
     text(x, y, COL_W, 44, q(2, "Does the model still matter?"), size=31, bold=True)
@@ -318,15 +318,14 @@ def geogenbench():
     text(x, y, COL_W, 44, q(3, "Can the grader be trusted?"), size=31, bold=True)
     y += 54
     _, iw, ih = image(img("grader_kappa.png"), x, y, w=470)
-    stat(x + 500, y, COL_W - 500, ih, "18%", "of the grader's <b>passes</b> were failed by two blind raters<br><br>"
+    stat(x + 500, y, COL_W - 500, ih, "18%", "of its <b>passes</b> failed by two blind raters<br><br>"
          f"<span style='font-size:{T_STAT}px;font-weight:bold;color:{ORANGE}'>0%</span><br>of its <b>fails</b> were passed")
     y += ih + 10
     y = answer(y, 140, "In a 200-drawing audit, it never failed a correct one.",
-               "Almost all its misses are on T2, where the checks cover the construction but not the angles the prompt gave.")
+               "Almost all its misses are on T2, where the stated angles go unchecked.")
     y += 14
-    text(x, y, COL_W, 100, "<b>Failures</b> are mostly clean drawings with the wrong geometry, not broken code. "
-         "<b>Limits:</b> the top models are near the ceiling on T1 and T2; on curriculum prompts, all three runs we did "
-         "scored about half as well.",
+    text(x, y, COL_W, 100, "<b>Failures</b> are mostly clean drawings with wrong geometry. "
+         "<b>Limits:</b> near the ceiling on T1 and T2; curriculum prompts about halve scores (3 runs).",
          size=T_SMALL, color=GRAY)
     y += 100
 
@@ -348,7 +347,7 @@ def geogenbench():
         fill=TINT, stroke=ORANGE, sw=5, size=29, align="left", valign="middle", spacing=22)
     text(x, nb_top, COL_W, 40, "Next steps", size=30, color=ORANGE, bold=True)
     text(x, nb_top + 48, COL_W, NB - 48,
-         f"<i style='color:{GRAY}'>Try these with our data, or with us.</i>" + gap
+         f"<i style='color:{GRAY}'>Try these with our code and data, or with us.</i>" + gap
          + gap.join(line(b, r) for b, r in nxt) + gap
          + f"<span style='color:{GRAY}'>Prompts, templates, grader: </span><b>huggingface.co/datasets/meix/geogenbench</b>",
          size=29)
