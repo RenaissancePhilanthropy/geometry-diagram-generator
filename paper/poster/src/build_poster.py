@@ -512,69 +512,65 @@ def kbs():
 
     # ---------------- column 2 ----------------
     x = COL_X[1]
-    y = section(1, BODY_Y + 34, 3, "What we found")
-    _, iw, ih = image(img("c34.png"), x + (COL_W - 940) / 2, y, w=940)
-    y += ih + 16
-    finding(x, y, COL_W, 170, "12 / 16", "<b>The state carries more than the report.</b> The probe beats stated confidence "
-            "in 12 of 16 cells. Mean gap 0.10. On MATH, 0.20.")
-    y += 186
-    pw = 640
+    y = section(1, BODY_Y + 34, 3, "Results")
+    # each result: a question, its chart, then a one-line answer tile
+    q = lambda n, t: f"<span style='color:{ORANGE}'>Q{n}</span>&nbsp; {t}"
+    text(x, y, COL_W, 44, q(1, "Does the hidden state know more than the stated confidence?"), size=31, bold=True)
+    y += 54
+    _, iw, ih = image(img("c34.png"), x + (COL_W - 1040) / 2, y, w=1040)
+    y += ih + 12
+    finding(x, y, COL_W, 140, "12 / 16", "<b>Yes, in 12 of 16 cells.</b> The probe beats stated confidence by 0.10 "
+            "on average, and by 0.20 on MATH.")
+    y += 140 + 30
+    text(x, y, COL_W, 44, q(2, "Does the stated confidence use it? Erase ŵ, Mistral on MATH."), size=31, bold=True)
+    y += 54
+    pw = 700
     _, iw, ih = image(img("c36.png"), x + (COL_W - pw) / 2, y, w=pw)
-    y += ih + 16
+    y += ih + 12
     # hedged to what the paper supports: in this cell the probe beats self-report only across questions
-    finding(x, y, COL_W, 230, "0.84<br>→ 0.56", "<b>On Mistral, the report draws on this direction.</b> Erase it and "
-            "stated confidence stops separating right from wrong; a random direction does nothing. In this cell "
-            "the probe beats the report only across questions, so the direction may carry question difficulty.",
-            num_size=48)
-    y += 240
-    text(x, y, COL_W, 100, "<b>Not every model.</b> On GLM, erasing changes nothing. On Qwen3.6 the self-report is nearly "
-         "flat to begin with, so there is nothing to erase. Gemma-4 leaves too few failures to test.", size=T_SMALL, color=GRAY)
-    y += 104
+    finding(x, y, COL_W, 180, "0.84<br>→ 0.56", "<b>Erased, the report stops separating right from wrong.</b> "
+            "A random direction changes nothing. Here the probe wins only across questions, so ŵ may carry "
+            "question difficulty.", num_size=48)
+    y += 180 + 12
+    text(x, y, COL_W, 70, "<b>Not every model.</b> GLM: erasing changes nothing. Qwen3.6: its report was flat to "
+         "begin with. Gemma&#8209;4: too few failures to test.", size=T_SMALL, color=GRAY)
+    y += 70 + 16
     # depth figure beside its text
-    fw = 470
+    fw = 540
     _, iw, ih = image(img("c31.png"), x, y, w=fw)
     text(x + fw + 30, y, COL_W - fw - 30, ih,
-         "<b>Where in the network.</b> Fixed in advance at 70% of depth, for every model and every cell.<br><br>"
-         "<span style='color:#737382;font-size:26px'>Probe AUROC by depth on MATH. Layer 0 is chance because its token is "
-         "identical in every record. The signal is present from the first layers and flat across depth. "
-         "The dot is the fixed layer.</span>", size=30, valign="middle")
+         "<b>Where in the network.</b> Fixed in advance at 70% of depth. The signal is there from the first "
+         "layers and flat across depth.<br><br>"
+         "<span style='color:#737382;font-size:26px'>Probe AUROC by depth on MATH. Layer 0 is chance: its token is "
+         "identical in every record. The dot is the fixed layer.</span>", size=30, valign="middle")
     y += ih
 
-    # bottom of the column, built upward: 5 Next steps (text), 4 Conclusion (box)
+    # bottom of the column: one section, "Conclusion and next steps", one short line per bullet
     bul = f"<span style='color:{ORANGE}'>&#9679;</span>&nbsp; "
-    NS_H = 236 + 46
-    ns_top = BOTTOM - NS_H
-    text(x, ns_top, COL_W, NS_H,
-         f"<i style='color:{GRAY}'>Open questions. Try them yourself with our code, or work on them with us.</i>"
-         "<div style='height:12px'></div>"
-         + bul + "<b>Difficulty or per&#8209;attempt error?</b> Split the erase effect into across&#8209;question and "
-         "within&#8209;question parts, erasing a question&#8209;level and a within&#8209;question direction separately."
-         "<div style='height:10px'></div>"
-         + bul + "<b>Commitment or correctness?</b> Test whether the self&#8209;report follows a commit&#8209;or&#8209;abstain "
-         "direction instead."
-         "<div style='height:10px'></div>"
-         + bul + "<b>More models, more controls.</b> The erase on a second dense model; surface and pre&#8209;attempt "
-         "controls on all four."
-         "<div style='height:10px'></div>"
-         f"<span style='color:{GRAY}'>Code, prompts, and every per&#8209;cell number: repository link to be added.</span>",
-         size=27)
-    ns_sec = ns_top - 108
-    section(1, ns_sec, 5, "Next steps")
-    CB = 260
-    cb_top = ns_sec - 24 - CB
-    box(x, cb_top, COL_W, CB,
-        bul + "<b>The state knows more than the report.</b> A linear probe on the hidden state beats stated "
-        "confidence in 12 of 16 model&#8211;task cells."
-        "<div style='height:10px'></div>"
-        + bul + "<b>On Mistral, the report draws on it.</b> Erasing one direction takes most of it out of the "
-        "self&#8209;report (0.84 &#8594; 0.56); that direction may encode question difficulty rather than "
-        "per&#8209;attempt error."
-        "<div style='height:10px'></div>"
-        + bul + "<b>New:</b> erase a correctness direction and measure what the self&#8209;report loses.",
-        fill=TINT, stroke=ORANGE, sw=5, size=27, align="left", valign="middle", spacing=20)
-    c_sec = cb_top - 108
-    section(1, c_sec, 4, "Conclusion")
-    print("kbs col2 text ends at", y, "; Conclusion header at", c_sec, "slack", c_sec - 24 - y)
+    gap = "<div style='height:10px'></div>"
+    concl = [("The state knows more than the report:", "the probe wins 12 of 16 cells."),
+             ("On Mistral, erasing one direction", "takes most of it out of the report."),
+             ("", "That direction may be question difficulty, not per&#8209;attempt error."),
+             ("New:", "erase a direction, measure what the report loses.")]
+    nxt = [("Difficulty or per&#8209;attempt error?", "Erase each part separately."),
+           ("Commitment or correctness?", "Which one does the report follow?"),
+           ("More models, more controls:", "a second dense model; all four controlled.")]
+    line = lambda b, r: bul + (f"<b>{b}</b> " if b else "") + r
+    CB = 22 + 4 * 36 + 3 * 10 + 22
+    NB = 40 + 8 + 36 + 10 + 3 * 36 + 2 * 10 + 10 + 36
+    nb_top = BOTTOM - NB
+    cb_top = nb_top - 22 - CB
+    sec_y = cb_top - 108
+    section(1, sec_y, 4, "Conclusion and next steps")
+    box(x, cb_top, COL_W, CB, gap.join(line(b, r) for b, r in concl),
+        fill=TINT, stroke=ORANGE, sw=5, size=29, align="left", valign="middle", spacing=22)
+    text(x, nb_top, COL_W, 40, "Next steps", size=30, color=ORANGE, bold=True)
+    text(x, nb_top + 48, COL_W, NB - 48,
+         f"<i style='color:{GRAY}'>Open questions: try them with our code, or work on them with us.</i>" + gap
+         + gap.join(line(b, r) for b, r in nxt) + gap
+         + f"<span style='color:{GRAY}'>Code, prompts, and every per&#8209;cell number: repository link to be added.</span>",
+         size=29)
+    print("kbs col2 text ends at", y, "; section 4 header at", sec_y, "slack", sec_y - 24 - y)
 
 
 if __name__ == "__main__":
