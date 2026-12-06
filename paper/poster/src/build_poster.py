@@ -397,7 +397,7 @@ def kbs():
     text(colon_x + 18, y + 100 + 8, MX + MW - colon_x - 18, 70, "The probe flags this answer as wrong.", size=27,
          color=ORANGE, bold=True)
     y += 184 + 22
-    y += 60
+    y += 100
     sy = y
     y = section(0, y, 2, "Method: reading model state")
     # arrow from the top of Method up to the ':' after "Confidence" in turn 3
@@ -411,24 +411,24 @@ def kbs():
             ("Probe", "standardize, 50 PCs, L2 logistic regression; scored on held-out questions only"),
             ("Erase", "at that token and layer, scale the state along the probe direction by a gain g")]
     rows = [(k, v, 36) for k, v in spec]   # each fits one line at 26 px (measured)
-    sh = sum(h for _, _, h in rows) + 8 * (len(rows) - 1) + 40
+    sh = sum(h for _, _, h in rows) + 14 * (len(rows) - 1) + 56
     box(x, y, COL_W, sh, "", fill=CREAM, stroke="none", sw=0)
-    ry = y + 20
+    ry = y + 28
     for k, v, h in rows:
         text(x + 24, ry, 110, h, k, size=26, color=GRAY, bold=True)
         text(x + 140, ry, COL_W - 164, h, v, size=26)
-        ry += h + 8
-    y += sh + 24
+        ry += h + 14
+    y += sh + 40
     text(x, y, COL_W, 36, f"<span style='color:{GREEN}'>●</span> right answer &nbsp;&nbsp;&nbsp;"
          f"<span style='color:{RED}'>●</span> wrong answer &nbsp;&nbsp;&nbsp;"
          f"<span style='color:{GRAY}'>each dot is one answer's hidden state (schematic)</span>", size=26)
-    y += 56
+    y += 66
 
     # two panels: read the direction, then erase it
     import math, random
     PG = 60                                  # gap between panels, holds the arrow
-    PW, PH = (COL_W - PG) // 2, 600
-    SC = 1.45                                # scatter scale inside a panel
+    PW, PH = (COL_W - PG) // 2, 460
+    SC = 1.15                                # scatter scale inside a panel
     a = math.radians(35)
     u = (math.cos(a), -math.sin(a))          # correctness direction (screen coords, y down)
     v = (math.sin(a), math.cos(a))           # perpendicular to it
@@ -465,7 +465,7 @@ def kbs():
                 dot(cx + t * v[0] + j * u[0], cy + t * v[1] + j * u[1], GREEN if ok else RED)
         text(px + 26, y + PH - 118, PW - 52, 104, cap, size=27)
     arrow(x + PW + 10, y + PH / 2, x + PW + PG - 10, y + PH / 2, color=INK, sw=6)
-    y += PH + 40
+    y += PH + 56
 
     # gain row
     lw = 250
@@ -477,9 +477,9 @@ def kbs():
     for k, (g, lab, hot) in enumerate(gains):
         box(x + lw + k * (cw + cg), y, cw, 84, f"<b>{g}</b><br><span style='font-size:23px'>{lab}</span>",
             fill=TINT if hot else "#FFFFFF", stroke=ORANGE if hot else LINE, sw=4 if hot else 2, size=28)
-    y += 84 + 20
+    y += 84 + 30
     text(x, y, COL_W, 36, "<b>Control.</b> The same gains on a random direction of the same size.", size=27)
-    y += 64
+    y += 74
     box(x, y, COL_W, 84, "<b>Reading the charts.</b> AUROC is how well a score ranks right answers above wrong ones. "
         "0.5 is a coin flip, 1 is perfect.", fill=CREAM, stroke="none", sw=0, size=27, align="left", spacing=20)
     y += 84 + 18
