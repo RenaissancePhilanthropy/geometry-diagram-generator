@@ -337,11 +337,11 @@ def geogenbench():
              ("Verifiable drawings:", "the top three land within a point."),
              ("Slightly lenient:", "about 1 pass in 6 may be generous."),
              ("New:", "the model draws; a program checks.")]
-    nxt = [("Check the angles:", "numeric checks on T2."),
-           ("Compare fairly:", "let every check run on raw TikZ."),
-           ("Go harder:", "curriculum prompts, more templates.")]
+    nxt = [("Check", "the stated angles numerically on T2."),
+           ("Let", "every check run on raw TikZ, for a fair comparison."),
+           ("Add", "harder templates and more curriculum prompts.")]
     CB = 22 + 4 * 36 + 3 * 10 + 22
-    NB = 40 + 8 + 36 + 10 + 3 * 36 + 2 * 10 + 10 + 36
+    NB = 40 + 8 + 3 * 36 + 2 * 10 + 10 + 36           # heading, three bullets, link line
     nb_top = BOTTOM - NB
     cb_top = nb_top - 22 - CB
     sec_y = cb_top - 108
@@ -350,8 +350,7 @@ def geogenbench():
         fill=TINT, stroke=ORANGE, sw=5, size=29, align="left", valign="middle", spacing=22)
     text(x, nb_top, COL_W, 40, "Next steps", size=30, color=ORANGE, bold=True)
     text(x, nb_top + 48, COL_W, NB - 48,
-         f"<i style='color:{GRAY}'>Try these with our code and data, or with us.</i>" + gap
-         + gap.join(line(b, r) for b, r in nxt) + gap
+         gap.join(line(b, r) for b, r in nxt) + gap
          + f"<span style='color:{GRAY}'>Prompts, templates, grader: </span><b>huggingface.co/datasets/meix/geogenbench</b>",
          size=29)
     QS = 176                                  # same size and spot as the confidence poster's QR
