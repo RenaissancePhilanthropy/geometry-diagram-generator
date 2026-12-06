@@ -337,11 +337,12 @@ def geogenbench():
              ("Verifiable drawings:", "the top three land within a point."),
              ("Slightly lenient:", "about 1 pass in 6 may be generous."),
              ("New:", "the model draws; a program checks.")]
-    nxt = [("Check", "the stated angles numerically on T2."),
-           ("Let", "every check run on raw TikZ, for a fair comparison."),
-           ("Add", "harder templates and more curriculum prompts.")]
+    nxt = [("Add", "numeric checks for the stated angles to T2."),
+           ("Make", "every check runnable on raw TikZ, then rerun."),
+           ("Write", "harder templates and add more curriculum prompts.")]
     CB = 22 + 4 * 36 + 3 * 10 + 22
-    NB = 40 + 8 + 3 * 36 + 2 * 10 + 10 + 36           # heading, three bullets, link line
+    QS, QL = 176, 40                                   # QR code size; its label line above
+    NB = max(40 + 8 + len(nxt) * 36 + (len(nxt) - 1) * 10, QL + QS)
     nb_top = BOTTOM - NB
     cb_top = nb_top - 22 - CB
     sec_y = cb_top - 108
@@ -349,12 +350,10 @@ def geogenbench():
     box(x, cb_top, COL_W, CB, gap.join(line(b, r) for b, r in concl),
         fill=TINT, stroke=ORANGE, sw=5, size=29, align="left", valign="middle", spacing=22)
     text(x, nb_top, COL_W, 40, "Next steps", size=30, color=ORANGE, bold=True)
-    text(x, nb_top + 48, COL_W, NB - 48,
-         gap.join(line(b, r) for b, r in nxt) + gap
-         + f"<span style='color:{GRAY}'>Prompts, templates, grader: </span><b>huggingface.co/datasets/meix/geogenbench</b>",
-         size=29)
-    QS = 176                                  # same size and spot as the confidence poster's QR
-    image(img("qr_hf.png"), x + COL_W - QS, nb_top, w=QS)
+    text(x, nb_top + 48, COL_W - QS - 24, NB - 48, gap.join(line(b, r) for b, r in nxt), size=29)
+    # no link printed: a label over the QR code to the repository, whose README links the dataset
+    text(x + COL_W - 640, nb_top, 640, 36, "Code, prompts, templates, grader", size=26, color=GRAY, align="right")
+    image(img("qr_repo.png"), x + COL_W - QS, nb_top + QL, w=QS)
     print("gg col2 text ends at", y, "; section 4 header at", sec_y, "slack", sec_y - 24 - y)
 
 
