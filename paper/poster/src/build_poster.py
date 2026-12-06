@@ -568,12 +568,12 @@ def kbs():
              ("The report may use it:", "on Mistral, erasing one direction blunts it."),
              ("A caveat:", "that direction may track question difficulty."),
              ("New:", "erase a direction; see what the report loses.")]
-    nxt = [("Difficulty or per&#8209;attempt error?", "Erase each part separately."),
-           ("Commitment or correctness?", "Which one does the report follow?"),
-           ("More models and controls:", "a second dense model; controls on all four.")]
+    nxt = [("Split ŵ", "into difficulty and per&#8209;attempt error; erase each."),
+           ("Test", "whether the report tracks commitment or correctness."),
+           ("Add", "a second dense model, and controls on all four.")]
     line = lambda b, r: bul + (f"<b>{b}</b> " if b else "") + r
     CB = 22 + 4 * 36 + 3 * 10 + 22
-    NB = 40 + 8 + 36 + 10 + 3 * 36 + 2 * 10 + 10 + 36
+    NB = 40 + 8 + 3 * 36 + 2 * 10 + 10 + 36           # heading, three bullets, link line
     nb_top = BOTTOM - NB
     cb_top = nb_top - 22 - CB
     sec_y = cb_top - 108
@@ -582,8 +582,7 @@ def kbs():
         fill=TINT, stroke=ORANGE, sw=5, size=29, align="left", valign="middle", spacing=22)
     text(x, nb_top, COL_W, 40, "Next steps", size=30, color=ORANGE, bold=True)
     text(x, nb_top + 48, COL_W, NB - 48,
-         f"<i style='color:{GRAY}'>Try these with our code and data, or with us.</i>" + gap
-         + gap.join(line(b, r) for b, r in nxt) + gap
+         gap.join(line(b, r) for b, r in nxt) + gap
          + f"<span style='color:{GRAY}'>Code and data: </span><b>github.com/RenaissancePhilanthropy/llm&#8209;knows&#8209;vs&#8209;says</b>",
          size=29)
     # QR code to the repository, top right of Next steps, beside the short lines and clear of the long third bullet
