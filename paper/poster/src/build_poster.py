@@ -300,14 +300,19 @@ def geogenbench():
     cw = 1000
     _, iw, ih = image(img("results_bars.png"), x + (COL_W - cw) / 2, y, w=cw)
     y += ih + 10
-    y = answer(y, 140, "Yes, for every model: +2 to +25 points.",
+    y = answer(y, 140, "On strict pass, yes: +2 to +25 points for all five models it ran on.",
                "Most for the weakest, Gemini 2.5 Pro (+25); least for GPT&#8209;5.5 (+2). "
-               "Strict pass rate, 600 templated prompts, 3 repeats.")
-    y += 26
+               "600 templated prompts, 3 repeats. *Fewer runs (partial coverage).")
+    y += 10
+    # the loose rate (tab:headline) changes the picture; say so on the poster, not only in the paper
+    text(x, y, COL_W, 70, "<b>Counting soft passes</b>, raw TikZ matches or beats the scaffold for four of five models "
+         "(top three: 95% vs 93–94%). Much of the gain is drawings the grader can fully check.",
+         size=T_SMALL, color=GRAY)
+    y += 70 + 20
     text(x, y, COL_W, 44, q(2, "Does the model still matter?"), size=31, bold=True)
     y += 54
     y = answer(y, 140, "Much less: with the scaffold, the top three are within a point.",
-               "Dashed box above. Without the scaffold the same models spread from 92% to 36%. "
+               "Dashed box above. Without the scaffold, strict pass spreads from 92% to 36%. "
                "Opus costs 7× what GPT&#8209;5.5 does.")
     y += 26
     text(x, y, COL_W, 44, q(3, "Can the grader be trusted?"), size=31, bold=True)
@@ -316,13 +321,14 @@ def geogenbench():
     stat(x + 500, y, COL_W - 500, ih, "18%", "of the grader's <b>passes</b> were failed by two blind raters<br><br>"
          f"<span style='font-size:{T_STAT}px;font-weight:bold;color:{ORANGE}'>0%</span><br>of its <b>fails</b> were passed")
     y += ih + 10
-    y = answer(y, 140, "It never failed a correct drawing.",
-               "Its misses sit in T2, where the checks cover the construction but not the angles the prompt gave.")
+    y = answer(y, 140, "In a 200-drawing audit, it never failed a correct one.",
+               "Almost all its misses are on T2, where the checks cover the construction but not the angles the prompt gave.")
     y += 14
-    text(x, y, COL_W, 70, "<b>Failures</b> are mostly clean drawings with the wrong geometry, not broken code. "
-         "<b>Limits:</b> the top models are near the ceiling on T1 and T2; on curriculum prompts scores roughly halve.",
+    text(x, y, COL_W, 100, "<b>Failures</b> are mostly clean drawings with the wrong geometry, not broken code. "
+         "<b>Limits:</b> the top models are near the ceiling on T1 and T2; on curriculum prompts, all three runs we did "
+         "scored about half as well.",
          size=T_SMALL, color=GRAY)
-    y += 70
+    y += 100
 
     # bottom of the column: "Conclusion and next steps", one short line per bullet, QR top right of Next steps
     concl = [("Exact grading works:", "a program grades every drawing the same way."),

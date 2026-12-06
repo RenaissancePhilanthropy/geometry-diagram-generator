@@ -129,7 +129,8 @@ def results_chart():
             ax.text(1.5, yy - hb / 2, "blocked at the API", va="center", fontsize=13, color=GRAY, style="italic")
         else:
             ax.barh(yy - hb / 2, sc, height=hb, color=ORANGE, zorder=2)
-            ax.text(sc + 1, yy - hb / 2, f"{sc:.0f}%", va="center", fontsize=13, color=ORANGE, fontweight="bold")
+            star = "*" if models[i] == "Gemini 2.5 Pro" else ""      # tab:headline: partial coverage (N = 1,140)
+            ax.text(sc + 1, yy - hb / 2, f"{sc:.0f}%{star}", va="center", fontsize=13, color=ORANGE, fontweight="bold")
     # the three frontier models with the scaffold, within one point of each other
     top = len(models) - 1
     ax.add_patch(Rectangle((92.3, top - 2 - hb - 0.07), 16.7, 2 + hb + 0.09, fill=False, ec=ORANGE, lw=2,
