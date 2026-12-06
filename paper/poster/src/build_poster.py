@@ -546,14 +546,15 @@ def kbs():
     text(x, y, COL_W, 36, "<b>Other models.</b> GLM: no effect. Qwen3.6: report already flat. "
          "Gemma&#8209;4: too few failures.", size=T_SMALL, color=GRAY)
     y += 36 + 26
-    text(x, y, COL_W, 44, q(3, "Where in the network is it?"), size=31, bold=True)
+    text(x, y, COL_W, 44, q(3, "Which layers carry the signal?"), size=31, bold=True)
     y += 54
     # depth figure beside its text
     fw = 600
     _, iw, ih = image(img("c31.png"), x, y, w=fw)
     text(x + fw + 30, y, COL_W - fw - 30, ih,
-         f"<b style='color:{ORANGE};font-size:34px'>From the first layers on, flat across depth.</b><br><br>"
-         f"<span style='color:{GRAY};font-size:26px'>Dot: the 70% layer, fixed in advance.</span>",
+         f"<b style='color:{ORANGE};font-size:34px'>Nearly all of them, so our 70% layer wasn&#8217;t "
+         "cherry&#8209;picked.</b><br><br>"
+         f"<span style='color:{GRAY};font-size:26px'>Dot: our 70% layer.</span>",
          size=30, valign="middle")
     y += ih
 
