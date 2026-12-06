@@ -583,6 +583,9 @@ def kbs():
          + gap.join(line(b, r) for b, r in nxt) + gap
          + f"<span style='color:{GRAY}'>Code and data: </span><b>github.com/RenaissancePhilanthropy/llm&#8209;knows&#8209;vs&#8209;says</b>",
          size=29)
+    # QR code to the repository, top right of Next steps, beside the short lines and clear of the long third bullet
+    QS = 176
+    image(img("qr_repo.png"), x + COL_W - QS, nb_top, w=QS)
     print("kbs col2 text ends at", y, "; section 4 header at", sec_y, "slack", sec_y - 24 - y)
 
 
