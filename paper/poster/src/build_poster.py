@@ -454,7 +454,7 @@ def kbs():
     panels = [("1. ŵ splits right from wrong",
                "ŵ is the direction from wrong answers to right ones."),
               ("2. Erase ŵ",
-               "Slide every answer to the average along ŵ. Does stated confidence still tell right from wrong?")]
+               "Erase ŵ, then check whether self&#8209;reported confidence still separates right answers from wrong.")]
     for k, (head, cap) in enumerate(panels):
         px = x + k * (PW + PG)
         box(px, y, PW, PH, "", fill=CREAM, stroke="none", sw=0)
