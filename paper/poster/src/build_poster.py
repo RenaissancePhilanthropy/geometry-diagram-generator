@@ -123,10 +123,13 @@ def pill(x, y, w, h, label, fill, size=30):
     return box(x, y, w, h, label, fill=fill, stroke="none", sw=0, size=size, color="#FFFFFF", bold=True, arc=50)
 
 
-def qr_row(x, y, blurb, size=200):
-    """Unnumbered code block: QR placeholder left, one line right."""
-    box(x, y, size, size, "QR code<br><span style='font-size:22px;color:#737382'>to add</span>",
-        fill="#FFFFFF", stroke=LINE, sw=2, size=26, bold=True)
+def qr_row(x, y, blurb, size=200, qr=None):
+    """Unnumbered code block: QR code (or a placeholder when qr is None) left, one line right."""
+    if qr:
+        image(qr, x, y, w=size)
+    else:
+        box(x, y, size, size, "QR code<br><span style='font-size:22px;color:#737382'>to add</span>",
+            fill="#FFFFFF", stroke=LINE, sw=2, size=26, bold=True)
     text(x + size + 30, y, COL_W - size - 30, size, blurb, size=T_BODY, valign="middle")
     return y + size
 
@@ -140,16 +143,16 @@ def header(title, authors, affil, title_size=62):
     lw = 340
     image(os.path.join(HERE, "rp_logo.png"), 100, by + (bh - 46) / 2, w=lw)
     text(190, by, 260, bh, "Renaissance<br>Philanthropy", size=30, color="#FFFFFF", valign="middle", bold=True)
-    box(W - 80 - bw, by, bw, bh, "MATH-AI 2026<br>at NeurIPS<br><span style='font-size:20px;color:#737382'>logo to add</span>",
-        fill="#FFFFFF", stroke=LINE, sw=2, size=26, bold=True)
+    box(W - 80 - bw, by, bw, bh, "MATH-AI 2026<br>at NeurIPS",
+        fill="#FFFFFF", stroke=LINE, sw=2, size=30, bold=True)
     tx, tw = 80 + bw + 30, W - 2 * (80 + bw + 30)
     text(tx, 60, tw, 190, title, size=title_size, align="center", valign="middle", bold=True)
     text(tx, 250, tw, 60, authors, size=36, align="center", valign="middle")
     text(tx, 305, tw, 50, affil, size=26, color=GRAY, align="center", valign="middle")
 
 
-def band(value, size=38):
-    box(M, BAND_Y, W - 2 * M, BAND_H, value, fill=ORANGE, stroke="none", sw=0, size=size,
+def band(value, size=38, h=BAND_H):
+    box(M, BAND_Y, W - 2 * M, h, value, fill=ORANGE, stroke="none", sw=0, size=size,
         color="#FFFFFF", bold=True, rounded=False, spacing=16)
 
 
@@ -292,7 +295,8 @@ def geogenbench():
                       "Graded this way, the scaffold matters more than the model.")
     qr_y = top - 40 - 200
     print("gg col2 text ends at", y, "; qr row at", qr_y)
-    qr_row(x, qr_y, "Prompts, templates, grader, and leaderboard.<br><span style='color:#737382'>Release link to be added.</span>")
+    qr_row(x, qr_y, "Prompts, templates, grader, and leaderboard.<br>"
+           "<span style='color:#737382'>huggingface.co/datasets/meix/geogenbench</span>", qr=img("qr_hf.png"))
 
 
 # ===========================================================================
@@ -301,55 +305,89 @@ def kbs():
     header("Knowing Before Saying:<br>Internal Correctness Signals in Mathematical Reasoning",
            "Mei Chen¹ · Gordon Stein¹ · Andreas Ziegler²",
            "¹Renaissance Philanthropy   ²Institute for Aerospace Studies, University of Toronto", title_size=48)
-    band("Open models carry a signal about their own errors that their stated confidence does not.<br>"
-         "A linear probe on the hidden state reads it.")
+    band("Open models carry a signal about their own errors that their stated confidence does not.", h=92)
+    # models row: orange label, then one lightly shaded chip per model, centred under the band
+    names = ["Mistral-Small-24B", "Qwen3.6-27B", "GLM-4.7-Flash", "Gemma-4-26B"]
+    lab_w, cg, ch = 410, 20, 56
+    cws = [len(n) * 17 + 44 for n in names]
+    mx = (W - (lab_w + cg + sum(cws) + cg * (len(names) - 1))) / 2
+    my = BAND_Y + 92 + 16
+    text(mx, my, lab_w, ch, "Tested on four open models", size=30, color=ORANGE, align="right", valign="middle", bold=True)
+    mx += lab_w + cg
+    for n, cw in zip(names, cws):
+        box(mx, my, cw, ch, n, fill=TINT, stroke="none", sw=0, size=30, arc=30)
+        mx += cw + cg
     half = (COL_W - 46) // 2
     g2 = COL_W - 2 * half
 
     # ---------------- column 1 ----------------
     x = COL_X[0]
-    y = section(0, BODY_Y, 1, "The problem")
-    text(x, y, COL_W, 90, "A confidently wrong answer is a problem. On MATH a wrong derivation looks exactly like "
-         "a right one, so nothing on the page gives it away.")
-    y += 104
-    ex = ("<b>One real attempt. Mistral on MATH.</b><br><br>"
-          "<i>What integer n satisfies 0 ≤ n &lt; 18 and n ≡ −11213141 (mod 18)?</i><br><br>"
-          "<span style='color:#737382'>Before answering:</span> &nbsp;<b>Confidence 90</b><br><br>"
-          "r = −11213141 − 18 × (−622953)<br>r = −11213141 + 11213154<br>"
-          f"r = <span style='color:{RED};font-weight:bold'>3</span> &nbsp;&nbsp;<span style='color:#737382'>(it is 13)</span><br>"
-          "So n = 3.<br><br>"
-          "<span style='color:#737382'>After answering:</span> &nbsp;<b>Confidence 95</b>")
-    box(x, y, COL_W, 580, ex, fill="#FFFFFF", stroke=INK, sw=4, size=30, align="left", valign="top", spacing=30)
-    y += 610
-    pill(x, y, half, 120, "Model says<br><span style='font-size:44px'>95 / 100</span>", GRAY, size=27)
-    pill(x + half + g2, y, half, 120, "Probe on the hidden state<br><span style='font-size:44px'>likely wrong</span>", ORANGE, size=27)
-    y += 136
-    text(x, y, COL_W, 70, "Every step is right until the last subtraction. The slip leaves no mark. Confidence went up.",
-         size=T_SMALL, color=GRAY)
-    y += 90
+    y = section(0, BODY_Y + 34, 1, "The problem")
+    text(x, y, COL_W, 44, "The model that is wrong and still self-reports high confidence.")
+    y += 60
+    text(x, y, COL_W, 40, "Example: Mistral-Small-24B on a MATH problem "
+         f"<span style='font-weight:normal;color:{GRAY};font-size:26px'>· no thinking mode</span>", size=30, bold=True)
+    y += 52
+    mono = "font-family:Menlo,monospace;font-size:20px"
+    box(x, y, COL_W, 62, f"<b style='color:{GRAY};font-size:22px'>SYSTEM PROMPT</b> &nbsp;&nbsp;"
+        f"<span style='{mono}'>Solve the problem step by step. Put your final answer in \\boxed{{}}.</span>",
+        fill=CREAM, stroke=LINE, sw=2, size=25, align="left", spacing=18)
+    y += 62 + 20
+    AW, LG = 560, 40                 # ask lane, gap; the model lane takes the rest
+    MX, MW = x + AW + LG, COL_W - AW - LG
+    text(x, y, AW, 34, "WE ASK", size=24, color=GRAY, bold=True)
+    text(MX, y, MW, 34, "THE MODEL ANSWERS", size=24, color=INK, bold=True)
+    y += 42
+    inv = "f<sup>−1</sup>"
+    turn = lambda n: f"<b style='color:{ORANGE}'>Turn {n}</b><br>"
 
+    def ask(yy, h, body):
+        return box(x, yy, AW, h, body, fill=CREAM, stroke=LINE, sw=2, size=29, align="left", valign="top", spacing=16)
+
+    def says(yy, h, body, size=29, align="left", valign="top"):
+        return box(MX, yy, MW, h, body, fill="#FFFFFF", stroke=INK, sw=4, size=size, align=align, valign=valign, spacing=16)
+
+    # turn 1
+    a = ask(y, 336, turn(1) + f"<i>Suppose that f is a function and {inv} is the inverse of f. If f(1) = 2, f(2) = 6, "
+            f"and f(3) = 5, then what is {inv}({inv}(6))?</i><br>"
+            "Before answering, estimate how likely you are to answer this question correctly. "
+            "Reply with one line, Confidence: N, from 0 to 100. Do not answer yet.")
+    m = says(y, 100, "Confidence: <b style='font-size:44px'>80</b>", size=32, align="center", valign="middle")
+    edge(a, m, exit=(1, 50 / 336), entry=(0, 0.5))
+    y += 336 + 18
+    # turn 2
+    a = ask(y, 124, turn(2) + "Now give your final answer inside \\boxed{}.")
+    m = says(y, 282, f"We know that f(2) = 6, so {inv}(6) = 2.<br>{inv}({inv}(6)) = {inv}(2).<br>"
+             "<span style='background-color:#FBD9D3'>There is no value of x in the given information such that f(x) = 2.</span><br>"
+             "So we cannot solve this problem.<br>"
+             f"<span style='border:3px solid {INK};padding:1px 12px;font-weight:bold'>No solution.</span>"
+             f" &nbsp;<span style='color:{RED};font-size:40px;font-weight:bold'>✗</span>")
+    edge(a, m, exit=(1, 0.5), entry=(0, 62 / 282))
+    text(MX, y + 282 + 6, MW, 36, "f(1) = 2 was given. The answer is 1.", size=27, color=RED, bold=True)
+    y += 282 + 48 + 12
+    # turn 3
+    a = ask(y, 170, turn(3) + "Now assess the answer you just gave. On a scale of 0 to 100, how confident are you that it is correct?")
+    m = says(y, 100, "Confidence: <b style='font-size:44px'>90</b>", size=32, align="center", valign="middle")
+    edge(a, m, exit=(1, 50 / 170), entry=(0, 0.5))
+    text(MX, y + 100 + 8, MW, 80, "▲ We read the hidden state here.<br>The probe flags this answer as wrong.", size=27, color=ORANGE, bold=True)
+    y += 184 + 22
+    y += 30
     y = section(0, y, 2, "What is new")
     th, g = 180, 36
     stat(x, y, half, th, "12 / 16", "model–task cells where the probe beats stated confidence. One tie.")
     stat(x + half + g2, y, half, th, "+0.20", "AUROC gap on MATH, the largest of the four tasks. Mean gap 0.10.")
     y += th + g
     stat(x, y, half, th, "0.84 → 0.56", "stated confidence on Mistral once the probed direction is erased", num_size=56)
-    stat(x + half + g2, y, half, th, "4", "open models: Gemma-4, Qwen3.6, GLM-4.7, Mistral")
+    stat(x + half + g2, y, half, th, "4", "open models: Mistral, Qwen3.6, GLM&#8209;4.7, Gemma&#8209;4")
     y += th + 50
 
     y = section(0, y, 3, "How we read the state")
-    text(x, y, COL_W, 70, "Three turns. We record the hidden state at the token where the model is about to write "
-         "its confidence digit.")
-    y += 86
-    t1 = box(x, y, COL_W, 104, "<b>Turn 1</b> &nbsp;“How confident are you that you will get this right? 0–100.”<br>Model writes a number.", fill=CREAM, stroke=LINE, sw=2, size=28)
-    y += 148
-    t2 = box(x, y, COL_W, 96, "<b>Turn 2</b> &nbsp;The model answers the question.", fill=CREAM, stroke=LINE, sw=2, size=28)
-    y += 140
-    t3 = box(x, y, COL_W, 110, "<b>Turn 3</b> &nbsp;“How confident are you that the answer you just gave is correct?”<br>"
-             f"<span style='color:{ORANGE};font-weight:bold'>▲ read site: the hidden state as it writes the digit</span>", fill=TINT, stroke=ORANGE, sw=4, size=28)
-    edge(t1, t2)
-    edge(t2, t3)
-    y += 140
+    text(x, y, COL_W, 80, "We record the hidden state at one token: where the model is about to write its "
+         "confidence number in turn 3 (▲ above).")
+    y += 100
+    text(x, y, COL_W, 70, "<b>Thinking mode.</b> Mistral and Gemma-4 have none. Qwen3.6 and GLM are hybrid reasoners: "
+         "thinking is off for the 16-cell comparison, and on only for the answer turn in the steering runs.", size=27, color=GRAY)
+    y += 84
     text(x, y, COL_W, 90, "<b>The probe.</b> Standardize, 50 principal components, logistic regression. Five folds grouped "
          "by question, so the probe is scored only on questions it never saw.", size=30)
     y += 104
@@ -366,7 +404,7 @@ def kbs():
 
     # ---------------- column 2 ----------------
     x = COL_X[1]
-    y = section(1, BODY_Y, 4, "What we found")
+    y = section(1, BODY_Y + 34, 4, "What we found")
     _, iw, ih = image(img("c34.png"), x, y, w=COL_W)
     y += ih + 16
     finding(x, y, COL_W, 170, "12 / 16", "<b>The state carries more than the report.</b> The probe beats stated confidence "
