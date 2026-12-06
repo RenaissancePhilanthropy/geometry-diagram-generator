@@ -177,26 +177,34 @@ def geogenbench():
     img = lambda n: os.path.join(HERE, "img_gg", n)
     header("GeoGenBench: Symbolically Verified<br>Generation of Geometry Diagrams",
            "Mei Chen · Gordon Stein", "Renaissance Philanthropy")
-    band("A geometry drawing can be graded exactly from its coordinates, with no judge.<br>"
-         "Graded this way, the scaffold matters more than the model.")
+    band("A drawing can be graded exactly, with no judge. Graded this way, the scaffold matters more than the model.", h=92)
+    TOP_Y = BAND_Y + 92 + 40              # sections start just under the band, as on the confidence poster
     half = (COL_W - 46) // 2        # 540
     g2 = COL_W - 2 * half           # 46
+    bul = f"<span style='color:{ORANGE}'>&#9679;</span>&nbsp; "
+    gap = "<div style='height:10px'></div>"
+    line = lambda b, r: bul + (f"<b>{b}</b> " if b else "") + r
 
     # ---------------- column 1 ----------------
     x = COL_X[0]
-    y = section(0, BODY_Y, 1, "The problem")
-    text(x, y, COL_W, 90,
-         "Most geometry benchmarks ask a model to read a diagram. GeoGenBench asks it to draw one, "
-         "and grading a drawing has been the hard part.")
-    y += 100
-    text(x, y, COL_W, 80,
-         "Both drawings below answer: <i>“Draw an acute triangle ABC with 60° at B and 70° at C. "
-         "Drop the altitude from A to BC, meeting it at H.”</i>", size=T_SMALL, color=GRAY)
-    y += 90
+    y = section(0, TOP_Y, 1, "The problem")
+    text(x, y, COL_W, 44, "A drawing can look right and still be wrong.")
+    y += 56
+    text(x, y, COL_W, 80, "Most geometry benchmarks ask a model to read a diagram. GeoGenBench asks it to draw one, "
+         "and grades the drawing.", size=29, color=GRAY)
+    y += 96
+    text(x, y, COL_W, 40, "Example: one prompt, two drawings "
+         f"<span style='font-weight:normal;color:{GRAY};font-size:26px'>· a T2 prompt · both rendered cleanly</span>",
+         size=30, bold=True)
+    y += 52
+    box(x, y, COL_W, 100, f"<b style='color:{GRAY};font-size:22px'>PROMPT</b> &nbsp;&nbsp;"
+        "<i>Draw an acute triangle ABC with 60° at B and 70° at C. Drop the altitude from A to BC, meeting it at H.</i>",
+        fill=CREAM, stroke=LINE, sw=2, size=28, align="left", spacing=18)
+    y += 100 + 24
     pill(x + (half - 200) / 2, y, 200, 64, "PASS", GREEN)
     pill(x + half + g2 + (half - 200) / 2, y, 200, 64, "FAIL", RED)
     y += 84
-    FH = 360
+    FH = 520
     box(x, y, half, FH, "", fill="#FFFFFF", stroke=GREEN, sw=4, arc=4)
     box(x + half + g2, y, half, FH, "", fill="#FFFFFF", stroke=RED, sw=4, arc=4)
     for i, name in enumerate(("c10_poster.png", "c11_poster.png")):     # labels enlarged by prep_gg_images.py
@@ -206,113 +214,131 @@ def geogenbench():
             iw_, ih_ = fit(img(name), w=half - 40)
         image(img(name), bx + (half - iw_) / 2, y + (FH - ih_) / 2, w=iw_)
     y += FH + 14
-    text(x, y, half, 110, "60° at B, 70° at C, altitude from A, foot H on BC. Every check holds.", size=T_SMALL, color=GRAY)
-    text(x + half + g2, y, half, 110, "Obtuse at B, so H lands outside BC. The right angle is still there. "
-         "A person glancing at it would likely pass it.", size=T_SMALL, color=GRAY)
-    y += 120
+    text(x, y, half, 80, "60° at B, 70° at C, foot H on BC. Every check holds.", size=T_SMALL, color=GRAY)
+    text(x + half + g2, y, half, 80, "Obtuse at B, so H falls outside BC and point_on_segment fails.",
+         size=T_SMALL, color=GRAY)
+    y += 84
     text(x, y, COL_W, 56, "Looking right is not the same as being right.", size=36, color=ORANGE, bold=True, align="center")
-    y += 90
+    y += 56 + 56
 
-    y = section(0, y, 2, "How a drawing is graded")
-    text(x, y, COL_W, 100,
-         "<b>One template writes both.</b> A Python function emits the sentence the model sees and the "
-         "checks the grader runs, from the same variables, so the two cannot disagree.")
-    y += 130
-    t = box(x + (COL_W - 720) / 2, y, 720, 84, "altitude_template(A, B, C, H, 60°, 70°)", fill=CREAM, stroke=LINE, sw=2, size=30)
-    y += 134
-    p = box(x, y, half, 220,
-            "<b>Prompt</b>, shown to the model<br><span style='font-size:26px'>“Draw an acute triangle ABC with 60° at B "
-            "and 70° at C. Drop the altitude from A to BC, meeting it at H.”</span>", fill="#FFFFFF", stroke=INK, sw=3, size=28)
-    c = box(x + half + g2, y, half, 220,
+    y = section(0, y, 2, "Method")
+
+    def step(yy, letter, title, note=""):
+        box(x, yy, 46, 46, letter, fill=ORANGE, stroke="none", sw=0, size=28, color="#FFFFFF", bold=True, arc=22)
+        text(x + 60, yy, COL_W - 60, 46, title + (f" <span style='color:{GRAY};font-weight:normal;font-size:25px'>"
+                                                  f"{note}</span>" if note else ""), size=34, bold=True, valign="middle")
+        return yy + 66
+
+    y = step(y, "A", "Write the prompt and its checks together", "(one template)")
+    t = box(x + (COL_W - 720) / 2, y, 720, 76, "altitude_template(A, B, C, H, 60°, 70°)", fill=CREAM, stroke=LINE, sw=2, size=29)
+    y += 116
+    p = box(x, y, half, 190, "<b>Prompt</b>, shown to the model<br><span style='font-size:26px'><i>“Draw an acute "
+            "triangle ABC with 60° at B and 70° at C…”</i></span>", fill="#FFFFFF", stroke=INK, sw=3, size=28)
+    c = box(x + half + g2, y, half, 190,
             "<b>Checks</b>, never shown<br><span style='font-family:monospace;font-size:26px'>right_angle(A, H, B)<br>"
             "point_on_segment(H, B, C)<br>mark_present(right_angle, H)</span>", fill=TINT, stroke=ORANGE, sw=4, size=28)
     edge(t, p, orth=True)
     edge(t, c, orth=True)
-    y += 250
-    text(x, y, COL_W, 70, "<b>From drawing to verdict.</b> The model writes TikZ. We parse the coordinates "
-         "back out of it and run the checks on them.")
-    y += 86
+    y += 190 + 12
+    text(x, y, COL_W, 40, "Both come from the same variables, so they cannot disagree.", size=T_SMALL, color=GRAY)
+    y += 40 + 60
+
+    y = step(y, "B", "Grade the drawing", "(no person, no vision judge)")
     bw, bg = 262, 26
-    s1 = box(x, y, bw, 110, "model writes<br><b>TikZ</b>", fill=CREAM, stroke=LINE, sw=2, size=28)
-    s2 = box(x + bw + bg, y, bw, 110, "parse<br><b>coordinates</b>", fill=CREAM, stroke=LINE, sw=2, size=28)
-    s3 = box(x + 2 * (bw + bg), y, bw, 110, "run the<br><b>checks</b>", fill=TINT, stroke=ORANGE, sw=4, size=28)
-    s4 = box(x + 3 * (bw + bg), y, bw, 110, "<b>pass</b> · soft pass<br>· fail", fill=CREAM, stroke=LINE, sw=2, size=28)
+    s1 = box(x, y, bw, 100, "model writes<br><b>TikZ</b>", fill=CREAM, stroke=LINE, sw=2, size=28)
+    s2 = box(x + bw + bg, y, bw, 100, "parse the<br><b>coordinates</b>", fill=CREAM, stroke=LINE, sw=2, size=28)
+    s3 = box(x + 2 * (bw + bg), y, bw, 100, "run the<br><b>checks</b>", fill=TINT, stroke=ORANGE, sw=4, size=28)
+    s4 = box(x + 3 * (bw + bg), y, bw, 100, "<b>pass</b> · soft pass<br>· fail", fill=CREAM, stroke=LINE, sw=2, size=28)
     for a, b in ((s1, s2), (s2, s3), (s3, s4)):
         edge(a, b, exit=(1, 0.5), entry=(0, 0.5))
-    y += 140
-    text(x, y, COL_W, 100, "Fifteen checks such as right angle, midpoint, parallel, and point on segment, each "
-         "arithmetic with a small tolerance. <b>A right angle is a dot product, not an opinion.</b>", size=30)
-    y += 116
-    text(x, y, COL_W, 44, "<b>600 prompts</b> from 30 templates, 200 per tier, plus <b>201</b> from a K–12 curriculum.", size=30)
-    y += 60
-    tw3 = (COL_W - 2 * 26) // 3
-    box(x, y, tw3, 96, "<b>T1</b><br>a single shape", fill="#FFFFFF", stroke=LINE, sw=2, size=28)
-    box(x + tw3 + 26, y, tw3, 96, "<b>T2</b><br>adds one construction", fill="#FFFFFF", stroke=LINE, sw=2, size=28)
-    box(x + 2 * (tw3 + 26), y, tw3, 96, "<b>T3</b><br>combines several", fill="#FFFFFF", stroke=LINE, sw=2, size=28)
-    y += 96 + 20
+    y += 100 + 14
+    text(x, y, COL_W, 80, "15 checks such as right angle, midpoint and parallel, each a few lines of arithmetic. "
+         "<b>A right angle is a dot product, not an opinion.</b>", size=29)
+    y += 80 + 60
 
-    y = section(0, y, 3, "Can the grader be trusted?")
-    _, iw, ih = image(img("grader_kappa.png"), x, y, w=500)
-    stat(x + 530, y, COL_W - 530, ih, "18%", "of the grader's <b>passes</b> overturned by two blind raters<br><br>"
-         f"<span style='font-size:{T_STAT}px;font-weight:bold;color:{ORANGE}'>0%</span><br>of its <b>fails</b>")
-    y += ih + 10
-    text(x, y, COL_W, 70, "The misses sit in T2, where the templates check the construction "
-         "but not the angles the prompt gave.", size=T_SMALL, color=GRAY)
-    y += 70
+    y = step(y, "C", "Ask in two ways")
+    box(x, y, half, 150, "<b>Raw TikZ</b><br><span style='font-size:26px'>the model writes the drawing code</span>",
+        fill=CREAM, stroke=LINE, sw=2, size=29)
+    box(x + half + g2, y, half, 130, "<b>The scaffold</b><br><span style='font-size:26px'>a typed list of points and "
+        "lines first; our code draws it; up to 3 retries</span>", fill=TINT, stroke=ORANGE, sw=4, size=29)
+    y += 150 + 60
+
+    y = step(y, "D", "801 prompts")
+    text(x, y, COL_W, 40, "600 from 30 templates, 200 per tier, plus 201 from a K–12 curriculum.", size=29)
+    y += 48
+    tw3 = (COL_W - 2 * 26) // 3
+    box(x, y, tw3, 90, "<b>T1</b><br>a single shape", fill="#FFFFFF", stroke=LINE, sw=2, size=28)
+    box(x + tw3 + 26, y, tw3, 90, "<b>T2</b><br>adds one construction", fill="#FFFFFF", stroke=LINE, sw=2, size=28)
+    box(x + 2 * (tw3 + 26), y, tw3, 90, "<b>T3</b><br>combines several", fill="#FFFFFF", stroke=LINE, sw=2, size=28)
+    y += 90
     print("gg col1 ends at", y, "of", BOTTOM)
 
     # ---------------- column 2 ----------------
     x = COL_X[1]
-    y = section(1, BODY_Y, 4, "Results")
-    _, iw, ih = image(img("results_bars.png"), x, y, w=COL_W)
-    y += ih + 6
-    text(x, y, COL_W, 70, "Strict pass rate on 600 templated prompts, 3 repeats. Dashed box: three models "
-         "within one point of each other at a 7× cost spread.", size=T_SMALL, color=GRAY)
-    y += 86
-    fh, fg = 168, 20
-    finding = lambda *a: globals()["finding"](*a, num_size=58, size=31)
-    finding(x, y, COL_W, fh, "+2 to +25", "<b>The scaffold lifts every model,</b> the weakest most: "
-            "Gemini 2.5 Pro +25, GPT&#8209;5.5 +2.")
-    y += fh + fg
-    finding(x, y, COL_W, fh, "1 point", "<b>The frontier converges.</b> GPT&#8209;5.5, Sonnet, and Opus finish "
-            "within one point. Opus costs seven times what GPT&#8209;5.5 does.")
-    y += fh + fg
-    finding(x, y, COL_W, fh, "92 → 36%", "<b>Without the scaffold</b> the same models spread across 56 points.")
-    y += fh + 30
-    text(x, y, COL_W, 100, "<b>Wrong drawings, not broken code.</b> Most failures are clean, rendered diagrams with the "
-         "wrong geometry. The grader catches them. A person glancing at the picture often would not.")
-    y += 130
-    text(x, y, COL_W, 100, "<b>Limits.</b> The top models are near the ceiling on T1 and T2. On the curriculum prompts "
-         "every score we ran roughly halved. The scaffold bundles format, compile path, and retries; we have not separated them.",
-         size=T_SMALL, color=GRAY)
-    y += 100
+    y = section(1, TOP_Y, 3, "Results")
+    # each result: a question, its chart, then a one-line answer tile (as on the confidence poster)
+    q = lambda n, t: f"<span style='color:{ORANGE}'>Q{n}</span>&nbsp; {t}"
 
-    # bottom of the column: "Conclusion and next steps", one short line per bullet, then the dataset QR
-    bul = f"<span style='color:{ORANGE}'>&#9679;</span>&nbsp; "
-    gap = "<div style='height:10px'></div>"
-    line = lambda b, r: bul + (f"<b>{b}</b> " if b else "") + r
+    def answer(yy, h, head, sub):
+        box(x, yy, COL_W, h, f"<b style='color:{ORANGE};font-size:34px'>{head}</b>"
+            f"<div style='height:8px'></div><span style='color:{GRAY};font-size:26px'>{sub}</span>",
+            fill=CREAM, stroke="none", sw=0, size=26, align="left", valign="middle", spacing=24)
+        return yy + h
+
+    text(x, y, COL_W, 44, q(1, "Does the scaffold help?"), size=31, bold=True)
+    y += 54
+    cw = 1000
+    _, iw, ih = image(img("results_bars.png"), x + (COL_W - cw) / 2, y, w=cw)
+    y += ih + 10
+    y = answer(y, 140, "Yes, for every model: +2 to +25 points.",
+               "Most for the weakest, Gemini 2.5 Pro (+25); least for GPT&#8209;5.5 (+2). "
+               "Strict pass rate, 600 templated prompts, 3 repeats.")
+    y += 26
+    text(x, y, COL_W, 44, q(2, "Does the model still matter?"), size=31, bold=True)
+    y += 54
+    y = answer(y, 140, "Much less: with the scaffold, the top three are within a point.",
+               "Dashed box above. Without the scaffold the same models spread from 92% to 36%. "
+               "Opus costs 7× what GPT&#8209;5.5 does.")
+    y += 26
+    text(x, y, COL_W, 44, q(3, "Can the grader be trusted?"), size=31, bold=True)
+    y += 54
+    _, iw, ih = image(img("grader_kappa.png"), x, y, w=470)
+    stat(x + 500, y, COL_W - 500, ih, "18%", "of the grader's <b>passes</b> were failed by two blind raters<br><br>"
+         f"<span style='font-size:{T_STAT}px;font-weight:bold;color:{ORANGE}'>0%</span><br>of its <b>fails</b> were passed")
+    y += ih + 10
+    y = answer(y, 140, "It never failed a correct drawing.",
+               "Its misses sit in T2, where the checks cover the construction but not the angles the prompt gave.")
+    y += 14
+    text(x, y, COL_W, 70, "<b>Failures</b> are mostly clean drawings with the wrong geometry, not broken code. "
+         "<b>Limits:</b> the top models are near the ceiling on T1 and T2; on curriculum prompts scores roughly halve.",
+         size=T_SMALL, color=GRAY)
+    y += 70
+
+    # bottom of the column: "Conclusion and next steps", one short line per bullet, QR top right of Next steps
     concl = [("Exact grading works:", "a program grades every drawing the same way."),
              ("The scaffold matters most:", "with it, the top three are within a point."),
              ("The grader errs one way:", "lenient on about 1 pass in 6, never harsh."),
              ("New:", "the model draws, and a program grades it exactly.")]
     nxt = [("Check the stated angles:", "numeric checks for the T2 templates."),
-           ("Harder prompts:", "every model on the 201 curriculum prompts, where scores halve."),
+           ("Harder prompts:", "every model on the 201 curriculum prompts."),
            ("More templates,", "so the top models stop hitting the ceiling.")]
-    QS = 230
     CB = 22 + 4 * 36 + 3 * 10 + 22
-    NB = 40 + 8 + 3 * 36 + 2 * 10
-    qr_top = BOTTOM - QS
-    nb_top = qr_top - 30 - NB
+    NB = 40 + 8 + 36 + 10 + 3 * 36 + 2 * 10 + 10 + 36
+    nb_top = BOTTOM - NB
     cb_top = nb_top - 22 - CB
     sec_y = cb_top - 108
-    section(1, sec_y, 5, "Conclusion and next steps")
+    section(1, sec_y, 4, "Conclusion and next steps")
     box(x, cb_top, COL_W, CB, gap.join(line(b, r) for b, r in concl),
         fill=TINT, stroke=ORANGE, sw=5, size=29, align="left", valign="middle", spacing=22)
     text(x, nb_top, COL_W, 40, "Next steps", size=30, color=ORANGE, bold=True)
-    text(x, nb_top + 48, COL_W, NB - 48, gap.join(line(b, r) for b, r in nxt), size=29)
-    qr_row(x, qr_top, "Prompts, templates, grader, and leaderboard.<br>"
-           "<span style='color:#737382'>huggingface.co/datasets/meix/geogenbench</span>", size=QS, qr=img("qr_hf.png"))
-    print("gg col2 text ends at", y, "; section 5 header at", sec_y, "slack", sec_y - 24 - y)
+    text(x, nb_top + 48, COL_W, NB - 48,
+         f"<i style='color:{GRAY}'>Open questions: try them with our data, or work on them with us.</i>" + gap
+         + gap.join(line(b, r) for b, r in nxt) + gap
+         + f"<span style='color:{GRAY}'>Prompts, templates, grader: </span><b>huggingface.co/datasets/meix/geogenbench</b>",
+         size=29)
+    QS = 176                                  # same size and spot as the confidence poster's QR
+    image(img("qr_hf.png"), x + COL_W - QS, nb_top, w=QS)
+    print("gg col2 text ends at", y, "; section 4 header at", sec_y, "slack", sec_y - 24 - y)
 
 
 # ===========================================================================

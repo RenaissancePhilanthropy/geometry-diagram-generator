@@ -110,7 +110,7 @@ def results_chart():
             ax.text(sc + 1, yy - hb / 2, f"{sc:.0f}%", va="center", fontsize=13, color=ORANGE, fontweight="bold")
     # the three frontier models with the scaffold, within one point of each other
     top = len(models) - 1
-    ax.add_patch(Rectangle((90.6, top - 2 - hb - 0.07), 18.4, 2 + hb + 0.09, fill=False, ec=ORANGE, lw=2,
+    ax.add_patch(Rectangle((92.3, top - 2 - hb - 0.07), 16.7, 2 + hb + 0.09, fill=False, ec=ORANGE, lw=2,
                            ls=(0, (4, 3)), zorder=3, clip_on=False))
     ax.set_ylim(-0.8, len(models) - 0.4)
     ax.set_yticks(range(len(models)))
