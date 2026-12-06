@@ -309,9 +309,9 @@ def geogenbench():
          "so part of the gain may be that every check can run.",
          size=T_SMALL, color=GRAY)
     y += 70 + 20
-    text(x, y, COL_W, 44, q(2, "Does the model still matter?"), size=31, bold=True)
+    text(x, y, COL_W, 44, q(2, "How much do the models differ?"), size=31, bold=True)
     y += 54
-    y = answer(y, 140, "Much less: with the scaffold, the top three are within a point.",
+    y = answer(y, 140, "With the scaffold, the top three are within a point.",
                "Dashed box above. Without the scaffold, strict pass spreads from 92% to 36%. "
                "Opus costs 7× what GPT&#8209;5.5 does.")
     y += 26
