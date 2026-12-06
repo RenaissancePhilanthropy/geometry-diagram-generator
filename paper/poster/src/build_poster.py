@@ -55,6 +55,23 @@ def edge(src, dst, orth=False, exit=(0.5, 1), entry=(0.5, 0), sw=4):
                  f'<mxGeometry relative="1" as="geometry"/></mxCell>')
 
 
+def arrow(x1, y1, x2, y2, color=INK, sw=4, head=True, dashed=False, opacity=100, via=()):
+    """Free-standing line or arrow between two points (no source or target cell), with optional bends."""
+    i = _id()
+    st = (f"endArrow={'block' if head else 'none'};endFill=1;startArrow=none;strokeWidth={sw};"
+          f"strokeColor={color};html=1;opacity={opacity};rounded=0;" + ("dashed=1;dashPattern=8 6;" if dashed else ""))
+    bends = ("<Array as=\"points\">" + "".join(f'<mxPoint x="{px:.1f}" y="{py:.1f}"/>' for px, py in via)
+             + "</Array>") if via else ""
+    cells.append(f'<mxCell id="{i}" style="{st}" edge="1" parent="1"><mxGeometry relative="1" as="geometry">'
+                 f'<mxPoint x="{x1:.1f}" y="{y1:.1f}" as="sourcePoint"/><mxPoint x="{x2:.1f}" y="{y2:.1f}" as="targetPoint"/>'
+                 f'{bends}</mxGeometry></mxCell>')
+
+
+def dot(cx, cy, color, r=9):
+    cell(f"ellipse;whiteSpace=wrap;html=1;fillColor={color};strokeColor=#FFFFFF;strokeWidth=2;",
+         round(cx - r, 1), round(cy - r, 1), 2 * r, 2 * r)
+
+
 def text(x, y, w, h, value, size=T_BODY, color=INK, align="left", valign="top", bold=False, italic=False):
     fs = (1 if bold else 0) | (2 if italic else 0)
     st = (f"text;html=1;whiteSpace=wrap;align={align};verticalAlign={valign};fontSize={size};"
@@ -317,8 +334,6 @@ def kbs():
     for n, cw in zip(names, cws):
         box(mx, my, cw, ch, n, fill=TINT, stroke="none", sw=0, size=30, arc=30)
         mx += cw + cg
-    half = (COL_W - 46) // 2
-    g2 = COL_W - 2 * half
 
     # ---------------- column 1 ----------------
     x = COL_X[0]
@@ -373,33 +388,91 @@ def kbs():
     y += 184 + 22
     y += 30
     y = section(0, y, 2, "What is new")
-    th, g = 180, 36
-    stat(x, y, half, th, "12 / 16", "model–task cells where the probe beats stated confidence. One tie.")
-    stat(x + half + g2, y, half, th, "+0.20", "AUROC gap on MATH, the largest of the four tasks. Mean gap 0.10.")
-    y += th + g
-    stat(x, y, half, th, "0.84 → 0.56", "stated confidence on Mistral once the probed direction is erased", num_size=56)
-    stat(x + half + g2, y, half, th, "4", "open models: Mistral, Qwen3.6, GLM&#8209;4.7, Gemma&#8209;4")
-    y += th + 50
+    box(x, y, COL_W, 130, "Erase the correctness direction and measure the change in self&#8209;reported confidence.",
+        fill=CREAM, stroke="none", sw=0, size=34, bold=True, spacing=30)
+    y += 130 + 50
 
-    y = section(0, y, 3, "How we read the state")
-    text(x, y, COL_W, 80, "We record the hidden state at one token: where the model is about to write its "
-         "confidence number in turn 3 (▲ above).")
-    y += 100
-    text(x, y, COL_W, 70, "<b>Thinking mode.</b> Mistral and Gemma-4 have none. Qwen3.6 and GLM are hybrid reasoners: "
-         "thinking is off for the 16-cell comparison, and on only for the answer turn in the steering runs.", size=27, color=GRAY)
-    y += 84
-    text(x, y, COL_W, 90, "<b>The probe.</b> Standardize, 50 principal components, logistic regression. Five folds grouped "
-         "by question, so the probe is scored only on questions it never saw.", size=30)
-    y += 104
-    text(x, y, COL_W, 110, "<b>The intervention.</b> At that same token, after the answer is written, scale the state along "
-         "the correctness direction by a gain g. A random direction of the same norm is the control.", size=30)
-    y += 134
-    bw, bg = 262, 26
-    box(x, y, bw, 100, "<b>g = 0</b><br>erased", fill=TINT, stroke=ORANGE, sw=4, size=28)
-    box(x + bw + bg, y, bw, 100, "<b>g = 1</b><br>untouched", fill="#FFFFFF", stroke=LINE, sw=2, size=28)
-    box(x + 2 * (bw + bg), y, bw, 100, "<b>g = 2</b><br>doubled", fill="#FFFFFF", stroke=LINE, sw=2, size=28)
-    box(x + 3 * (bw + bg), y, bw, 100, "<b>g = 4</b><br>quadrupled", fill="#FFFFFF", stroke=LINE, sw=2, size=28)
-    y += 100
+    y = section(0, y, 3, "Method: reading model state")
+    # where we read: the example's turn-3 reply as tokens, pinned at the step that writes the number
+    y0, tx = y, x + 180
+    text(x, y0, 170, 64, "Turn 3 of<br>the example", size=24, color=GRAY, bold=True, valign="middle")
+    box(tx, y0, 200, 64, "Confidence", fill="#FFFFFF", stroke=INK, sw=3, size=30)
+    box(tx + 208, y0, 56, 64, ":", fill=TINT, stroke=ORANGE, sw=4, size=36, bold=True)
+    box(tx + 272, y0, 90, 64, "90", fill=GRAY, stroke="none", sw=0, size=34, color="#FFFFFF", bold=True)
+    pin_x, bend_y, pill_x = tx + 236, y0 + 126, x + 600
+    text(x, y0 + 74, pin_x - 14 - x, 56, "▲ read here: just before<br>it writes the number", size=24,
+         color=ORANGE, bold=True, align="right")
+    arrow(pin_x, y0 + 66, pill_x, bend_y, color=ORANGE, sw=5, via=[(pin_x, bend_y)])
+    pill(pill_x, y0 + 30, COL_W - (pill_x - x), 120,
+         "Probe on this state<br><span style='font-size:40px'>likely wrong</span>", ORANGE, size=27)
+    y += 170 + 12
+    text(x, y, COL_W, 36, f"<span style='color:{GREEN}'>●</span> right answer &nbsp;&nbsp;&nbsp;"
+         f"<span style='color:{RED}'>●</span> wrong answer &nbsp;&nbsp;&nbsp;"
+         f"<span style='color:{GRAY}'>each dot is one answer's hidden state (schematic)</span>", size=26)
+    y += 48
+
+    # two panels: read the direction, then erase it
+    import math, random
+    PG = 60                                  # gap between panels, holds the arrow
+    PW, PH = (COL_W - PG) // 2, 420
+    a = math.radians(35)
+    u = (math.cos(a), -math.sin(a))          # correctness direction (screen coords, y down)
+    v = (math.sin(a), math.cos(a))           # perpendicular to it
+    rng = random.Random(7)
+    pts = [(rng.gauss(52 if ok else -52, 16), rng.uniform(-82, 82), ok) for ok in [True] * 14 + [False] * 14]
+    rng.shuffle(pts)
+    panels = [("1. Read", "A linear probe learns the direction that best separates right answers from wrong ones."),
+              ("2. Erase", "Remove that direction (g = 0), then ask for confidence. Does it still tell right from wrong?")]
+    for k, (head, cap) in enumerate(panels):
+        px = x + k * (PW + PG)
+        box(px, y, PW, PH, "", fill=CREAM, stroke="none", sw=0)
+        text(px + 26, y + 20, PW - 52, 44, head, size=34, color=ORANGE, bold=True)
+        cx, cy = px + PW / 2 - 30, y + 185
+        if k == 0:
+            arrow(cx - 125 * u[0], cy - 125 * u[1], cx + 150 * u[0], cy + 150 * u[1], color=ORANGE, sw=6)
+            text(cx + 150 * u[0] + 10, cy + 150 * u[1] - 30, 150, 64, "correctness<br>direction",
+                 size=24, color=ORANGE, bold=True)
+            for s, t, ok in pts:
+                dot(cx + s * u[0] + t * v[0], cy + s * u[1] + t * v[1], GREEN if ok else RED)
+            # the example's answer: a wrong one, ringed
+            s, t, _ = min((p for p in pts if not p[2]), key=lambda p: (p[0] + 52) ** 2 + (p[1] + 55) ** 2)
+            ex, ey = cx + s * u[0] + t * v[0], cy + s * u[1] + t * v[1]
+            cell(f"ellipse;whiteSpace=wrap;html=1;fillColor=none;strokeColor={INK};strokeWidth=3;",
+                 round(ex - 18, 1), round(ey - 18, 1), 36, 36)
+            text(ex - 90, ey - 56, 180, 30, "the example", size=22, bold=True, align="center")
+        else:
+            arrow(cx - 125 * u[0], cy - 125 * u[1], cx + 150 * u[0], cy + 150 * u[1], color=ORANGE, sw=4,
+                  dashed=True, opacity=40)
+            text(cx + 150 * u[0] + 10, cy + 150 * u[1] - 30, 150, 64, "removed", size=24, color=ORANGE,
+                 bold=True, valign="middle")
+            arrow(cx - 110 * v[0], cy - 110 * v[1], cx + 110 * v[0], cy + 110 * v[1], color=LINE, sw=3, head=False)
+            for s, t, ok in pts:
+                j = rng.uniform(-10, 10)
+                dot(cx + t * v[0] + j * u[0], cy + t * v[1] + j * u[1], GREEN if ok else RED)
+        text(px + 26, y + PH - 118, PW - 52, 104, cap, size=26)
+    arrow(x + PW + 10, y + PH / 2, x + PW + PG - 10, y + PH / 2, color=INK, sw=6)
+    y += PH + 24
+
+    # gain row
+    lw = 250
+    text(x, y, lw, 84, "<b>Gain g</b> on the<br>direction", size=27, valign="middle")
+    gains = [("0", "erased", True), ("0.5", "halved", False), ("1", "untouched", False),
+             ("2", "doubled", False), ("4", "quadrupled", False)]
+    cg = 12
+    cw = (COL_W - lw - cg * (len(gains) - 1)) // len(gains)
+    for k, (g, lab, hot) in enumerate(gains):
+        box(x + lw + k * (cw + cg), y, cw, 84, f"<b>{g}</b><br><span style='font-size:23px'>{lab}</span>",
+            fill=TINT if hot else "#FFFFFF", stroke=ORANGE if hot else LINE, sw=4 if hot else 2, size=28)
+    y += 84 + 14
+    text(x, y, COL_W, 36, "<b>Control.</b> The same gains on a random direction of the same size.", size=27)
+    y += 54
+    box(x, y, COL_W, 84, "<b>Reading the charts.</b> AUROC is how well a score ranks right answers above wrong ones. "
+        "0.5 is a coin flip, 1 is perfect.", fill=CREAM, stroke="none", sw=0, size=27, align="left", spacing=20)
+    y += 84 + 18
+    text(x, y, COL_W, 90, "Probe: standardize, 50 principal components, logistic regression. Five folds grouped by "
+         "question, so it is scored only on questions it never saw. Thinking mode off, except in the answer turn of "
+         "the Qwen3.6 and GLM steering runs.", size=24, color=GRAY)
+    y += 90
     print("kbs col1 ends at", y, "of", BOTTOM)
 
     # ---------------- column 2 ----------------
