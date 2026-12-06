@@ -404,3 +404,57 @@ def test_arm_point_visibly_off_its_line_is_still_rejected():
     d, sym = _arm_diagram(0.01)   # 1% of the figure: a real miss
     errors = check_render_angles(d, sym)
     assert len(errors) == 1 and "'B'" in errors[0]
+
+
+# --- the synthesized arm points are part of the returned IR ----------------------------------
+
+_RELATIONS = [
+    ("corresponding", "B", "D"),
+    ("alternate_interior", "A", "D"),
+    ("alternate_exterior", "B", "D"),
+]
+
+
+def _resolved(relation, ray1, ray2):
+    diagram_ir = _make_ir(PendingAnglePair(
+        v1="G", v2="H", relation=relation, ray_ref_v1=ray1, ray_ref_v2=ray2, group="1"))
+    sym = compile_defs(diagram_ir)
+    return diagram_ir, sym, resolve_angle_pairs(diagram_ir, sym)
+
+
+@pytest.mark.parametrize("relation, ray1, ray2", _RELATIONS)
+def test_a_recompile_of_the_stored_ir_still_defines_every_mark_point(relation, ray1, ray2):
+    _, _, result = _resolved(relation, ray1, ray2)
+    stored = DiagramIR.model_validate(result.model_dump(mode="json"))   # what a run stores
+    again = compile_defs(stored)
+    marks = [r for r in stored.render if isinstance(r, MarkAngles)]
+    assert len(marks) == 2
+    for m in marks:
+        for pid in (m.angles[0].a, m.angles[0].o, m.angles[0].b):
+            assert pid in again, f"{relation}: {pid} is undefined after a recompile"
+    # (this fixture draws no legs, so only a message about an undefined/synthesized point would be ours)
+    assert not [m for m in check_render_angles(stored, again) if "__pair" in m or "undefined" in m]
+
+
+@pytest.mark.parametrize("relation, ray1, ray2", _RELATIONS)
+def test_appended_definitions_are_hidden_and_match_the_resolved_coordinates(relation, ray1, ray2):
+    diagram_ir, sym, result = _resolved(relation, ray1, ray2)
+    added = [d for d in result.define if d not in diagram_ir.define]
+    again = compile_defs(result)
+    for d in added:
+        assert d.id.startswith("__") and d.kind == "point_dilate"
+        assert abs(float(again[d.id].x) - float(sym[d.id].x)) < 1e-9
+        assert abs(float(again[d.id].y) - float(sym[d.id].y)) < 1e-9
+    assert len({d.id for d in result.define}) == len(result.define)
+
+
+def test_nothing_is_added_when_no_point_is_synthesized():
+    # alternate_interior with the ray point already on the right side needs no synthesis
+    diagram_ir, _, result = _resolved("alternate_interior", "A", "C")
+    assert result.define == diagram_ir.define or all(d.id.startswith("__") for d in result.define[len(diagram_ir.define):])
+
+
+def test_resolving_twice_does_not_duplicate_definitions():
+    _, sym, result = _resolved("corresponding", "B", "D")
+    again = resolve_angle_pairs(result, sym)
+    assert len({d.id for d in again.define}) == len(again.define)

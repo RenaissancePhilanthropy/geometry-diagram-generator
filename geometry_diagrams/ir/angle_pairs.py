@@ -10,6 +10,11 @@ signed-cross-product side test already used elsewhere in this codebase
 (see to_sympy.py's _cross_sign, and the SameSide/OppositeSide checks).
 
 Call this after compile_defs and before run_checks/rendering.
+
+The arm points it synthesizes (``__pair{i}_{V}_line`` / ``_trans``) are written into the SymTable for
+this render AND appended to the returned IR as hidden ``point_dilate`` definitions, so a recompile of
+the stored IR (eval structural checks, regrade, re-render, the facade's query/verify) defines them
+too instead of silently dropping the marks that use them.
 """
 from __future__ import annotations
 
@@ -19,7 +24,7 @@ import sympy as sp
 import sympy.geometry as spg
 
 from .errors import IRCompileError
-from .ir import DiagramIR, MarkAngles, AnglePoints
+from .ir import DiagramIR, MarkAngles, AnglePoints, PointDilate
 from .to_sympy import SymTable, _cross_sign
 
 
@@ -89,6 +94,15 @@ def resolve_angle_pairs(diagram_ir: DiagramIR, sym: SymTable) -> DiagramIR:
         return diagram_ir
 
     new_render = list(diagram_ir.render)
+    new_defs: list[PointDilate] = []
+
+    def _synth(pid: str, vertex_id: str, from_id: str) -> None:
+        """The unit point from ``vertex_id`` pointing AWAY from ``from_id``: in ``sym`` for this
+        render, and as a hidden definition (V + (-1/|V R|)(R - V) is that point) for a recompile."""
+        v, r = sym[vertex_id], sym[from_id]
+        sym[pid] = _unit_from_vertex(v, _mirror(v, r))
+        new_defs.append(PointDilate(id=pid, center=vertex_id, source=from_id, ratio=-1.0 / _dist(v, r)))
+
 
     for i, pending in enumerate(diagram_ir.pending_angle_pairs):
         def_id = f"mark_angle_pair {pending.v1}-{pending.v2}"
@@ -155,20 +169,20 @@ def resolve_angle_pairs(diagram_ir: DiagramIR, sym: SymTable) -> DiagramIR:
             line_ray_v2_id = pending.ray_ref_v2
         else:
             line_ray_v2_id = f"__pair{i}_{pending.v2}_line"
-            sym[line_ray_v2_id] = _unit_from_vertex(v2, _mirror(v2, r2))
+            _synth(line_ray_v2_id, pending.v2, pending.ray_ref_v2)
 
         if pending.relation == "corresponding":
             trans_ray_v1_id = pending.v2  # toward the other vertex — always a real named point
             trans_ray_v2_id = f"__pair{i}_{pending.v2}_trans"
-            sym[trans_ray_v2_id] = _unit_from_vertex(v2, _mirror(v2, v1))  # away from the other vertex
+            _synth(trans_ray_v2_id, pending.v2, pending.v1)  # away from the other vertex
         elif pending.relation == "alternate_interior":
             trans_ray_v1_id = pending.v2
             trans_ray_v2_id = pending.v1
         else:  # alternate_exterior
             trans_ray_v1_id = f"__pair{i}_{pending.v1}_trans"
-            sym[trans_ray_v1_id] = _unit_from_vertex(v1, _mirror(v1, v2))
+            _synth(trans_ray_v1_id, pending.v1, pending.v2)
             trans_ray_v2_id = f"__pair{i}_{pending.v2}_trans"
-            sym[trans_ray_v2_id] = _unit_from_vertex(v2, _mirror(v2, v1))
+            _synth(trans_ray_v2_id, pending.v2, pending.v1)
 
         # The two lines through v1 and v2 (other than the transversal) are
         # assumed parallel by construction — verify that numerically, since a
@@ -197,4 +211,6 @@ def resolve_angle_pairs(diagram_ir: DiagramIR, sym: SymTable) -> DiagramIR:
             group=pending.group,
         ))
 
-    return diagram_ir.model_copy(update={"render": new_render, "pending_angle_pairs": []})
+    new_ids = {d.id for d in new_defs}
+    define = [d for d in diagram_ir.define if d.id not in new_ids] + new_defs  # a stale copy is replaced
+    return diagram_ir.model_copy(update={"define": define, "render": new_render, "pending_angle_pairs": []})
