@@ -426,7 +426,7 @@ def kbs():
     y += sh + 28
     text(x, y, COL_W, 36, f"<span style='color:{GREEN}'>●</span> right answer &nbsp;&nbsp;&nbsp;"
          f"<span style='color:{RED}'>●</span> wrong answer &nbsp;&nbsp;&nbsp;"
-         f"<span style='color:{GRAY}'>each dot is one answer's hidden state (schematic)</span>", size=26)
+         f"<span style='color:{GRAY}'>Read: the example&#8217;s real attempts. Erase: schematic.</span>", size=26)
     y += 56
 
     # two panels: read the direction, then erase it
@@ -440,27 +440,43 @@ def kbs():
     rng = random.Random(7)
     pts = [(SC * rng.gauss(52 if ok else -52, 16), SC * rng.uniform(-82, 82), ok) for ok in [True] * 14 + [False] * 14]
     rng.shuffle(pts)
-    panels = [("1. Read", "A linear probe reads right versus wrong from this state. ŵ points from the wrong answers "
-                          "to the right ones."),
+    panels = [("1. Read", "Same question, four attempts. Red is the answer above."),
               ("2. Erase", "Every answer moves to the average along ŵ (g = 0). Does stated confidence still "
                            "tell right from wrong?")]
     for k, (head, cap) in enumerate(panels):
         px = x + k * (PW + PG)
         box(px, y, PW, PH, "", fill=CREAM, stroke="none", sw=0)
-        text(px + 26, y + 20, PW - 52, 44, head, size=34, color=ORANGE, bold=True)
+        text(px + 26, y + 20, PW - 52, 44, head + ("" if k == 0 else
+             f" <span style='color:{GRAY};font-size:24px;font-weight:normal'>(schematic)</span>"),
+             size=34, color=ORANGE, bold=True)
         cx, cy = px + PW / 2 - 66, y + 70 + (PH - 70 - 128) / 2
         if k == 0:
-            arrow(cx - 125 * SC * u[0], cy - 125 * SC * u[1], cx + 150 * SC * u[0], cy + 150 * SC * u[1], color=ORANGE, sw=6)
-            text(cx + 150 * SC * u[0] + 10, cy + 150 * SC * u[1] - 30, 150, 64, "ŵ",
-                 size=40, color=ORANGE, bold=True, valign="middle")
-            for s, t, ok in pts:
-                dot(cx + s * u[0] + t * v[0], cy + s * u[1] + t * v[1], GREEN if ok else RED)
-            # the example's answer: a wrong one, ringed
-            s, t, _ = min((p for p in pts if not p[2]), key=lambda p: (p[0] + 52 * SC) ** 2 + (p[1] + 55 * SC) ** 2)
-            ex, ey = cx + s * u[0] + t * v[0], cy + s * u[1] + t * v[1]
-            cell(f"ellipse;whiteSpace=wrap;html=1;fillColor=none;strokeColor={INK};strokeWidth=3;",
-                 round(ex - 18, 1), round(ey - 18, 1), 36, 36)
-            text(max(px + 16, ex - 90), ey - 58, 180, 30, "the example", size=24, bold=True, align="center")
+            # the example question's four scored attempts (math_test_algebra_1199, s1..s4): stated confidence
+            # from fix_mistral_math/meta.jsonl (post_conf), probe P(right) from
+            # answersite/temporal_sites_mistral_math.json per_record.retrospective. s0 has no probe score.
+            atts = [(100, 0.99987, True), (90, 0.00145, False), (100, 0.99998, True), (90, 0.99992, True)]
+            ax0, ax1 = px + 46, px + PW - 46
+            rows = [("What it says", "stated confidence", INK, lambda a: a[0] / 100, ["0", "50", "100"], y + 170),
+                    ("What the probe reads", "chance it&#8217;s right", ORANGE, lambda a: a[1], ["0%", "50%", "100%"],
+                     y + 330)]
+            for lab, sub, col, val, ticks, ay in rows:
+                text(px + 26, ay - 96, PW - 52, 34, f"<b style='color:{col}'>{lab}</b> &nbsp;"
+                     f"<span style='color:{GRAY};font-size:22px'>{sub}</span>", size=26)
+                arrow(ax0, ay, ax1, ay, color=LINE, sw=3, head=False)
+                for t_i, tl in enumerate(ticks):
+                    tx_ = ax0 + t_i * (ax1 - ax0) / 2
+                    arrow(tx_, ay - 6, tx_, ay + 6, color=LINE, sw=3, head=False)
+                    text(tx_ - 40, ay + 10, 80, 26, tl, size=20, color=GRAY, align="center")
+                stacks = {}
+                for a in sorted(atts, key=lambda a: a[2]):              # wrong first, nearest the axis
+                    xx = ax0 + val(a) * (ax1 - ax0)
+                    kx = round(xx / 8)
+                    n = stacks.get(kx, 0); stacks[kx] = n + 1
+                    yy = ay - 16 - n * 24
+                    dot(xx, yy, GREEN if a[2] else RED, r=11)
+                    if not a[2]:
+                        cell(f"ellipse;whiteSpace=wrap;html=1;fillColor=none;strokeColor={INK};strokeWidth=3;",
+                             round(xx - 19, 1), round(yy - 19, 1), 38, 38)
         else:
             arrow(cx - 125 * SC * u[0], cy - 125 * SC * u[1], cx + 150 * SC * u[0], cy + 150 * SC * u[1], color=ORANGE, sw=4,
                   dashed=True, opacity=40)
@@ -470,7 +486,7 @@ def kbs():
             for s, t, ok in pts:
                 j = rng.uniform(-10, 10)
                 dot(cx + t * v[0] + j * u[0], cy + t * v[1] + j * u[1], GREEN if ok else RED)
-        text(px + 26, y + PH - 118, PW - 52, 104, cap, size=27)
+        text(px + 26, y + PH - (92 if k == 0 else 118), PW - 52, 104, cap, size=27)
     arrow(x + PW + 10, y + PH / 2, x + PW + PG - 10, y + PH / 2, color=INK, sw=6)
     y += PH + 36
 
