@@ -553,10 +553,9 @@ def kbs():
     _, iw, ih = image(img("q3_layers.png"), x + (COL_W - 1100) / 2, y, w=1100)
     y += ih + 10
     box(x, y, COL_W, 110,
-        f"<b style='color:{ORANGE};font-size:34px'>Nearly all of them, so our 70% layer wasn&#8217;t "
-        "cherry&#8209;picked.</b>"
+        f"<b style='color:{ORANGE};font-size:34px'>Nearly all layers carry the signal.</b>"
         "<div style='height:8px'></div>"
-        f"<span style='color:{GRAY};font-size:26px'>The best layer beats it by at most 0.04. Layer 0 is chance "
+        f"<span style='color:{GRAY};font-size:26px'>The best layer beats our 70% layer by at most 0.04. Layer 0 is chance "
         "by construction.</span>",
         fill=CREAM, stroke="none", sw=0, size=26, align="left", valign="middle", spacing=24)
     y += 110
