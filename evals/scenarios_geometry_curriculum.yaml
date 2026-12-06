@@ -5694,6 +5694,13 @@
       crosses:
       - {through: P, not_through: Q}
       - {through: Q, not_through: P}
+  - name: parallel_arrows
+    type: lines_marked
+    args:
+      lines:
+      - {through: P, not_through: Q}
+      - {through: Q, not_through: P}
+      mark: parallel
   required_labels:
   - P
   - Q
@@ -5738,6 +5745,13 @@
       crosses:
       - {through: E, not_through: F}
       - {through: F, not_through: E}
+  - name: parallel_marked
+    type: lines_marked
+    args:
+      lines:
+      - {through: E, not_through: F}
+      - {through: F, not_through: E}
+      mark: any
   required_labels:
   - E
   - F
@@ -5903,6 +5917,19 @@
     type: lines_perpendicular
     args:
       lines: [t, m]
+  - name: l_m_marked_parallel
+    type: lines_marked
+    args:
+      lines: [l, m]
+      mark: parallel
+  - name: right_angle_t_l
+    type: right_angle_marked
+    args:
+      lines: [t, l]
+  - name: right_angle_t_m
+    type: right_angle_marked
+    args:
+      lines: [t, m]
   required_labels:
   - l
   - m
@@ -5968,6 +5995,13 @@
     args:
       line: {through: Q, not_through: P}
       direction: horizontal
+  - name: parallel_arrows
+    type: lines_marked
+    args:
+      lines:
+      - {through: P, not_through: Q}
+      - {through: Q, not_through: P}
+      mark: parallel
   required_labels:
   - m
   - n
@@ -6030,6 +6064,21 @@
       - {name: p}
       - {name: q}
       - {name: r, through: [M, N]}
+  - name: p_q_marked_parallel
+    type: lines_marked
+    args:
+      lines:
+      - {through: M, not_through: N}
+      - {through: N, not_through: M}
+      mark: parallel
+  - name: p_q_double_arrows
+    type: lines_marked
+    args:
+      lines:
+      - {through: M, not_through: N}
+      - {through: N, not_through: M}
+      mark: parallel
+      count: 2
   required_labels:
   - p
   - q

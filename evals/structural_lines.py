@@ -1,5 +1,6 @@
 """Composable "drawn line" structural checks: ``drawn_lines``, ``lines_parallel``,
-``lines_perpendicular``, ``lines_crossed_by`` and ``line_direction``.
+``lines_perpendicular``, ``lines_crossed_by``, ``line_direction``, ``lines_marked`` and
+``right_angle_marked``.
 
 They read the straight lines a figure DRAWS and say nothing about how its points are
 labelled, so a figure that names its transversal's crossings ``P`` and ``Q`` and one that
@@ -421,6 +422,95 @@ def _eval_line_direction(args: dict, view: DrawingView) -> dict:
     return _ok(args["direction"])
 
 
+MARK_KINDS = ("parallel", "tick", "any")
+
+
+def _marks_on(view: DrawingView, run: Run) -> list[tuple[tuple[str, Any], Point]]:
+    """The drawn segment marks lying along ``run`` (both ends and the middle on its drawn part):
+    ``((family, key), midpoint)`` each."""
+    tol, out = view.tolerance, []
+    for m in view.segment_marks:
+        mid = ((m.a[0] + m.b[0]) / 2, (m.a[1] + m.b[1]) / 2)
+        if run.through(m.a, tol) and run.through(m.b, tol) and run.through(mid, tol):
+            out.append(((m.family, m.key), mid))
+    return out
+
+
+def _hiding_run(view: DrawingView, run: Run, mid: Point, runs: list[Run]) -> Run | None:
+    """Another drawn run that crosses ``run`` at ``mid``: a chevron there is covered by it."""
+    for o in runs:
+        if (o is not run and o.through(mid, view.tolerance)
+                and _dir_angle(o.direction, run.direction) > ANGLE_TOLERANCE_DEG):
+            return o
+    return None
+
+
+def _eval_lines_marked(args: dict, view: DrawingView) -> dict:
+    sels = args["lines"]
+    runs = bind(view, sels)
+    mark, count = args["mark"], args.get("count")
+    families = ("parallel", "tick") if mark == "any" else (mark,)
+    noun = "mark" if mark == "any" else f"{mark} mark"
+    found = [[x for x in _marks_on(view, r) if x[0][0] in families] for r in runs]
+    for s, f in zip(sels, found):
+        if not f:
+            return _fail(f"{_sel_text(s)} carries no {noun}")
+    common = set.intersection(*({k for k, _ in f} for f in found))
+    if not common:
+        return _fail(f"the lines do not carry a common {noun} (they carry "
+                     f"{[sorted({str(k[1]) for k, _ in f}) for f in found]})")
+    if count is not None:
+        def drawn_count(k: tuple[str, Any]) -> Any:
+            return view.parallel_chevrons.get(k[1], 1) if k[0] == "parallel" else k[1]
+        carried = sorted({drawn_count(k) for k in common}, key=str)
+        common = {k for k in common if drawn_count(k) == count}
+        unit = "chevron" if mark == "parallel" else "tick"
+        if not common:
+            return _fail(f"the lines carry {carried} {unit}(s) in common, expected {count}")
+    hidden: list[str] = []
+    for k in sorted(common, key=str):
+        if k[0] != "parallel":
+            continue
+        for r, f in zip(runs, found):
+            cover = next((c for kk, mid in f if kk == k
+                          for c in [_hiding_run(view, r, mid, drawn_runs(view))] if c), None)
+            if cover is not None:
+                hidden.append(f"the chevron on {r.describe()} is hidden by line {cover.describe()}")
+                common.discard(k)
+                break
+    if not common:
+        return _fail("; ".join(hidden))
+    if args.get("only"):
+        for o in drawn_runs(view):
+            if o not in runs and common & {k for k, _ in _marks_on(view, o)}:
+                return _fail(f"another drawn line {o.describe()} carries the same {noun}")
+    return _ok(f"common {noun} " + ", ".join(sorted(str(k[1]) for k in common)))
+
+
+def _eval_right_angle_marked(args: dict, view: DrawingView) -> dict:
+    a, b = bind(view, args["lines"])
+    x = crossing(view, a, b)
+    if x is None:
+        return _fail(f"{_sel_text(args['lines'][0])} and {_sel_text(args['lines'][1])} do not cross on the drawn parts")
+    tol = view.tolerance
+
+    def along(u: Point, run: Run) -> bool:
+        return _dir_angle(u, run.direction) <= ANGLE_TOLERANCE_DEG
+
+    found = False
+    for m in view.right_marks:
+        if math.dist(m.vertex, x) > tol:
+            continue
+        ua, ub = _unit(m.vertex, m.arms[0]), _unit(m.vertex, m.arms[1])
+        if ua is not None and ub is not None and (
+                (along(ua, a) and along(ub, b)) or (along(ua, b) and along(ub, a))):
+            found = True
+            break
+    if args.get("absent"):
+        return _fail("a right-angle mark sits at the crossing but must not") if found else _ok("no right-angle mark")
+    return _ok("right-angle mark") if found else _fail("no right-angle mark at the crossing with its arms along the two lines")
+
+
 # ---------------------------------------------------------------------------
 # Name resolution (point names inside selectors only; line names stay as written)
 # ---------------------------------------------------------------------------
@@ -587,12 +677,43 @@ def _validate_line_direction(args: dict, where: str) -> None:
         raise ValueError(f"{where}: line_direction 'max_tilt_deg' must be a number in (0, 45]")
 
 
+def _plain_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _validate_lines_marked(args: dict, where: str) -> None:
+    unknown = sorted(set(args) - {"lines", "mark", "count", "only"})
+    if unknown:
+        raise ValueError(f"{where}: unknown lines_marked arg(s) {unknown}")
+    _reject_identical_named(_selector_list(args, "lines", where, "lines_marked", 1), where, "lines_marked")
+    if args.get("mark") not in MARK_KINDS:
+        raise ValueError(f"{where}: lines_marked 'mark' must be one of {list(MARK_KINDS)}")
+    if "count" in args:
+        if not _plain_int(args["count"]) or args["count"] < 1:
+            raise ValueError(f"{where}: lines_marked 'count' is a chevron or tick count (an integer >= 1)")
+        if args["mark"] == "any":
+            raise ValueError(f"{where}: lines_marked 'count' needs mark 'parallel' or 'tick', not 'any'")
+    _flag(args, "only", where, "lines_marked")
+
+
+def _validate_right_angle_marked(args: dict, where: str) -> None:
+    unknown = sorted(set(args) - {"lines", "absent"})
+    if unknown:
+        raise ValueError(f"{where}: unknown right_angle_marked arg(s) {unknown}")
+    sels = _selector_list(args, "lines", where, "right_angle_marked", 2, exactly=2)
+    if json.dumps(_sel_dict(sels[0]), sort_keys=True) == json.dumps(_sel_dict(sels[1]), sort_keys=True):
+        raise ValueError(f"{where}: right_angle_marked lists the same line selector twice")
+    _flag(args, "absent", where, "right_angle_marked")
+
+
 for _name, _eval, _validate in (
     ("drawn_lines", _eval_drawn_lines, _validate_drawn_lines),
     ("lines_parallel", _eval_lines_parallel, _validate_lines_parallel),
     ("lines_perpendicular", _eval_lines_perpendicular, _validate_lines_perpendicular),
     ("lines_crossed_by", _eval_lines_crossed_by, _validate_lines_crossed_by),
     ("line_direction", _eval_line_direction, _validate_line_direction),
+    ("lines_marked", _eval_lines_marked, _validate_lines_marked),
+    ("right_angle_marked", _eval_right_angle_marked, _validate_right_angle_marked),
 ):
     register_structural_type(
         _name, _evaluator(_eval), validate_args=_validate, resolve_names=resolve_line_args,

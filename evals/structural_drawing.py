@@ -123,6 +123,13 @@ class _AngleMark:
     which: str
 
 
+@dataclass(frozen=True)
+class _RightMark:
+    """One angle of a ``MarkRightAngles`` entry: the vertex and the two arm points."""
+    vertex: Point
+    arms: tuple[Point, Point]
+
+
 _TICK_GLYPHS = ("|", "||", "|||", "s", "s|", "s||")  # the renderers' fixed palette (tkz-euclide's marks)
 
 
@@ -194,6 +201,7 @@ class DrawingView:
         self.shaded: list[list[Point]] = []
         self.segment_marks: list[_SegmentMark] = []
         self.angle_marks: list[_AngleMark] = []
+        self.right_marks: list[_RightMark] = []
         self.free_texts: list[tuple[str, Point]] = []
         self.segment_labels: list[tuple[str, str]] = []  # (text, segment id)
         # every compiled line/segment/ray: id -> (p1, p2, kind), and the ids drawn directly
@@ -284,6 +292,10 @@ class DrawingView:
                             *ends[s], "parallel" if parallel else "tick",
                             str(group) if parallel else _tick_key(group, ticks, self.tick_indices),
                         ))
+            elif data["kind"] == "mark_right_angles":
+                for ang in data["angles"]:
+                    if all(ang[k] in points for k in "aob"):
+                        self.right_marks.append(_RightMark(points[ang["o"]], (points[ang["a"]], points[ang["b"]])))
             elif data["kind"] == "mark_angles":
                 count = _arc_count(data.get("group"))
                 for ang in data["angles"]:
