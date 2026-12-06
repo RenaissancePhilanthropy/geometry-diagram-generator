@@ -160,8 +160,6 @@ def header(title, authors, affil, title_size=62):
     lw = 340
     image(os.path.join(HERE, "rp_logo.png"), 100, by + (bh - 46) / 2, w=lw)
     text(190, by, 260, bh, "Renaissance<br>Philanthropy", size=30, color="#FFFFFF", valign="middle", bold=True)
-    box(W - 80 - bw, by, bw, bh, "MATH-AI 2026<br>at NeurIPS",
-        fill="#FFFFFF", stroke=LINE, sw=2, size=30, bold=True)
     tx, tw = 80 + bw + 30, W - 2 * (80 + bw + 30)
     text(tx, 60, tw, 190, title, size=title_size, align="center", valign="middle", bold=True)
     text(tx, 250, tw, 60, authors, size=36, align="center", valign="middle")
