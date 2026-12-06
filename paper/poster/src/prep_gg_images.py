@@ -94,12 +94,17 @@ def grader_chart():
     ax.text(1, 0.43, "all: 0.46", ha="center", va="top", fontsize=16, color=GRAY)
     ax.set_xticks(range(3))
     ax.set_xticklabels(tiers, fontsize=20, fontweight="bold")
+    # what each tier is, under its name, so the chart reads on its own
+    for i, sub in enumerate(["single\nshape", "+ one\nconstruction", "several\ncombined"]):
+        ax.annotate(sub, xy=(i, 0), xycoords=("data", "axes fraction"), xytext=(0, -26),
+                    textcoords="offset points", ha="center", va="top", fontsize=15, color=GRAY,
+                    linespacing=1.0)
     ax.set_ylim(0, 1.0)
     ax.set_yticks([0, 0.5, 1.0])
     ax.set_yticklabels(["0", "0.5", "1"])
     ax.tick_params(axis="y", labelsize=17)
     ax.tick_params(axis="x", length=0)
-    ax.set_ylabel("agreement with raters (κ)", fontsize=17)
+    ax.set_ylabel("agreement with labelers (κ)", fontsize=17)
     ax.grid(axis="y", color="#ECECEF", lw=0.8, zorder=0)
     fig.tight_layout()
     fig.savefig(G("grader_kappa.png"), facecolor="white")
