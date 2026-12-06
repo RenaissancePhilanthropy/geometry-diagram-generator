@@ -404,7 +404,7 @@ def kbs():
     text(colon_x + 18, y + 100 + 8, MX + MW - colon_x - 18, 70, "The probe flags this answer as wrong.", size=27,
          color=ORANGE, bold=True)
     y += 184 + 22
-    y += 100
+    y += 70
     sy = y
     y = section(0, y, 2, "Method: reading model state")
     # the arrow up to the ':' in turn 3 is drawn after the spec, starting from its Token row
@@ -415,7 +415,7 @@ def kbs():
             ("Token", "the one just before the turn&#8209;3 confidence number"),
             ("Layer", "70% of depth: Mistral 28/40, Qwen3.6 45/64, GLM 33/47, Gemma&#8209;4 21/30"),
             ("Probe", "standardize, 50 PCs, L2 logistic regression; scored on held-out questions only"),
-            ("Erase", "at that token and layer, scale the state along the probe direction by a gain g")]
+            ("Erase", "same layer, from the last turn&#8209;3 prompt token through every token it writes")]
     rows = [(k, v, 36) for k, v in spec]   # each fits one line at 26 px (measured)
     sh = sum(h for _, _, h in rows) + 14 * (len(rows) - 1) + 56
     box(x, y, COL_W, sh, "", fill=CREAM, stroke="none", sw=0)
@@ -430,7 +430,7 @@ def kbs():
     tok_end = x + 140 + 562 + 18           # Token text is 562 px at 26 px (measured)
     dot(tok_end, token_cy, ORANGE, r=8)
     arrow(tok_end, token_cy, colon_x, t3_y + 23 + 54 + 3, color=ORANGE, sw=6, via=[(colon_x, token_cy)])
-    y += sh + 40
+    y += sh + 28
     text(x, y, COL_W, 36, f"<span style='color:{GREEN}'>●</span> right answer &nbsp;&nbsp;&nbsp;"
          f"<span style='color:{RED}'>●</span> wrong answer &nbsp;&nbsp;&nbsp;"
          f"<span style='color:{GRAY}'>each dot is one answer's hidden state (schematic)</span>", size=26)
@@ -447,8 +447,10 @@ def kbs():
     rng = random.Random(7)
     pts = [(SC * rng.gauss(52 if ok else -52, 16), SC * rng.uniform(-82, 82), ok) for ok in [True] * 14 + [False] * 14]
     rng.shuffle(pts)
-    panels = [("1. Read", "A linear probe learns the direction that best separates right answers from wrong ones."),
-              ("2. Erase", "Remove that direction (g = 0), then ask for confidence. Does it still tell right from wrong?")]
+    panels = [("1. Read", "A linear probe reads right versus wrong from this state. ŵ points from the wrong answers "
+                          "to the right ones."),
+              ("2. Erase", "Move every answer to the average position along ŵ (g = 0). Does stated confidence "
+                           "still tell right from wrong?")]
     for k, (head, cap) in enumerate(panels):
         px = x + k * (PW + PG)
         box(px, y, PW, PH, "", fill=CREAM, stroke="none", sw=0)
@@ -456,8 +458,8 @@ def kbs():
         cx, cy = px + PW / 2 - 66, y + 70 + (PH - 70 - 128) / 2
         if k == 0:
             arrow(cx - 125 * SC * u[0], cy - 125 * SC * u[1], cx + 150 * SC * u[0], cy + 150 * SC * u[1], color=ORANGE, sw=6)
-            text(cx + 150 * SC * u[0] + 10, cy + 150 * SC * u[1] - 30, 150, 64, "correctness<br>direction",
-                 size=24, color=ORANGE, bold=True)
+            text(cx + 150 * SC * u[0] + 10, cy + 150 * SC * u[1] - 30, 150, 64, "ŵ",
+                 size=40, color=ORANGE, bold=True, valign="middle")
             for s, t, ok in pts:
                 dot(cx + s * u[0] + t * v[0], cy + s * u[1] + t * v[1], GREEN if ok else RED)
             # the example's answer: a wrong one, ringed
@@ -477,24 +479,24 @@ def kbs():
                 dot(cx + t * v[0] + j * u[0], cy + t * v[1] + j * u[1], GREEN if ok else RED)
         text(px + 26, y + PH - 118, PW - 52, 104, cap, size=27)
     arrow(x + PW + 10, y + PH / 2, x + PW + PG - 10, y + PH / 2, color=INK, sw=6)
-    y += PH + 56
+    y += PH + 46
 
-    # gain row
-    lw = 250
-    text(x, y, lw, 84, "<b>Gain g</b> on the<br>direction", size=27, valign="middle")
-    gains = [("0", "erased", True), ("0.5", "halved", False), ("1", "untouched", False),
-             ("2", "doubled", False), ("4", "quadrupled", False)]
-    cg = 12
-    cw = (COL_W - lw - cg * (len(gains) - 1)) // len(gains)
-    for k, (g, lab, hot) in enumerate(gains):
-        box(x + lw + k * (cw + cg), y, cw, 84, f"<b>{g}</b><br><span style='font-size:23px'>{lab}</span>",
-            fill=TINT if hot else "#FFFFFF", stroke=ORANGE if hot else LINE, sw=4 if hot else 2, size=28)
-    y += 84 + 30
-    text(x, y, COL_W, 36, "<b>Control.</b> The same gains on a random direction of the same size.", size=27)
-    y += 74
-    box(x, y, COL_W, 84, "<b>Reading the charts.</b> AUROC is how well a score ranks right answers above wrong ones. "
-        "0.5 is a coin flip, 1 is perfect.", fill=CREAM, stroke="none", sw=0, size=27, align="left", spacing=20)
-    y += 84 + 18
+    # the edit itself (paper, appendix "Intervention"): mean-centred scaling along the right-minus-wrong direction
+    eq_rows = [("ŵ", "unit vector: mean right&#8209;answer state minus mean wrong&#8209;answer state (not the probe)"),
+               ("", "fit on the other half of the questions, so no steered answer shaped it"),
+               ("μ", "the average of h·ŵ over the answers being steered"),
+               ("g", "0 erases (every answer moves to μ), 1 leaves it, 2 and 4 amplify")]
+    EQ_H = 24 + 50 + 16 + len(eq_rows) * 36 + (len(eq_rows) - 1) * 6 + 22
+    box(x, y, COL_W, EQ_H, "", fill=CREAM, stroke="none", sw=0)
+    text(x, y + 24, COL_W, 50, "h &larr; h + (g &minus; 1) (h·ŵ &minus; μ) ŵ", size=38, align="center", valign="middle")
+    ry = y + 24 + 50 + 16
+    for k, v in eq_rows:
+        text(x + 24, ry, 60, 36, k, size=28, color=ORANGE, bold=True, align="center")
+        text(x + 94, ry, COL_W - 118, 36, v, size=26)
+        ry += 36 + 6
+    y += EQ_H + 20
+    text(x, y, COL_W, 36, "<b>Control.</b> The same edit along a random direction of the same size.", size=27)
+    y += 36 + 18
     print("kbs col1 slack above the note:", BOTTOM - 34 - y)
     y = max(y, BOTTOM - 34)
     text(x, y, COL_W, 34, "Thinking mode off, except in the answer turn of the Qwen3.6 and GLM steering runs.",
