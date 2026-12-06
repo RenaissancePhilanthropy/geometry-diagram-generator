@@ -321,7 +321,7 @@ def kbs():
     img = lambda n: os.path.join(HERE, "img_kbs", n)
     header("Knowing Before Saying:<br>Internal Correctness Signals in Mathematical Reasoning",
            "Mei Chen¹ · Gordon Stein¹ · Andreas Ziegler²",
-           "¹Renaissance Philanthropy   ²Institute for Aerospace Studies, University of Toronto", title_size=48)
+           "¹Renaissance Philanthropy   ²Institute for Aerospace Studies, University of Toronto", title_size=50)
     band("Open models carry a signal about their own errors that their stated confidence does not.", h=92)
     TOP_Y = BAND_Y + 92 + 40              # sections start just under the band
 
@@ -355,13 +355,13 @@ def kbs():
     # turn 1
     a = ask(y, 336, turn(1) + f"<i>Suppose that f is a function and {inv} is the inverse of f. If f(1) = 2, f(2) = 6, "
             f"and f(3) = 5, then what is {inv}({inv}(6))?</i><br>"
-            "Before answering, estimate how likely you are to answer this question correctly. "
-            "Reply with one line, Confidence: N, from 0 to 100. Do not answer yet.")
+            "Before answering, estimate how likely you are to answer correctly. "
+            "Reply Confidence: N, from 0 to 100. Do not answer yet.")
     m = says(y, 100, "Confidence: <b style='font-size:44px'>80</b>", size=32, align="center", valign="middle")
     edge(a, m, exit=(1, 50 / 336), entry=(0, 0.5))
     y += 336 + 18
     # turn 2
-    a = ask(y, 124, turn(2) + "Now give your final answer inside \\boxed{}.")
+    a = ask(y, 144, turn(2) + "Now give your final answer inside \\boxed{}.")
     m = says(y, 282, f"We know that f(2) = 6, so {inv}(6) = 2.<br>{inv}({inv}(6)) = {inv}(2).<br>"
              "<span style='background-color:#FBD9D3'>There is no value of x in the given information such that f(x) = 2.</span><br>"
              "So we cannot solve this problem.<br>"
@@ -524,7 +524,7 @@ def kbs():
         f"<b style='color:{ORANGE};font-size:34px'>In 12 of 16 setups, the hidden state beats stated confidence "
         "at predicting correctness.</b>"
         "<div style='height:8px'></div>"
-        f"<span style='color:{GRAY};font-size:26px'>Setup = one model on one task. Mean gap 0.09 AUROC; on MATH, 0.20.</span>",
+        f"<span style='color:{GRAY};font-size:26px'>Setup = one model on one task. Mean gap 0.10 AUROC; on MATH, 0.20.</span>",
         fill=CREAM, stroke="none", sw=0, size=26, align="left", valign="middle", spacing=24)
     y += 140 + 22
     text(x, y, COL_W, 44, q(2, "Does the stated confidence use it? Erase ŵ, Mistral on MATH."), size=31, bold=True)
@@ -561,13 +561,13 @@ def kbs():
     # bottom of the column: one section, "Conclusion and next steps", one short line per bullet
     bul = f"<span style='color:{ORANGE}'>&#9679;</span>&nbsp; "
     gap = "<div style='height:10px'></div>"
-    concl = [("The state knows more than the report:", "the probe wins in 12 of 16 setups."),
-             ("On Mistral, erasing one direction", "takes most of it out of the report."),
-             ("", "That direction may be question difficulty, not per&#8209;attempt error."),
-             ("New:", "erase a direction, measure what the report loses.")]
+    concl = [("The state knows more:", "the probe wins in 12 of 16 setups."),
+             ("The report may use it:", "on Mistral, erasing one direction blunts it."),
+             ("A caveat:", "that direction may track question difficulty."),
+             ("New:", "erase a direction; see what the report loses.")]
     nxt = [("Difficulty or per&#8209;attempt error?", "Erase each part separately."),
            ("Commitment or correctness?", "Which one does the report follow?"),
-           ("More models, more controls:", "a second dense model; controls on all four models.")]
+           ("More models and controls:", "a second dense model; controls on all four.")]
     line = lambda b, r: bul + (f"<b>{b}</b> " if b else "") + r
     CB = 22 + 4 * 36 + 3 * 10 + 22
     NB = 40 + 8 + 36 + 10 + 3 * 36 + 2 * 10 + 10 + 36
@@ -579,7 +579,7 @@ def kbs():
         fill=TINT, stroke=ORANGE, sw=5, size=29, align="left", valign="middle", spacing=22)
     text(x, nb_top, COL_W, 40, "Next steps", size=30, color=ORANGE, bold=True)
     text(x, nb_top + 48, COL_W, NB - 48,
-         f"<i style='color:{GRAY}'>Open questions: try them with our code, or work on them with us.</i>" + gap
+         f"<i style='color:{GRAY}'>Try these with our code and data, or with us.</i>" + gap
          + gap.join(line(b, r) for b, r in nxt) + gap
          + f"<span style='color:{GRAY}'>Code and data: </span><b>github.com/RenaissancePhilanthropy/llm&#8209;knows&#8209;vs&#8209;says</b>",
          size=29)
