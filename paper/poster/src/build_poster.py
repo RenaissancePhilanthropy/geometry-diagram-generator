@@ -452,7 +452,7 @@ def kbs():
     pts = [(SC * rng.gauss(52 if ok else -52, 16), SC * rng.uniform(-82, 82), ok) for ok in [True] * 14 + [False] * 14]
     rng.shuffle(pts)
     panels = [("1. ŵ splits right from wrong",
-               "ŵ runs from the average wrong answer to the average right answer."),
+               "ŵ is the direction from wrong answers to right ones."),
               ("2. Erase ŵ",
                "Slide every answer to the average along ŵ. Does stated confidence still tell right from wrong?")]
     for k, (head, cap) in enumerate(panels):
