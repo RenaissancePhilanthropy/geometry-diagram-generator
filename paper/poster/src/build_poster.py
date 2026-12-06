@@ -400,13 +400,12 @@ def kbs():
     y += 100
     sy = y
     y = section(0, y, 2, "Method: reading model state")
-    # arrow from the top of Method up to the ':' after "Confidence" in turn 3
-    arrow(colon_x, sy + 40, colon_x, t3_y + 100 + 4, color=ORANGE, sw=6)
+    # the arrow up to the ':' in turn 3 is drawn after the spec, starting from its Token row
     text(colon_x + 18, sy - 6, x + COL_W - colon_x - 18, 76, "We read at<br>this state.", size=30, color=ORANGE,
          bold=True, valign="middle")
     # spec: what exactly is read, where, and how the probe and the erase work
     spec = [("State", "residual-stream hidden state, 2,048 to 5,120 dimensions"),
-            ("Token", "the one just before the turn&#8209;3 confidence number (the arrow)"),
+            ("Token", "the one just before the turn&#8209;3 confidence number"),
             ("Layer", "70% of depth: Mistral 28/40, Qwen3.6 45/64, GLM 33/47, Gemma&#8209;4 21/30"),
             ("Probe", "standardize, 50 PCs, L2 logistic regression; scored on held-out questions only"),
             ("Erase", "at that token and layer, scale the state along the probe direction by a gain g")]
@@ -415,9 +414,15 @@ def kbs():
     box(x, y, COL_W, sh, "", fill=CREAM, stroke="none", sw=0)
     ry = y + 28
     for k, v, h in rows:
+        if k == "Token":
+            token_cy = ry + h / 2
         text(x + 24, ry, 110, h, k, size=26, color=GRAY, bold=True)
         text(x + 140, ry, COL_W - 164, h, v, size=26)
         ry += h + 14
+    # one line from the end of the Token row, across to under the colon, up to the ':' after "Confidence"
+    tok_end = x + 140 + 562 + 18           # Token text is 562 px at 26 px (measured)
+    dot(tok_end, token_cy, ORANGE, r=8)
+    arrow(tok_end, token_cy, colon_x, t3_y + 100 + 4, color=ORANGE, sw=6, via=[(colon_x, token_cy)])
     y += sh + 40
     text(x, y, COL_W, 36, f"<span style='color:{GREEN}'>●</span> right answer &nbsp;&nbsp;&nbsp;"
          f"<span style='color:{RED}'>●</span> wrong answer &nbsp;&nbsp;&nbsp;"
