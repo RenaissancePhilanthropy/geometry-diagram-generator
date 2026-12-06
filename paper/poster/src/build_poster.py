@@ -341,7 +341,7 @@ def kbs():
     text(x, y, COL_W, 44, "A model can be wrong and still say it is sure.")
     y += 60
     text(x, y, COL_W, 40, "Example: Mistral-Small-24B on a MATH problem "
-         f"<span style='font-weight:normal;color:{GRAY};font-size:26px'>· no thinking mode</span>", size=30, bold=True)
+         f"<span style='font-weight:normal;color:{GRAY};font-size:26px'>· no thinking mode · a clear case</span>", size=30, bold=True)
     y += 52
     mono = "font-family:Menlo,monospace;font-size:20px"
     box(x, y, COL_W, 62, f"<b style='color:{GRAY};font-size:22px'>SYSTEM PROMPT</b> &nbsp;&nbsp;"
