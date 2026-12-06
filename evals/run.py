@@ -773,8 +773,10 @@ def _run_structural_checks(
     what it counts).
     A check of an unsupported type is skipped (``passed`` None), never passed.
     A type that declares ``name_keys`` (the drawing checks, evals/structural_drawing.py) gets
-    those args' point names resolved to figure ids first, with ``variable_ids``; a name that is
-    unresolved or ambiguous fails the check with ``resolution`` set, as for a property.
+    those args' point names resolved to figure ids first, with ``variable_ids``; a type that
+    declares ``resolve_names`` (the drawn-line checks, evals/structural_lines.py, whose args mix
+    point names and line names) does the resolving itself. A name that is unresolved or ambiguous
+    fails the check with ``resolution`` set, as for a property.
     Returns a dict mapping check name -> {"passed": bool | None, "message": str}.
     """
     results: dict[str, dict] = {}
@@ -788,10 +790,13 @@ def _run_structural_checks(
         try:
             args = check.get("args", {})
             resolved: dict = {}
-            if known.name_keys and diagram_ir is not None:
+            if (known.name_keys or known.resolve_names) and diagram_ir is not None:
                 from evals.structural_drawing import resolve_check_args
                 try:
-                    args, resolved = resolve_check_args(args, known.name_keys, diagram_ir, variable_ids)
+                    if known.resolve_names:
+                        args, resolved = known.resolve_names(args, diagram_ir, variable_ids)
+                    else:
+                        args, resolved = resolve_check_args(args, known.name_keys, diagram_ir, variable_ids)
                 except NameResolutionError as exc:
                     results[name] = {"passed": False, "message": f"Error: {exc}", "resolution": exc.kind}
                     continue

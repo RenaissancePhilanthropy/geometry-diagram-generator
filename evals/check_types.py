@@ -42,6 +42,9 @@ class CheckType:
     # structural only: the arg keys that hold point names; the runner resolves them to
     # figure ids before the evaluator runs (see evals/property_names.py)
     name_keys: tuple[str, ...] = ()
+    # structural only: a custom resolver ``(args, diagram_ir, variable_ids) -> (args, resolved)``
+    # for args whose strings are not all point names (line selectors); replaces ``name_keys``
+    resolve_names: Callable[..., Any] | None = None
 
 
 _REGISTRY: dict[tuple[str, str], CheckType] = {}
@@ -84,14 +87,16 @@ def register_structural_type(
     *,
     validate_args: Callable[[dict, str], None] | None = None,
     name_keys: tuple[str, ...] = (),
+    resolve_names: Callable[..., Any] | None = None,
 ):
     """Register a ``structural_checks`` type; a decorator when ``evaluate`` is omitted.
     ``name_keys``: the args keys holding point names (resolved by the runner to figure ids,
     so the evaluator receives ids; a name that does not resolve fails the check with
-    ``resolution`` set)."""
+    ``resolution`` set). ``resolve_names(args, diagram_ir, variable_ids) -> (args, resolved)``
+    does the resolving itself when only some of the strings are point names."""
     def register(fn: Callable):
         _REGISTRY[("structural", name)] = CheckType(
-            name, "structural", "structural", None, validate_args, fn, name_keys,
+            name, "structural", "structural", None, validate_args, fn, name_keys, resolve_names,
         )
         return fn
 
@@ -875,4 +880,4 @@ register_structural_type("solid_count", _eval_solid_count, validate_args=_valida
 
 # The drawing-reading structural checks (dashed, shaded, mark_group, ...) register themselves
 # on import; this is last so every name they need from this module already exists.
-import evals.structural_drawing  # noqa: E402,F401
+import evals.structural_drawing  # noqa: E402,F401  (which imports evals.structural_lines last)

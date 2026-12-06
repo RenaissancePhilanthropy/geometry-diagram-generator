@@ -5671,7 +5671,29 @@
     angle as (4x + 15)°. At the bottom intersection point Q, label the corresponding angle — in the same position relative
     to the intersection — as (7x - 18)°. I need to set those equal and solve for x to practice the corresponding angles theorem.
   expected_properties: []
-  structural_checks: []
+  structural_checks:
+  - name: three_lines
+    type: drawn_lines
+    args:
+      lines:
+      - {through: P, not_through: Q}
+      - {through: Q, not_through: P}
+      - through: [P, Q]
+      exact: true
+  - name: parallel
+    type: lines_parallel
+    args:
+      lines:
+      - {through: P, not_through: Q}
+      - {through: Q, not_through: P}
+  - name: transversal
+    type: lines_crossed_by
+    args:
+      line:
+        through: [P, Q]
+      crosses:
+      - {through: P, not_through: Q}
+      - {through: Q, not_through: P}
   required_labels:
   - P
   - Q
@@ -5693,7 +5715,29 @@
     side as the first one, between the parallel lines — as (3x + 25)°. These two same-side interior angles should add up to
     180°. Mark the parallel lines with tick arrows.
   expected_properties: []
-  structural_checks: []
+  structural_checks:
+  - name: three_lines
+    type: drawn_lines
+    args:
+      lines:
+      - {through: E, not_through: F}
+      - {through: F, not_through: E}
+      - through: [E, F]
+      exact: true
+  - name: parallel
+    type: lines_parallel
+    args:
+      lines:
+      - {through: E, not_through: F}
+      - {through: F, not_through: E}
+  - name: transversal
+    type: lines_crossed_by
+    args:
+      line:
+        through: [E, F]
+      crosses:
+      - {through: E, not_through: F}
+      - {through: F, not_through: E}
   required_labels:
   - E
   - F
@@ -5715,7 +5759,29 @@
     the angle above line-H on the right of the transversal. Label them angle 3 and angle 6. Put matching arc marks on them
     to show they''re equal.'
   expected_properties: []
-  structural_checks: []
+  structural_checks:
+  - name: three_lines
+    type: drawn_lines
+    args:
+      lines:
+      - {through: G, not_through: H}
+      - {through: H, not_through: G}
+      - through: [G, H]
+      exact: true
+  - name: parallel
+    type: lines_parallel
+    args:
+      lines:
+      - {through: G, not_through: H}
+      - {through: H, not_through: G}
+  - name: transversal
+    type: lines_crossed_by
+    args:
+      line:
+        through: [G, H]
+      crosses:
+      - {through: G, not_through: H}
+      - {through: H, not_through: G}
   required_labels:
   - G
   - H
@@ -5739,7 +5805,23 @@
     of transversal). Mark both with a single arc to show they''re given as congruent. I want to prove those two lines must
     be parallel — so leave the lines unlabeled as parallel for now, and I''ll prove it.'
   expected_properties: []
-  structural_checks: []
+  structural_checks:
+  - name: three_lines
+    type: drawn_lines
+    args:
+      lines:
+      - {through: J, not_through: K}
+      - {through: K, not_through: J}
+      - through: [J, K]
+      exact: true
+  - name: transversal
+    type: lines_crossed_by
+    args:
+      line:
+        through: [J, K]
+      crosses:
+      - {through: J, not_through: K}
+      - {through: K, not_through: J}
   required_labels:
   - J
   - K
@@ -5762,7 +5844,59 @@
     line t crossing all three. Put right angle marks at the intersections of t with l and t with m to show those two lines
     are perpendicular to t. I want to see that this means l is parallel to m. Mark l and m as parallel with arrows.
   expected_properties: []
-  structural_checks: []
+  structural_checks:
+  - name: three_horizontal_one_vertical
+    type: drawn_lines
+    args:
+      lines:
+      - {direction: horizontal}
+      - {direction: horizontal}
+      - {direction: horizontal}
+      - {direction: vertical}
+      exact: true
+  - name: vertical_cuts_all
+    type: lines_crossed_by
+    args:
+      line: {direction: vertical}
+      crosses:
+      - {direction: horizontal}
+      - {direction: horizontal}
+      - {direction: horizontal}
+  - name: four_lines
+    type: drawn_lines
+    args:
+      lines: [l, m, n, t]
+      exact: true
+  - name: l_horizontal
+    type: line_direction
+    args: {line: l, direction: horizontal}
+  - name: m_horizontal
+    type: line_direction
+    args: {line: m, direction: horizontal}
+  - name: n_horizontal
+    type: line_direction
+    args: {line: n, direction: horizontal}
+  - name: t_vertical
+    type: line_direction
+    args: {line: t, direction: vertical}
+  - name: t_crosses_all
+    type: lines_crossed_by
+    args:
+      line: t
+      crosses: [l, m, n]
+      in_order: true
+  - name: l_parallel_m
+    type: lines_parallel
+    args:
+      lines: [l, m]
+  - name: t_perp_l
+    type: lines_perpendicular
+    args:
+      lines: [t, l]
+  - name: t_perp_m
+    type: lines_perpendicular
+    args:
+      lines: [t, m]
   required_labels:
   - l
   - m
@@ -5787,7 +5921,47 @@
     formed: angles 1, 2, 3, 4 at point P (going clockwise from upper-left) and angles 5, 6, 7, 8 at point Q (going clockwise
     from upper-left). Mark the parallel lines with arrows to show they''re parallel.'
   expected_properties: []
-  structural_checks: []
+  structural_checks:
+  - name: three_lines
+    type: drawn_lines
+    args:
+      lines:
+      - {through: P, not_through: Q}
+      - {through: Q, not_through: P}
+      - through: [P, Q]
+      exact: true
+  - name: parallel
+    type: lines_parallel
+    args:
+      lines:
+      - {through: P, not_through: Q}
+      - {through: Q, not_through: P}
+  - name: transversal
+    type: lines_crossed_by
+    args:
+      line:
+        through: [P, Q]
+      crosses:
+      - {through: P, not_through: Q}
+      - {through: Q, not_through: P}
+  - name: names
+    type: drawn_lines
+    args:
+      lines:
+      - {name: m, through: P, not_through: Q}
+      - {name: n, through: Q, not_through: P}
+      - name: t
+        through: [P, Q]
+  - name: m_horizontal
+    type: line_direction
+    args:
+      line: {through: P, not_through: Q}
+      direction: horizontal
+  - name: n_horizontal
+    type: line_direction
+    args:
+      line: {through: Q, not_through: P}
+      direction: horizontal
   required_labels:
   - m
   - n
@@ -5820,7 +5994,36 @@
     the parallel lines with double arrows. I want to reference all eight angles when I practice identifying corresponding,
     alternate interior, alternate exterior, and same-side interior pairs.'
   expected_properties: []
-  structural_checks: []
+  structural_checks:
+  - name: three_lines
+    type: drawn_lines
+    args:
+      lines:
+      - {through: M, not_through: N}
+      - {through: N, not_through: M}
+      - through: [M, N]
+      exact: true
+  - name: parallel
+    type: lines_parallel
+    args:
+      lines:
+      - {through: M, not_through: N}
+      - {through: N, not_through: M}
+  - name: transversal
+    type: lines_crossed_by
+    args:
+      line:
+        through: [M, N]
+      crosses:
+      - {through: M, not_through: N}
+      - {through: N, not_through: M}
+  - name: names
+    type: drawn_lines
+    args:
+      lines:
+      - {name: p}
+      - {name: q}
+      - {name: r, through: [M, N]}
   required_labels:
   - p
   - q

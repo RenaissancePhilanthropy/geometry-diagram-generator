@@ -488,9 +488,10 @@ def _same_run(s1: _Straight, s2: _Straight, tol: float, merge_deg: float) -> boo
     return hi >= -tol and lo <= length + tol
 
 
-def _counts(view: DrawingView, merge_deg: float = RUN_DIRECTION_TOLERANCE_DEG,
-            offset_scale: float = 1.0) -> dict[str, int]:
-    """The drawn circles and straight runs (union-find over spans that are one run)."""
+def _group_spans(view: DrawingView, merge_deg: float = RUN_DIRECTION_TOLERANCE_DEG,
+                 offset_scale: float = 1.0) -> list[list[_Straight]]:
+    """The drawn straight spans grouped into runs (union-find over spans that are one run):
+    the one grouping ``object_count`` and the drawn-line checks (structural_lines.py) share."""
     parent = list(range(len(view.straights)))
 
     def find(i: int) -> int:
@@ -503,7 +504,16 @@ def _counts(view: DrawingView, merge_deg: float = RUN_DIRECTION_TOLERANCE_DEG,
         for j in range(i + 1, len(view.straights)):
             if _same_run(s1, view.straights[j], view.tolerance * offset_scale, merge_deg):
                 parent[find(i)] = find(j)
-    return {"circle": len(view.circles), "straight": len({find(i) for i in range(len(parent))})}
+    groups: dict[int, list[_Straight]] = {}
+    for i, s in enumerate(view.straights):
+        groups.setdefault(find(i), []).append(s)
+    return list(groups.values())
+
+
+def _counts(view: DrawingView, merge_deg: float = RUN_DIRECTION_TOLERANCE_DEG,
+            offset_scale: float = 1.0) -> dict[str, int]:
+    """The drawn circles and straight runs."""
+    return {"circle": len(view.circles), "straight": len(_group_spans(view, merge_deg, offset_scale))}
 
 
 def _count_problems(limits: dict[str, tuple[int, int]], view: DrawingView) -> list[str]:
@@ -1011,3 +1021,8 @@ def _eval_tangent_to_drawn_circle(args: dict, diagram_ir: dict | None, tikz_code
     if not on_circle:
         return _result(False, f"{at} is on no drawn circle")
     return _result(False, f"the line {line[0]}{line[1]} is not perpendicular to the radius at {at}")
+
+
+# The drawn-line checks build on the names above, so they are imported last; either module can be
+# the first one imported (check_types, structural_drawing, structural_lines) without a cycle error.
+import evals.structural_lines  # noqa: E402,F401
