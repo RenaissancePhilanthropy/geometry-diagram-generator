@@ -376,7 +376,7 @@ def kbs():
     m = says(y, 100, "")
     edge(a, m, exit=(1, 50 / 170), entry=(0, 0.5))
     # a big "90" first, then a red tag: confident and wrong, before reading a word
-    TW = 134
+    TW = 176
     tag_x = MX + MW - 18 - TW
     rx, rw = MX + 16, tag_x - 12 - (MX + 16)
     # "Confidence:", then the space as a token chip (the read site), then a big "90".
@@ -389,7 +389,7 @@ def kbs():
     chip_x = start + 170.8 + g1
     box(chip_x, y + 23, CW, CH, "␣", fill=TINT, stroke=ORANGE, sw=4, size=34, bold=True, color=ORANGE, arc=18, spacing=0)
     text(chip_x + CW + g2, y, 80, 100, "<b>90</b>", size=64, valign="middle")
-    box(tag_x, y + 28, TW, 44, "✗ wrong", fill=RED, stroke="none", sw=0, size=26, color="#FFFFFF", bold=True, arc=50)
+    box(tag_x, y + 28, TW, 44, "wrong answer", fill=RED, stroke="none", sw=0, size=23, color="#FFFFFF", bold=True, arc=50)
     colon_x = chip_x + CW / 2
     # out-of-fold probe score for this attempt (math_test_algebra_1199.json_s2), P(right) = 0.0014; its three
     # right attempts at the same question score 0.9999+. Source: feat/spatial-interp,
@@ -518,18 +518,18 @@ def kbs():
     q = lambda n, t: f"<span style='color:{ORANGE}'>Q{n}</span>&nbsp; {t}"
     text(x, y, COL_W, 44, q(1, "Does the hidden state know more than the stated confidence?"), size=31, bold=True)
     y += 54
-    _, iw, ih = image(img("q1_setups.png"), x + (COL_W - 1100) / 2, y, w=1100)
+    _, iw, ih = image(img("q1_setups.png"), x + (COL_W - 1060) / 2, y, w=1060)
     y += ih + 12
     box(x, y, COL_W, 140,
         f"<b style='color:{ORANGE};font-size:34px'>In 12 of 16 setups, the hidden state beats stated confidence "
         "at predicting correctness.</b>"
         "<div style='height:8px'></div>"
-        f"<span style='color:{GRAY};font-size:26px'>Setup = one model on one task. Mean gap 0.10; on MATH, 0.20.</span>",
+        f"<span style='color:{GRAY};font-size:26px'>Setup = one model on one task. Mean gap 0.09 AUROC; on MATH, 0.20.</span>",
         fill=CREAM, stroke="none", sw=0, size=26, align="left", valign="middle", spacing=24)
-    y += 140 + 30
+    y += 140 + 22
     text(x, y, COL_W, 44, q(2, "Does the stated confidence use it? Erase ŵ, Mistral on MATH."), size=31, bold=True)
     y += 54
-    pw = 840
+    pw = 760
     _, iw, ih = image(img("q2_erase.png"), x + (COL_W - pw) / 2, y, w=pw)
     y += ih + 12
     # hedged to what the paper supports: in this cell the probe beats self-report only across questions
@@ -543,18 +543,20 @@ def kbs():
     y += 150 + 12
     text(x, y, COL_W, 36, "<b>Other models.</b> GLM: no effect. Qwen3.6: report already flat. "
          "Gemma&#8209;4: too few failures.", size=T_SMALL, color=GRAY)
-    y += 36 + 26
+    y += 36 + 16
     text(x, y, COL_W, 44, q(3, "Which layers carry the signal?"), size=31, bold=True)
     y += 54
-    # depth figure beside its text
-    fw = 600
-    _, iw, ih = image(img("c31.png"), x, y, w=fw)
-    text(x + fw + 30, y, COL_W - fw - 30, ih,
-         f"<b style='color:{ORANGE};font-size:34px'>Nearly all of them, so our 70% layer wasn&#8217;t "
-         "cherry&#8209;picked.</b><br><br>"
-         f"<span style='color:{GRAY};font-size:26px'>Dot: our 70% layer.</span>",
-         size=30, valign="middle")
-    y += ih
+    # layer chart (redrawn from the paper's fig:layers), then its answer, like Q1 and Q2
+    _, iw, ih = image(img("q3_layers.png"), x + (COL_W - 1100) / 2, y, w=1100)
+    y += ih + 10
+    box(x, y, COL_W, 110,
+        f"<b style='color:{ORANGE};font-size:34px'>Nearly all of them, so our 70% layer wasn&#8217;t "
+        "cherry&#8209;picked.</b>"
+        "<div style='height:8px'></div>"
+        f"<span style='color:{GRAY};font-size:26px'>The best layer beats it by at most 0.04. Layer 0 is chance "
+        "by construction.</span>",
+        fill=CREAM, stroke="none", sw=0, size=26, align="left", valign="middle", spacing=24)
+    y += 110
 
     # bottom of the column: one section, "Conclusion and next steps", one short line per bullet
     bul = f"<span style='color:{ORANGE}'>&#9679;</span>&nbsp; "
@@ -565,7 +567,7 @@ def kbs():
              ("New:", "erase a direction, measure what the report loses.")]
     nxt = [("Difficulty or per&#8209;attempt error?", "Erase each part separately."),
            ("Commitment or correctness?", "Which one does the report follow?"),
-           ("More models, more controls:", "a second dense model; all four controlled.")]
+           ("More models, more controls:", "a second dense model; controls on all four models.")]
     line = lambda b, r: bul + (f"<b>{b}</b> " if b else "") + r
     CB = 22 + 4 * 36 + 3 * 10 + 22
     NB = 40 + 8 + 36 + 10 + 3 * 36 + 2 * 10 + 10 + 36

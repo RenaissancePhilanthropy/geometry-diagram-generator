@@ -1,6 +1,6 @@
 """Charts for the Knowing Before Saying poster, drawn in the poster's palette.
 
-Usage: python3 -I make_charts.py        (writes img_kbs/q1_setups.png and img_kbs/q2_erase.png)
+Usage: python3 -I make_charts.py        (writes img_kbs/q1_setups.png, q2_erase.png and q3_layers.png)
 
 Data sources, copied here so the script runs without the experiment branch:
   Q1  paper/appendices/W_worked_example.tex, table tab:cells (stated / probe AUROC, 16 cells).
@@ -8,7 +8,10 @@ Data sources, copied here so the script runs without the experiment branch:
       (Mistral x MATH, 150 held-out records, mode amplify, greedy turn 3): per gain, the AUROC of
       stated confidence and the mean stated confidence on right and on wrong answers, for w-hat
       and for the norm-matched random direction (random at g = 4 did not parse).
+  Q3  data/layer_curve_math.json, read from the vector paths of paper/figures/layer_curve_math.pdf
+      (probe AUROC by layer on MATH, grouped five-fold, mean over folds; the paper's fig:layers).
 """
+import json
 import os
 import matplotlib
 matplotlib.use("Agg")
@@ -116,7 +119,42 @@ def q2():
     plt.close(fig)
 
 
+# ---- Q3: probe AUROC by depth, one small panel per model ----------------------------------
+def q3():
+    d = json.load(open(os.path.join(HERE, "data", "layer_curve_math.json")))
+    order = ["Gemma-4-26B", "Qwen3.6-27B", "GLM-4.7-Flash", "Mistral-Small-24B"]   # same order as Q1, top to bottom
+    fig, axes = plt.subplots(1, 4, figsize=(8.6, 2.75), dpi=240, sharey=True)
+    for ax, name in zip(axes, order):
+        a = d["models"][name]["auroc"]
+        L = len(a) - 1
+        xs = [i / L for i in range(L + 1)]
+        fixed = round(d["fixed_rel_depth"] * L)
+        ax.fill_between(xs, 0.5, a, color=ORANGE, alpha=0.13, lw=0)
+        ax.plot(xs, a, color=ORANGE, lw=2.4, solid_joinstyle="round")
+        ax.axhline(0.5, color=GRAY, lw=1, ls=(0, (3, 3)))
+        ax.axvline(fixed / L, color=LINE, lw=1, ls=(0, (2, 2)))
+        ax.scatter([fixed / L], [a[fixed]], s=120, color=ORANGE, edgecolor=INK, linewidth=1.6, zorder=5)
+        ax.set_title(name, fontsize=14, fontweight="bold", color=INK, pad=6)
+        ax.set_xlim(-0.03, 1.03)
+        ax.set_ylim(0.45, 1.0)
+        ax.set_xticks([0, 0.5, 1])
+        ax.set_xticklabels(["first", "", "last"], fontsize=13)
+        ax.set_yticks([0.5, 0.75, 1.0])
+        ax.set_yticklabels(["0.5", "0.75", "1"], fontsize=13)
+        ax.grid(axis="y", color="#ECECEF", lw=0.8)
+        ax.set_axisbelow(True)
+    axes[0].text(0.06, 0.515, "chance", color=GRAY, fontsize=11, ha="left", va="bottom")
+    axes[0].annotate("our layer\n(70%)", xy=(0.7, 0.76), xytext=(0.32, 0.60), fontsize=11, color=INK,
+                     ha="center", arrowprops=dict(arrowstyle="-", color=GRAY, lw=1))
+    fig.supxlabel("layer, from first to last", fontsize=14, color=INK, y=0.06)
+    fig.supylabel("probe AUROC", fontsize=14, color=INK, x=0.01)
+    fig.tight_layout(rect=(0.015, 0.09, 1, 1), w_pad=1.0)
+    fig.savefig(os.path.join(OUT, "q3_layers.png"), facecolor="white")
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     q1()
     q2()
-    print("wrote", os.path.join(OUT, "q1_setups.png"), "and", os.path.join(OUT, "q2_erase.png"))
+    q3()
+    print("wrote q1_setups.png, q2_erase.png and q3_layers.png in", OUT)
