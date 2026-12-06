@@ -1,0 +1,121 @@
+"""Charts for the Knowing Before Saying poster, drawn in the poster's palette.
+
+Usage: python3 -I make_charts.py        (writes img_kbs/q1_setups.png and img_kbs/q2_erase.png)
+
+Data sources, copied here so the script runs without the experiment branch:
+  Q1  paper/appendices/W_worked_example.tex, table tab:cells (stated / probe AUROC, 16 cells).
+  Q2  branch feat/spatial-interp, interp/results/fix_mistral_math/steer_ablation.json
+      (Mistral x MATH, 150 held-out records, mode amplify, greedy turn 3): per gain, the AUROC of
+      stated confidence and the mean stated confidence on right and on wrong answers, for w-hat
+      and for the norm-matched random direction (random at g = 4 did not parse).
+"""
+import os
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, "img_kbs")
+
+ORANGE, INK, GRAY, LINE = "#F87248", "#131318", "#737382", "#B8B8C0"
+GREEN, RED, STATED = "#2F9E6E", "#D04A3A", "#9C9CA8"
+
+# Helvetica if present, else a metric twin, else matplotlib's default
+for fam in ("Helvetica", "Liberation Sans", "Arial"):
+    if any(f.name == fam for f in font_manager.fontManager.ttflist):
+        plt.rcParams["font.family"] = fam
+        break
+plt.rcParams.update({"axes.spines.top": False, "axes.spines.right": False, "axes.edgecolor": LINE,
+                     "xtick.color": INK, "ytick.color": INK, "axes.labelcolor": INK})
+
+# ---- Q1: stated confidence vs probe, one dot pair per setup --------------------------------
+TASKS = ["MMLU-Pro", "MATH", "GPQA", "Geometry"]
+MODELS = ["Gemma-4", "Qwen3.6", "GLM", "Mistral"]
+CELLS = {  # (stated, probe), tab:cells
+    "Gemma-4": [(0.76, 0.74), (0.57, 0.75), (0.80, 0.75), (0.66, 0.71)],
+    "Qwen3.6": [(0.74, 0.75), (0.59, 0.90), (0.61, 0.81), (0.87, 0.70)],
+    "GLM":     [(0.67, 0.85), (0.70, 0.95), (0.54, 0.70), (0.66, 0.95)],
+    "Mistral": [(0.67, 0.74), (0.79, 0.83), (0.57, 0.57), (0.65, 0.80)],
+}
+
+
+def q1():
+    fig, axes = plt.subplots(1, 4, figsize=(8.6, 3.7), dpi=240, sharey=True)
+    for t, ax in enumerate(axes):
+        for m, model in enumerate(MODELS):
+            s, p = CELLS[model][t]
+            yy = len(MODELS) - 1 - m
+            win = p > s
+            ax.plot([s, p], [yy, yy], color=ORANGE if win else LINE, lw=3.2, zorder=1, solid_capstyle="round")
+            ax.scatter([s], [yy], s=110, color=STATED, zorder=2, edgecolor="white", linewidth=1.2)
+            ax.scatter([p], [yy], s=110, color=ORANGE, zorder=3, edgecolor="white", linewidth=1.2)
+        ax.axvline(0.5, color=GRAY, lw=1, ls=(0, (3, 3)), zorder=0)
+        ax.set_xlim(0.45, 1.0)
+        ax.set_xticks([0.5, 0.75, 1.0])
+        ax.set_xticklabels(["0.5", "0.75", "1"], fontsize=14)
+        ax.set_title(TASKS[t], fontsize=17, fontweight="bold", color=INK, pad=8)
+        ax.set_ylim(-0.6, len(MODELS) - 0.4)
+        ax.tick_params(axis="y", length=0)
+        ax.grid(axis="x", color="#ECECEF", lw=0.8)
+        ax.set_axisbelow(True)
+        if t == 1:  # MATH: where the gap is largest
+            ax.set_facecolor("#FFF6F2")
+    axes[0].set_yticks(range(len(MODELS)))
+    axes[0].set_yticklabels(MODELS[::-1], fontsize=15)
+    axes[0].text(0.5, -0.55, "chance", color=GRAY, fontsize=12, ha="left", va="bottom")
+    fig.supxlabel("AUROC at predicting the model's own correctness", fontsize=15, color=INK, y=0.02)
+    h1 = plt.Line2D([], [], marker="o", ls="", ms=10, color=STATED, label="stated confidence")
+    h2 = plt.Line2D([], [], marker="o", ls="", ms=10, color=ORANGE, label="probe on the hidden state")
+    fig.legend(handles=[h1, h2], loc="upper center", ncol=2, frameon=False, fontsize=15, bbox_to_anchor=(0.5, 1.0))
+    fig.tight_layout(rect=(0, 0.03, 1, 0.87), w_pad=1.2)
+    fig.savefig(os.path.join(OUT, "q1_setups.png"), facecolor="white")
+    plt.close(fig)
+
+
+# ---- Q2: what the model says on right vs wrong answers, as w-hat is turned down and up ------
+GAINS = [0.0, 0.5, 1.0, 2.0, 4.0]
+RIGHT = [97.907, 96.686, 96.279, 93.895, 88.256]      # mean stated confidence, right answers
+WRONG = [96.484, 88.125, 83.906, 69.922, 53.672]      # mean stated confidence, wrong answers
+AUROC = [0.564, 0.810, 0.836, 0.845, 0.823]
+AUROC_LABEL = ["0.56", "0.81", "0.84", "0.85", "0.82"]   # as rounded in the paper's tab:ablation
+R_WRONG = [81.328, 83.281, 83.906, 83.656, None]      # random direction, wrong answers (g = 4 unparseable)
+
+
+def q2():
+    fig, ax = plt.subplots(figsize=(6.6, 4.5), dpi=240)
+    xs = list(range(len(GAINS)))                        # evenly spaced: the gains are settings, not a scale
+    ax.fill_between(xs, WRONG, RIGHT, color=ORANGE, alpha=0.12, lw=0)
+    rx = [x for x, v in zip(xs, R_WRONG) if v is not None]
+    ax.plot(rx, [v for v in R_WRONG if v is not None], ls=(0, (4, 3)), color=GRAY, lw=2, marker="s", ms=6,
+            label="wrong answers, random direction")
+    ax.plot(xs, RIGHT, color=GREEN, lw=3, marker="o", ms=9, label="right answers")
+    ax.plot(xs, WRONG, color=RED, lw=3, marker="o", ms=9, label="wrong answers")
+    for x, r, w in zip(xs, RIGHT, WRONG):
+        gy = (r + w) / 2 if r - w > 6 else max(r, w) + 3      # a tiny gap gets its label above the dots
+        ax.text(x + 0.1, gy, f"gap {r - w:.0f}", fontsize=14, color=ORANGE, fontweight="bold",
+                va="center", ha="left")
+    for x, a in zip(xs, AUROC_LABEL):
+        ax.text(x, 104.5, a, fontsize=14, color=INK, ha="center", va="bottom",
+                fontweight="bold" if x == 0 else "normal")
+    ax.text(-0.45, 104.5, "AUROC", fontsize=14, color=GRAY, ha="right", va="bottom")
+    ax.set_xticks(xs)
+    ax.set_xticklabels(["0\nerased", "0.5", "1\nuntouched", "2", "4"], fontsize=15)
+    ax.set_xlim(-0.5, len(xs) - 0.4)
+    ax.set_ylim(48, 104)
+    ax.set_yticks([50, 60, 70, 80, 90, 100])
+    ax.tick_params(axis="y", labelsize=14)
+    ax.set_xlabel("gain g on ŵ", fontsize=15)
+    ax.set_ylabel("mean stated confidence (0–100)", fontsize=15)
+    ax.grid(axis="y", color="#ECECEF", lw=0.8)
+    ax.set_axisbelow(True)
+    ax.legend(frameon=False, fontsize=14, loc="lower left")
+    fig.tight_layout()
+    fig.savefig(os.path.join(OUT, "q2_erase.png"), facecolor="white")
+    plt.close(fig)
+
+
+if __name__ == "__main__":
+    q1()
+    q2()
+    print("wrote", os.path.join(OUT, "q1_setups.png"), "and", os.path.join(OUT, "q2_erase.png"))

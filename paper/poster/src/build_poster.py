@@ -517,7 +517,7 @@ def kbs():
     q = lambda n, t: f"<span style='color:{ORANGE}'>Q{n}</span>&nbsp; {t}"
     text(x, y, COL_W, 44, q(1, "Does the hidden state know more than the stated confidence?"), size=31, bold=True)
     y += 54
-    _, iw, ih = image(img("c34.png"), x + (COL_W - 1000) / 2, y, w=1000)
+    _, iw, ih = image(img("q1_setups.png"), x + (COL_W - 1100) / 2, y, w=1100)
     y += ih + 12
     box(x, y, COL_W, 170,
         f"<b style='color:{ORANGE};font-size:34px'>In 12 of 16 setups, the hidden state beats stated confidence "
@@ -529,8 +529,8 @@ def kbs():
     y += 170 + 30
     text(x, y, COL_W, 44, q(2, "Does the stated confidence use it? Erase ŵ, Mistral on MATH."), size=31, bold=True)
     y += 54
-    pw = 700
-    _, iw, ih = image(img("c36.png"), x + (COL_W - pw) / 2, y, w=pw)
+    pw = 770
+    _, iw, ih = image(img("q2_erase.png"), x + (COL_W - pw) / 2, y, w=pw)
     y += ih + 12
     # hedged to what the paper supports: in this cell the probe beats self-report only across questions
     box(x, y, COL_W, 180,
