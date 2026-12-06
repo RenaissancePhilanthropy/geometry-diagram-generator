@@ -131,6 +131,25 @@ def _tick_key(group: str | None, ticks: int | None) -> int | str:
     return int(found[1]) if found else group or ""
 
 
+_MAX_CHEVRONS = 3  # both renderers cap a parallel group at three chevrons
+
+
+def _parallel_chevrons(ops, styles: dict) -> dict[str, int]:
+    """Chevrons drawn per parallel group, resolved as ``to_svg``/``to_tikz`` do: the mark ops in op
+    order (an op with a ``ticks`` override, or whose group is a key of the style table, is skipped
+    and draws one), a ``parallelN`` name is N, any other name (``parallel_1``, ``parallel``) its
+    encounter index among the parallel groups, capped at three."""
+    from geometry_diagrams.ir.render_util import _PARALLEL_COUNT_RE, resolve_mark_group_indices
+    groups: list[str] = []
+    for op in ops:
+        if op.kind in ("mark_segments", "mark_arcs") and getattr(op, "group", None) \
+                and getattr(op, "ticks", None) is None \
+                and (getattr(op, "style", None) or op.group) not in styles and op.group not in groups:
+            groups.append(op.group)
+    parallel = [g for g in groups if g.startswith("parallel")]
+    return {g: min(n, _MAX_CHEVRONS) for g, n in resolve_mark_group_indices(parallel, _PARALLEL_COUNT_RE).items()}
+
+
 def _arc_count(group: str | None) -> int:
     found = _ARC_GROUP.match(group or "")
     return min(int(found[1]), MAX_ARCS) if found else 1
@@ -181,6 +200,7 @@ class DrawingView:
         # replaced by edges / ordered polygons); it is read per op, never dumped.
         lowered = lower_render(effective_diagram(diagram), sym, [])
         styles = lowered.styles
+        self.parallel_chevrons = _parallel_chevrons(lowered.render, styles or {})
         for op in lowered.render:
             kind = op.kind
             if kind == "draw":
@@ -783,7 +803,7 @@ def _eval_line_name(args: dict, diagram_ir: dict | None, tikz_code: str | None) 
 def _eval_mark_group(args: dict, diagram_ir: dict | None, tikz_code: str | None) -> dict:
     """mark_group: the named segments (or angles) carry the same mark, read from
     ``mark_segments``/``mark_angles``: a tick count, a ``parallelN`` group or an arc count
-    common to all members; the optional ``count`` (ticks, arcs, or 1-3 chevrons read from the ``parallelN`` group name) requires that exact
+    common to all members; the optional ``count`` (ticks, arcs, or 1-3 chevrons resolved the way the renderers draw them) requires that exact
     number, which is how two groups drawn with different counts are told apart. Without it the check
     never counts marks the claim did not name, so two groups drawn with the same count cannot be
     told apart (an accepted limit)."""
@@ -808,12 +828,15 @@ def _eval_mark_group(args: dict, diagram_ir: dict | None, tikz_code: str | None)
     names = ", ".join("".join(m) for m in members)
     count = args.get("count")
     if count is not None:   # an exact tick or arc count, so two groups can be told apart by it
-        want = f"parallel{count}" if mark == "parallel" else count   # chevrons are the group name's N
-        if want in common:
+        if mark == "parallel":   # chevrons are drawn by resolved group index, not by the name alone
+            carried = sorted({view.parallel_chevrons.get(g, 1) for g in common})
+        else:
+            carried = sorted(common)
+        if count in carried:
             return _result(True)
         noun = {"tick": "tick", "parallel": "chevron", "angle": "arc"}[mark]
         return _result(False, f"{names} do not carry {count} {noun}(s)"
-                       + (f" (they carry {sorted(common)})" if common else " in common"))
+                       + (f" (they carry {carried})" if common else " in common"))
     if common:
         return _result(True)
     return _result(False, f"{names} do not carry the same {_GROUP_NOUN[mark]}")

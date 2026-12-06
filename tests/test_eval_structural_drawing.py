@@ -825,3 +825,62 @@ def test_polygon_count_square_reads_a_polygon_exterior_and_is_validated():
     for bad in ({"square": True}, {"sides": 4, "square": "yes"}, {"sides": 3, "square": True}, {"colour": 1}):
         with pytest.raises(ValueError):
             ct.structural_type("polygon_count").validate_args(bad, "x")
+
+
+def test_read_drawing_sees_both_arcs_of_a_resolved_angle_pair():
+    """The pipeline stores the resolved IR; its synthesized arm points must be defined on a recompile,
+    or the second arc of a mark_angle_pair silently disappears from what the structural checks read."""
+    from geometry_diagrams.ir.angle_pairs import resolve_angle_pairs
+    from geometry_diagrams.ir.ir import DiagramIR, PendingAnglePair, PointFixed
+    from geometry_diagrams.ir.to_sympy import compile_defs
+    diagram = DiagramIR(
+        define=[PointFixed(id=n, x=x, y=y) for n, x, y in (
+            ("A", 0, 0), ("B", 4, 0), ("C", 0, 2), ("D", 4, 2), ("G", 2.25, 0), ("H", 2.75, 2))],
+        pending_angle_pairs=[PendingAnglePair(
+            v1="G", v2="H", relation="corresponding", ray_ref_v1="B", ray_ref_v2="D", group="1")],
+    )
+    resolved = resolve_angle_pairs(diagram, compile_defs(diagram))
+    from evals.structural_drawing import read_drawing
+    view = read_drawing(resolved.model_dump(mode="json"))
+    assert len(view.angle_marks) == 2
+
+
+def _parallel_groups(*groups, styles=None):
+    segs = ["ab", "ac", "bc"]
+    figure = triangle_figure(
+        define=[{"id": "ab", "kind": "segment", "a": "A", "b": "B"},
+                {"id": "ac", "kind": "segment", "a": "A", "b": "C"},
+                {"id": "bc", "kind": "segment", "a": "B", "b": "C"}],
+        render=[{"kind": "mark_segments", "segs": [segs[i]], "group": g} for i, g in enumerate(groups)],
+    )
+    if styles:
+        figure["styles"] = styles
+    return figure
+
+
+def _chevrons(figure, member, count):
+    return run("mark_group", {"mark": "parallel", "members": [member], "count": count}, figure)["passed"]
+
+
+def test_parallel_count_follows_the_renderers_encounter_order_for_unnumbered_group_names():
+    d = _parallel_groups("parallel_1", "parallel_2")   # what the recipe lowerer and mark_parallel() name them
+    assert _chevrons(d, ["A", "B"], 1) is True and _chevrons(d, ["A", "B"], 2) is False
+    assert _chevrons(d, ["A", "C"], 2) is True and _chevrons(d, ["A", "C"], 1) is False
+
+
+def test_parallel_count_of_a_numbered_name_is_its_digit_and_other_names_their_encounter_index():
+    d = _parallel_groups("parallel2", "parallel_1")    # drawn with 2 chevrons, then the first unnumbered group: 1
+    assert _chevrons(d, ["A", "B"], 2) is True and _chevrons(d, ["A", "C"], 1) is True
+    d = _parallel_groups("parallel_1", "parallel2", "parallel")   # the renderers draw 1, 2, 2
+    assert [_chevrons(d, m, n) for m, n in ((["A", "B"], 1), (["A", "C"], 2), (["B", "C"], 2))] == [True] * 3
+
+
+def test_parallel_count_is_capped_at_three_like_the_renderers():
+    d = _parallel_groups("parallel5")
+    assert _chevrons(d, ["A", "B"], 3) is True and _chevrons(d, ["A", "B"], 5) is False
+
+
+def test_a_styled_parallel_group_is_skipped_by_the_encounter_count_and_draws_one():
+    d = _parallel_groups("parallel_s", "parallel_1", styles={"parallel_s": {"color": "red"}})
+    assert _chevrons(d, ["A", "B"], 1) is True    # skipped by the index, draws one
+    assert _chevrons(d, ["A", "C"], 1) is True    # so the next group is the FIRST in encounter order
