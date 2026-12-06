@@ -194,7 +194,7 @@ def geogenbench():
          "and grades the drawing.", size=29, color=GRAY)
     y += 96
     text(x, y, COL_W, 40, "Example: one prompt, two drawings "
-         f"<span style='font-weight:normal;color:{GRAY};font-size:26px'>· a T2 prompt · both rendered cleanly</span>",
+         f"<span style='font-weight:normal;color:{GRAY};font-size:26px'>· both rendered cleanly</span>",
          size=30, bold=True)
     y += 52
     box(x, y, COL_W, 100, f"<b style='color:{GRAY};font-size:22px'>PROMPT</b> &nbsp;&nbsp;"
@@ -204,7 +204,7 @@ def geogenbench():
     pill(x + (half - 200) / 2, y, 200, 64, "PASS", GREEN)
     pill(x + half + g2 + (half - 200) / 2, y, 200, 64, "FAIL", RED)
     y += 84
-    FH = 520
+    FH = 560
     box(x, y, half, FH, "", fill="#FFFFFF", stroke=GREEN, sw=4, arc=4)
     box(x + half + g2, y, half, FH, "", fill="#FFFFFF", stroke=RED, sw=4, arc=4)
     for i, name in enumerate(("c10_poster.png", "c11_poster.png")):     # labels enlarged by prep_gg_images.py
@@ -214,12 +214,10 @@ def geogenbench():
             iw_, ih_ = fit(img(name), w=half - 40)
         image(img(name), bx + (half - iw_) / 2, y + (FH - ih_) / 2, w=iw_)
     y += FH + 14
-    text(x, y, half, 80, "60° at B, 70° at C, foot H on BC. Every check holds.", size=T_SMALL, color=GRAY)
+    text(x, y, half, 80, "Every check holds: the right angle at H, and H on BC.", size=T_SMALL, color=GRAY)
     text(x + half + g2, y, half, 80, "Obtuse at B, so H falls outside BC and point_on_segment fails.",
          size=T_SMALL, color=GRAY)
-    y += 84
-    text(x, y, COL_W, 56, "Looking right is not the same as being right.", size=36, color=ORANGE, bold=True, align="center")
-    y += 56 + 56
+    y += 84 + 40
 
     y = section(0, y, 2, "Method")
 

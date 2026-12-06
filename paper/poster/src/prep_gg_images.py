@@ -26,9 +26,15 @@ FONT = "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"
 LABELS = {
     "c10": [("A", (516, 131), (516, 96)), ("B", (124, 802), (104, 830)),
             ("H", (515, 802), (516, 840)), ("C", (776, 802), (796, 830))],
-    "c11": [("A", (133, 108), (133, 80)), ("H", (133, 555), (133, 582)),
-            ("B", (250, 555), (262, 582)), ("C", (797, 553), (802, 580))],
+    "c11": [("A", (133, 108), (133, 70)), ("H", (133, 555), (133, 610)),
+            ("B", (250, 555), (262, 592)), ("C", (797, 553), (808, 590))],
 }
+
+
+# FAIL drawing only: show the error in red. BC extended (dashed) from B out to H, and a ring around H,
+# which lies off segment BC, so point_on_segment(H, B, C) fails. Original-image coordinates.
+MARKS = {"c11": {"extend": ((279, 535), (133, 535)), "ring": ((133, 535), 38)}}
+RED = (208, 74, 58)
 
 
 def relabel(name, size=46, erase=15, pad=50, thicken=3):
@@ -43,8 +49,24 @@ def relabel(name, size=46, erase=15, pad=50, thicken=3):
         d.text((nx, ny), ch, fill=0, font=font, anchor="mm")
     inv = im.point(lambda v: 255 if v < 215 else 0)
     x0, y0, x1, y1 = inv.getbbox()
+    im = im.convert("RGB")
+    mk = MARKS.get(name)
+    if mk:
+        d = ImageDraw.Draw(im)
+        (ax_, ay_), (bx_, by_) = mk["extend"]
+        dash, gapl = 16, 11
+        n = int(abs(ax_ - bx_) // (dash + gapl)) + 1
+        for i in range(n):                                   # dashed red extension of BC, B -> H
+            xa = ax_ - i * (dash + gapl)
+            xb = max(bx_, xa - dash)
+            if xa <= bx_:
+                break
+            d.line((xa, ay_, xb, by_), fill=RED, width=7)
+        (hx, hy), r = mk["ring"]
+        d.ellipse((hx - r, hy - r, hx + r, hy + r), outline=RED, width=7)
+        x0, y0 = min(x0, hx - r - 4), min(y0, hy - r - 4)
     im = im.crop((max(0, x0 - pad), max(0, y0 - pad), min(im.width, x1 + pad), min(im.height, y1 + pad)))
-    im.convert("RGB").save(G(name + "_poster.png"))
+    im.save(G(name + "_poster.png"))
     print("wrote", name + "_poster.png", im.size)
 
 
@@ -133,6 +155,6 @@ def results_chart():
 
 if __name__ == "__main__":
     relabel("c10", size=76, erase=15, thicken=5)
-    relabel("c11", size=56)
+    relabel("c11", size=70, thicken=5)
     grader_chart()
     results_chart()
