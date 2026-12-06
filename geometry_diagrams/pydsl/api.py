@@ -772,8 +772,8 @@ def _mark_group(
         raise ValueError(f"mark_{kind}() requires at least 2 items, got {len(items)}")
     if ticks is not None and (isinstance(ticks, bool) or not isinstance(ticks, int) or ticks < 1):
         raise ValueError(f"mark_{kind}(): ticks must be an integer >= 1, got {ticks!r}")
-    if chevrons is not None and (isinstance(chevrons, bool) or not isinstance(chevrons, int) or not 1 <= chevrons <= 3):
-        raise ValueError(f"mark_{kind}(): chevrons must be 1, 2 or 3, got {chevrons!r}")
+    if chevrons is not None and (isinstance(chevrons, bool) or not isinstance(chevrons, int) or chevrons < 1):
+        raise ValueError(f"mark_{kind}(): chevrons must be an integer >= 1, got {chevrons!r}")
 
     straight_ids: "list[str]" = []
     curved_ids: "list[str]" = []
@@ -826,11 +826,10 @@ def mark_equal(*items: "Segment | Ray | Arc | Sector", ticks: "int | None" = Non
 def mark_parallel(*items: "Segment | Ray", chevrons: "int | None" = None) -> None:
     """Mark segments/rays as parallel with matching chevron marks (>, >>,
     >>>). Same one-call-per-group contract as mark_equal(). Pass
-    `chevrons=N` (1, 2 or 3) to draw exactly N chevrons (e.g.
+    `chevrons=N` (any integer >= 1) to draw exactly N chevrons (e.g.
     mark_parallel(l1, l2, chevrons=2) for a double arrow); two calls with
     the same `chevrons` carry the same mark. Without it each call gets the
-    next chevron count in order, and only 3 distinct counts exist (a 4th call
-    silently reuses one). Requires at least 2 items. Rejects an
+    next chevron count in order (1, 2, 3, ...). Requires at least 2 items. Rejects an
     Arc/Sector outright (ValueError naming the type) rather than silently
     routing it through the arc-tick-mark op — parallelism isn't a
     renderable claim about a curve."""

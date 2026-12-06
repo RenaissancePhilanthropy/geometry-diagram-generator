@@ -75,7 +75,6 @@ ANGLE_SIDES = frozenset({"interior", "reflex"})
 SOLID_DEF_KINDS = frozenset({"rectangular_prism", "block_stack"})  # check_types._SOLID_KINDS (imports this module)
 COUNT_KEYS = ("circle", "straight")
 _GROUP_NOUN = {"tick": "tick count", "parallel": "parallel group", "angle": "arc count"}
-_TICK_GROUP = re.compile(r"^(?:tick)?(\d+)$")
 _ARC_GROUP = re.compile(r"^(?:arc)?(\d+)$")
 
 
@@ -124,22 +123,28 @@ class _AngleMark:
     which: str
 
 
-def _tick_key(group: str | None, ticks: int | None) -> int | str:
+_TICK_GLYPHS = ("|", "||", "|||", "s", "s|", "s||")  # the renderers' fixed palette (tkz-euclide's marks)
+
+
+def _tick_key(group: str | None, ticks: int | None, indices: dict[str, int]) -> int | str:
+    """What a reader sees on a tick-family mark: an explicit ``ticks`` count draws that many plain
+    ticks (no cap); otherwise the group's resolved palette entry, 1-3 ticks and then the slash glyphs
+    ``s``, ``s|``, ``s||`` (which have no tick count), clamped to the last entry like the renderers."""
     if ticks is not None:
         return ticks
-    found = _TICK_GROUP.match(group or "")
-    return int(found[1]) if found else group or ""
+    index = indices.get(group or "", 1)   # no group, or a styled one, draws a single tick
+    return index if index <= 3 else _TICK_GLYPHS[min(index, len(_TICK_GLYPHS)) - 1]
 
 
-_MAX_CHEVRONS = 3  # both renderers cap a parallel group at three chevrons
-
-
-def _parallel_chevrons(ops, styles: dict) -> dict[str, int]:
-    """Chevrons drawn per parallel group, resolved as ``to_svg``/``to_tikz`` do: the mark ops in op
-    order (an op with a ``ticks`` override, or whose group is a key of the style table, is skipped
-    and draws one), a ``parallelN`` name is N, any other name (``parallel_1``, ``parallel``) its
-    encounter index among the parallel groups, capped at three."""
-    from geometry_diagrams.ir.render_util import _PARALLEL_COUNT_RE, resolve_mark_group_indices
+def _mark_group_indices(ops, styles: dict) -> tuple[dict[str, int], dict[str, int]]:
+    """(chevrons per parallel group, palette index per tick group), resolved as ``to_svg``/``to_tikz``
+    do: the mark ops in op order (an op with a ``ticks`` override, or whose group is a key of the
+    style table, is skipped and draws one); ``parallelN``/``tickN`` is N and any other name
+    (``parallel_1``, ``equal_1``, ``2``) its encounter index among its own family's groups. Chevrons
+    have no cap (both renderers draw them as raw strokes)."""
+    from geometry_diagrams.ir.render_util import (
+        _PARALLEL_COUNT_RE, _TICK_COUNT_RE, resolve_mark_group_indices,
+    )
     groups: list[str] = []
     for op in ops:
         if op.kind in ("mark_segments", "mark_arcs") and getattr(op, "group", None) \
@@ -147,7 +152,9 @@ def _parallel_chevrons(ops, styles: dict) -> dict[str, int]:
                 and (getattr(op, "style", None) or op.group) not in styles and op.group not in groups:
             groups.append(op.group)
     parallel = [g for g in groups if g.startswith("parallel")]
-    return {g: min(n, _MAX_CHEVRONS) for g, n in resolve_mark_group_indices(parallel, _PARALLEL_COUNT_RE).items()}
+    ticks = [g for g in groups if not g.startswith("parallel")]
+    return (dict(resolve_mark_group_indices(parallel, _PARALLEL_COUNT_RE)),
+            dict(resolve_mark_group_indices(ticks, _TICK_COUNT_RE)))
 
 
 def _arc_count(group: str | None) -> int:
@@ -200,7 +207,7 @@ class DrawingView:
         # replaced by edges / ordered polygons); it is read per op, never dumped.
         lowered = lower_render(effective_diagram(diagram), sym, [])
         styles = lowered.styles
-        self.parallel_chevrons = _parallel_chevrons(lowered.render, styles or {})
+        self.parallel_chevrons, self.tick_indices = _mark_group_indices(lowered.render, styles or {})
         for op in lowered.render:
             kind = op.kind
             if kind == "draw":
@@ -275,7 +282,7 @@ class DrawingView:
                     if s in ends:
                         self.segment_marks.append(_SegmentMark(
                             *ends[s], "parallel" if parallel else "tick",
-                            str(group) if parallel else _tick_key(group, ticks),
+                            str(group) if parallel else _tick_key(group, ticks, self.tick_indices),
                         ))
             elif data["kind"] == "mark_angles":
                 count = _arc_count(data.get("group"))
@@ -591,9 +598,9 @@ def _validate_mark_group(args: dict, where: str) -> None:
         )
     count = args.get("count")
     if count is not None and (
-        isinstance(count, bool) or not isinstance(count, int) or count < 1 or (mark == "parallel" and count > 3)
+        isinstance(count, bool) or not isinstance(count, int) or count < 1 
     ):
-        raise ValueError(f"{where}: mark_group 'count' is a tick or arc count (an integer >= 1), 1 to 3 for 'parallel'")
+        raise ValueError(f"{where}: mark_group 'count' is a tick, arc or chevron count (an integer >= 1)")
     sides = args.get("sides")
     if sides is None:
         return
@@ -803,7 +810,7 @@ def _eval_line_name(args: dict, diagram_ir: dict | None, tikz_code: str | None) 
 def _eval_mark_group(args: dict, diagram_ir: dict | None, tikz_code: str | None) -> dict:
     """mark_group: the named segments (or angles) carry the same mark, read from
     ``mark_segments``/``mark_angles``: a tick count, a ``parallelN`` group or an arc count
-    common to all members; the optional ``count`` (ticks, arcs, or 1-3 chevrons resolved the way the renderers draw them) requires that exact
+    common to all members; the optional ``count`` (ticks, arcs or chevrons, the last resolved the way the renderers draw them) requires that exact
     number, which is how two groups drawn with different counts are told apart. Without it the check
     never counts marks the claim did not name, so two groups drawn with the same count cannot be
     told apart (an accepted limit)."""

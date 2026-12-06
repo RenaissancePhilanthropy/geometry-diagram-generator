@@ -535,9 +535,9 @@ def _ir_to_svg_impl(
     group_mark_symbols: dict[str, str] = {
         g: _MARK_SYMBOLS[min(idx, len(_MARK_SYMBOLS)) - 1] for g, idx in tick_group_indices.items()
     }
-    # parallel: 1/2/3 chevrons (capped — tkz-euclide's `>`/`>>`/`>>>` marks go no higher)
+    # parallel: N chevrons, drawn as raw strokes in both renderers (tkz-euclide has no chevron mark), so no cap
     group_chevron_counts: dict[str, int] = {
-        g: min(idx, 3) for g, idx in parallel_group_indices.items()
+        g: idx for g, idx in parallel_group_indices.items()
     }
     # raw, UNCAPPED index per group — what MarkArcs reads.
     group_tick_counts: dict[str, int] = {**tick_group_indices, **parallel_group_indices}

@@ -784,7 +784,6 @@ def test_mark_group_parallel_count_reads_the_group_name():
 
 
 @pytest.mark.parametrize("args", [
-    {"mark": "parallel", "members": [["A", "B"], ["B", "C"]], "count": 4},   # at most 3 chevrons
     {"mark": "parallel", "members": [["A", "B"], ["B", "C"]], "count": 0},
     {"mark": "tick", "members": [["A", "B"], ["A", "C"]], "count": 0},
     {"mark": "tick", "members": [["A", "B"], ["A", "C"]], "count": "2"},
@@ -875,12 +874,53 @@ def test_parallel_count_of_a_numbered_name_is_its_digit_and_other_names_their_en
     assert [_chevrons(d, m, n) for m, n in ((["A", "B"], 1), (["A", "C"], 2), (["B", "C"], 2))] == [True] * 3
 
 
-def test_parallel_count_is_capped_at_three_like_the_renderers():
+def test_parallel_count_has_no_cap_because_chevrons_are_raw_strokes():
     d = _parallel_groups("parallel5")
-    assert _chevrons(d, ["A", "B"], 3) is True and _chevrons(d, ["A", "B"], 5) is False
+    assert _chevrons(d, ["A", "B"], 5) is True and _chevrons(d, ["A", "B"], 3) is False
 
 
 def test_a_styled_parallel_group_is_skipped_by_the_encounter_count_and_draws_one():
     d = _parallel_groups("parallel_s", "parallel_1", styles={"parallel_s": {"color": "red"}})
     assert _chevrons(d, ["A", "B"], 1) is True    # skipped by the index, draws one
     assert _chevrons(d, ["A", "C"], 1) is True    # so the next group is the FIRST in encounter order
+
+
+def _tick_groups(*groups, ticks=None, styles=None):
+    segs = ["ab", "ac", "bc"]
+    ops = []
+    for i, g in enumerate(groups):
+        op = {"kind": "mark_segments", "segs": [segs[i]], "group": g}
+        if ticks and ticks[i] is not None:
+            op["ticks"] = ticks[i]
+        ops.append(op)
+    figure = triangle_figure(
+        define=[{"id": "ab", "kind": "segment", "a": "A", "b": "B"},
+                {"id": "ac", "kind": "segment", "a": "A", "b": "C"},
+                {"id": "bc", "kind": "segment", "a": "B", "b": "C"}], render=ops)
+    if styles:
+        figure["styles"] = styles
+    return figure
+
+
+def _ticks(figure, member, count):
+    return run("mark_group", {"mark": "tick", "members": [member], "count": count}, figure)["passed"]
+
+
+def test_tick_count_has_no_cap_for_an_explicit_ticks_field():
+    d = _tick_groups("equal_1", ticks=[4])
+    assert _ticks(d, ["A", "B"], 4) is True and _ticks(d, ["A", "B"], 3) is False
+
+
+def test_tick_count_of_an_unnumbered_group_is_its_encounter_index_like_the_renderers():
+    d = _tick_groups("equal_1", "equal_2", "equal_3")   # a pydsl mark_equal() without ticks=
+    assert [_ticks(d, m, n) for m, n in ((["A", "B"], 1), (["A", "C"], 2), (["B", "C"], 3))] == [True] * 3
+    d = _tick_groups("2", "tick1")   # a bare digit is NOT honoured: the first unnumbered group is encounter 1
+    assert _ticks(d, ["A", "B"], 1) is True and _ticks(d, ["A", "B"], 2) is False
+    assert _ticks(d, ["A", "C"], 1) is True        # tickN IS honoured
+
+
+def test_tick_groups_past_the_third_palette_entry_are_slash_glyphs_without_a_tick_count():
+    d = _tick_groups("tick4")
+    assert _ticks(d, ["A", "B"], 4) is False
+    res = run("mark_group", {"mark": "tick", "members": [["A", "B"]], "count": 4}, d)
+    assert "'s'" in res["message"]

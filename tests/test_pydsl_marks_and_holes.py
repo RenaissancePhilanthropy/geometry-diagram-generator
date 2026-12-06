@@ -661,7 +661,6 @@ def test_two_mark_parallel_calls_with_the_same_chevrons_share_the_mark():
     (lambda ab, cd: mark_equal(ab, cd, ticks=0), "ticks"),
     (lambda ab, cd: mark_equal(ab, cd, ticks=True), "ticks"),
     (lambda ab, cd: mark_equal(ab, cd, ticks="2"), "ticks"),
-    (lambda ab, cd: mark_parallel(ab, cd, chevrons=4), "chevrons"),
     (lambda ab, cd: mark_parallel(ab, cd, chevrons=0), "chevrons"),
     (lambda ab, cd: mark_proportional(ab, cd, ticks=-1), "ticks"),
 ])
@@ -693,6 +692,7 @@ def _mark_strokes(extra: str) -> int:
     ("mark_equal(ab, cd, ticks=4)", 8),              # four plain ticks on each, past the 3-tick symbols
     ("mark_parallel(ab, cd, chevrons=1)", 4),
     ("mark_parallel(ab, cd, chevrons=3)", 12),
+    ("mark_parallel(ab, cd, chevrons=5)", 20),       # no cap: chevrons are raw strokes
 ])
 def test_the_svg_draws_the_requested_number_of_marks(extra, strokes):
     assert _mark_strokes(extra) == strokes
@@ -722,3 +722,19 @@ def test_mark_angle_reflex_sets_the_other_side_and_draws_a_different_arc():
 def test_mark_angle_reflex_keeps_the_group_count():
     op, _ = _angle_mark_svg(group=2, reflex=True)
     assert op.which == "reflex" and op.group == "2"
+
+
+def _tikz_for(chevrons: int) -> str:
+    from geometry_diagrams.ir.to_sympy import compile_defs
+    from geometry_diagrams.ir.to_tikz import ir_to_tikz
+    with new_builder_context() as builder:
+        a, b, c, d = point(0, 0), point(4, 0), point(0, 4), point(4, 4)
+        mark_parallel(segment(a, b), segment(c, d), chevrons=chevrons)
+        ir = builder.build()
+    return ir_to_tikz(ir, compile_defs(ir))
+
+
+def test_tikz_draws_every_requested_chevron_without_a_cap():
+    def strokes(n):
+        return sum(1 for line in _tikz_for(n).splitlines() if line.startswith("\\draw") and "--" in line)
+    assert strokes(5) - strokes(3) == 8      # 2 more chevrons x 2 strokes x 2 segments

@@ -642,8 +642,8 @@ def _emit_op(
                         a, b = b, a
                     a_xy = (_f(sym[a].x), _f(sym[a].y))
                     b_xy = (_f(sym[b].x), _f(sym[b].y))
-                    # Same 3-chevron cap as the SVG renderer.
-                    n = min((group_tick_counts or {}).get(group, 1), 3)
+                    # Raw strokes, so any count (no cap), as in the SVG renderer.
+                    n = (group_tick_counts or {}).get(group, 1)
                     for (x1, y1), (x2, y2) in chevron_mark_strokes(
                         a_xy, b_xy, n, SEG_CHEVRON_TIP, SEG_CHEVRON_BACK,
                         SEG_CHEVRON_WING, SEG_CHEVRON_SPACING,
