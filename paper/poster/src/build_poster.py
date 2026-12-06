@@ -177,7 +177,7 @@ def geogenbench():
     img = lambda n: os.path.join(HERE, "img_gg", n)
     header("GeoGenBench: Symbolically Verified<br>Generation of Geometry Diagrams",
            "Mei Chen · Gordon Stein", "Renaissance Philanthropy")
-    band("A drawing can be graded exactly, with no judge. Graded this way, the scaffold matters more than the model.", h=92)
+    band("A scaffold makes drawings verifiable, and with it, the top models perform almost the same.", h=92)
     TOP_Y = BAND_Y + 92 + 40              # sections start just under the band, as on the confidence poster
     half = (COL_W - 46) // 2        # 540
     g2 = COL_W - 2 * half           # 46
@@ -332,7 +332,7 @@ def geogenbench():
 
     # bottom of the column: "Conclusion and next steps", one short line per bullet, QR top right of Next steps
     concl = [("Exact grading works:", "a program grades every drawing the same way."),
-             ("The scaffold matters most:", "with it, the top three are within a point."),
+             ("Verifiable drawings:", "with the scaffold, the top three are within a point."),
              ("The grader errs one way:", "lenient on about 1 pass in 6, never harsh."),
              ("New:", "the model draws, and a program grades it exactly.")]
     nxt = [("Check the stated angles:", "numeric checks for the T2 templates."),
