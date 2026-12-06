@@ -321,7 +321,7 @@ def geogenbench():
     _, iw, ih = image(img("grader_kappa.png"), x, y, w=470)
     # plain reading of the audit: two people re-graded 200 drawings without seeing the grader's verdict
     box(x + 500, y, COL_W - 500, ih,
-        f"<span style='font-size:24px;color:{GRAY}'>Two human graders labeled 200 drawings.</span><br><br>"
+        f"<span style='font-size:24px;color:{GRAY}'>Two labelers labeled 200 drawings.</span><br><br>"
         f"<span style='font-size:58px;font-weight:bold;color:{ORANGE}'>18%</span><br>"
         f"of the grader's <b>passes</b>, they marked wrong<br><br>"
         f"<span style='font-size:58px;font-weight:bold;color:{ORANGE}'>0%</span><br>"
