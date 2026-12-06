@@ -197,14 +197,16 @@ def geogenbench():
          f"<span style='font-weight:normal;color:{GRAY};font-size:26px'>· both rendered cleanly</span>",
          size=30, bold=True)
     y += 52
-    box(x, y, COL_W, 100, f"<b style='color:{GRAY};font-size:22px'>PROMPT</b> &nbsp;&nbsp;"
-        "<i>Draw an acute triangle ABC with 60° at B and 70° at C. Drop the altitude from A to BC, meeting it at H.</i>",
+    # verbatim from the benchmark, prompt tpl-t2-alt-ABC-H-60-70
+    box(x, y, COL_W, 140, f"<b style='color:{GRAY};font-size:22px'>PROMPT</b> &nbsp;&nbsp;"
+        "<i>Draw an acute triangle ABC where the angle at B is 60° and the angle at C is 70°. Drop the altitude "
+        "from vertex A to side BC, meeting it at the foot H. Mark the right angle at H and label all four points.</i>",
         fill=CREAM, stroke=LINE, sw=2, size=28, align="left", spacing=18)
-    y += 100 + 24
+    y += 140 + 24
     pill(x + (half - 200) / 2, y, 200, 64, "PASS", GREEN)
     pill(x + half + g2 + (half - 200) / 2, y, 200, 64, "FAIL", RED)
     y += 84
-    FH = 560
+    FH = 500
     box(x, y, half, FH, "", fill="#FFFFFF", stroke=GREEN, sw=4, arc=4)
     box(x + half + g2, y, half, FH, "", fill="#FFFFFF", stroke=RED, sw=4, arc=4)
     for i, name in enumerate(("c10_poster.png", "c11_poster.png")):     # labels enlarged by prep_gg_images.py
@@ -228,22 +230,35 @@ def geogenbench():
         return yy + 66
 
     y = step(y, "A", "Write the prompt and its checks together", "(one template)")
-    t = box(x + (COL_W - 720) / 2, y, 720, 76, "altitude_template(A, B, C, H, 60°, 70°)", fill=CREAM, stroke=LINE, sw=2, size=29)
+    # the real template (evals/generate_scenarios.py) and the seven checks it writes for this prompt
+    t = box(x + (COL_W - 900) / 2, y, 900, 76, "<span style='font-family:monospace'>t2_triangle_with_altitude</span>"
+            f" <span style='color:{GRAY};font-size:25px'>A, B, C, H · 60°, 70°</span>", fill=CREAM, stroke=LINE, sw=2, size=29)
     y += 116
-    p = box(x, y, half, 190, "<b>Prompt</b>, shown to the model<br><span style='font-size:26px'><i>“Draw an acute "
-            "triangle ABC with 60° at B and 70° at C…”</i></span>", fill="#FFFFFF", stroke=INK, sw=3, size=28)
-    c = box(x + half + g2, y, half, 190,
-            "<b>Checks</b>, never shown<br><span style='font-family:monospace;font-size:26px'>right_angle(A, H, B)<br>"
-            "point_on_segment(H, B, C)<br>mark_present(right_angle, H)</span>", fill=TINT, stroke=ORANGE, sw=4, size=28)
+    BH = 236
+    p = box(x, y, half, BH, "<b>Prompt</b>, shown to the model<br><span style='font-size:26px'><i>“…the angle at B is 60° "
+            "and the angle at C is 70°… Mark the right angle at H and label all four points.”</i></span>",
+            fill="#FFFFFF", stroke=INK, sw=3, size=28)
+    c = box(x + half + g2, y, half, BH,
+            "<b>Checks</b>, never shown<br><span style='font-family:monospace;font-size:25px'>right_angle(A, H, B)<br>"
+            "point_on_segment(H, B, C)<br>mark_present(right_angle, H)<br>label_present: A, B, C, H</span>",
+            fill=TINT, stroke=ORANGE, sw=4, size=28)
     edge(t, p, orth=True)
     edge(t, c, orth=True)
-    y += 190 + 12
-    text(x, y, COL_W, 40, "Both come from the same variables, so they cannot disagree.", size=T_SMALL, color=GRAY)
-    y += 40 + 60
+    y += BH + 12
+    text(x, y, COL_W, 76, "They never contradict each other, but they can miss part of the prompt: "
+         "<b>nothing here checks the 60° and 70°</b> (see Q3).", size=T_SMALL, color=GRAY)
+    y += 76 + 50
 
-    y = step(y, "B", "Grade the drawing", "(no person, no vision judge)")
+    y = step(y, "B", "Ask in two ways")
+    box(x, y, half, 150, "<b>Raw TikZ</b><br><span style='font-size:26px'>the model writes the drawing code</span>",
+        fill=CREAM, stroke=LINE, sw=2, size=29)
+    box(x + half + g2, y, half, 150, "<b>The scaffold</b><br><span style='font-size:26px'>a typed list of points and "
+        "lines first; our code draws it; up to 3 retries</span>", fill=TINT, stroke=ORANGE, sw=4, size=29)
+    y += 150 + 50
+
+    y = step(y, "C", "Grade the drawing", "(no person, no vision judge)")
     bw, bg = 262, 26
-    s1 = box(x, y, bw, 100, "model writes<br><b>TikZ</b>", fill=CREAM, stroke=LINE, sw=2, size=28)
+    s1 = box(x, y, bw, 100, "the drawing<br>in <b>TikZ</b>", fill=CREAM, stroke=LINE, sw=2, size=28)
     s2 = box(x + bw + bg, y, bw, 100, "parse the<br><b>coordinates</b>", fill=CREAM, stroke=LINE, sw=2, size=28)
     s3 = box(x + 2 * (bw + bg), y, bw, 100, "run the<br><b>checks</b>", fill=TINT, stroke=ORANGE, sw=4, size=28)
     s4 = box(x + 3 * (bw + bg), y, bw, 100, "<b>pass</b> · soft pass<br>· fail", fill=CREAM, stroke=LINE, sw=2, size=28)
@@ -252,14 +267,11 @@ def geogenbench():
     y += 100 + 14
     text(x, y, COL_W, 80, "15 checks such as right angle, midpoint and parallel, each a few lines of arithmetic. "
          "<b>A right angle is a dot product, not an opinion.</b>", size=29)
-    y += 80 + 60
-
-    y = step(y, "C", "Ask in two ways")
-    box(x, y, half, 150, "<b>Raw TikZ</b><br><span style='font-size:26px'>the model writes the drawing code</span>",
-        fill=CREAM, stroke=LINE, sw=2, size=29)
-    box(x + half + g2, y, half, 130, "<b>The scaffold</b><br><span style='font-size:26px'>a typed list of points and "
-        "lines first; our code draws it; up to 3 retries</span>", fill=TINT, stroke=ORANGE, sw=4, size=29)
-    y += 150 + 60
+    y += 80 + 6
+    # 6. soft pass, defined (evals/regrade.py: no failed check, at least one skipped)
+    text(x, y, COL_W, 40, "Soft pass: nothing failed, but a check couldn't run. Results count strict passes only.",
+         size=T_SMALL, color=GRAY)
+    y += 40 + 50
 
     y = step(y, "D", "801 prompts")
     text(x, y, COL_W, 40, "600 from 30 templates, 200 per tier, plus 201 from a K–12 curriculum.", size=29)
