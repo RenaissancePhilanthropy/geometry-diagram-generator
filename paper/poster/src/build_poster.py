@@ -319,8 +319,14 @@ def geogenbench():
     text(x, y, COL_W, 44, q(3, "Can the grader be trusted?"), size=31, bold=True)
     y += 54
     _, iw, ih = image(img("grader_kappa.png"), x, y, w=470)
-    stat(x + 500, y, COL_W - 500, ih, "18%", "of its <b>passes</b> failed by two blind raters<br><br>"
-         f"<span style='font-size:{T_STAT}px;font-weight:bold;color:{ORANGE}'>0%</span><br>of its <b>fails</b> were passed")
+    # plain reading of the audit: two people re-graded 200 drawings without seeing the grader's verdict
+    box(x + 500, y, COL_W - 500, ih,
+        f"<span style='font-size:24px;color:{GRAY}'>Two people re-graded 200 drawings,<br>without seeing the grader's verdict.</span><br><br>"
+        f"<span style='font-size:58px;font-weight:bold;color:{ORANGE}'>18%</span><br>"
+        f"of the grader's <b>passes</b>, they marked wrong<br><br>"
+        f"<span style='font-size:58px;font-weight:bold;color:{ORANGE}'>0%</span><br>"
+        f"of the grader's <b>fails</b>, they marked right",
+        fill=CREAM, stroke="none", sw=0, size=T_STATLBL, spacing=8)
     y += ih + 10
     y = answer(y, 140, "In a 200-drawing audit, it never failed a correct one.",
                "Almost all its misses are on T2, where the stated angles go unchecked.")
