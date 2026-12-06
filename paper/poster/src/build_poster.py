@@ -482,9 +482,11 @@ def kbs():
     y += PH + 36
 
     # the edit itself (paper, appendix "Intervention"): mean-centred scaling along the right-minus-wrong direction
+    # steer_confidence.py: w_raw = mean(X[ok]) - mean(X[fail]) on raw post_dtoken states at the read layer
+    # (no standardization, no PCA), fit half of the questions; mu = mean(X_fit @ w_hat) in the same-cell run.
     eq_rows = [("ŵ", "unit vector: mean right&#8209;answer state minus mean wrong&#8209;answer state (not the probe)"),
-               ("", "fit on the other half of the questions, so no steered answer shaped it"),
-               ("μ", "the average of h·ŵ over the answers being steered"),
+               ("", "in the full residual stream (no PCA), fit on the other half of the questions"),
+               ("μ", "the average of h·ŵ over the fit half: one fixed number"),
                ("g", "0 = mean ablation: every answer moves to μ, so right and wrong match along ŵ"),
                ("", "1 leaves it, 2 and 4 amplify. The rest of h is untouched.")]
     EQ_H = 18 + 40 + 6 + 50 + 10 + len(eq_rows) * 36 + (len(eq_rows) - 1) * 6 + 20
