@@ -5814,6 +5814,12 @@
       - {through: K, not_through: J}
       - through: [J, K]
       exact: true
+  - name: parallel
+    type: lines_parallel
+    args:
+      lines:
+      - {through: J, not_through: K}
+      - {through: K, not_through: J}
   - name: transversal
     type: lines_crossed_by
     args:
