@@ -329,7 +329,7 @@ def geogenbench():
         f"of the grader's <b>fails</b>, they marked right",
         fill=CREAM, stroke="none", sw=0, size=T_STATLBL, spacing=8)
     y += ih + 10
-    y = answer(y, 170, "It never fails a correct drawing, but 1 in 5 of its passes is wrong.",
+    y = answer(y, 170, "The grader never fails a correct drawing; 1 in 5 passes is wrong.",
                "Almost all of those are on T2, where the stated angles go unchecked. "
                "The 0.70 target was set before the audit.")
 
