@@ -129,7 +129,7 @@ List drawing commands in logical order (draw objects first, then points, then la
 | `fill` | `obj, opacity?: float` | Fill a polygon or circle |
 | `mark_right_angles` | `angles: [{a,o,b},...]` | Square mark at right angle |
 | `mark_angles` | `angles: [{a,o,b},...], which?: "interior"/"exterior"/"reflex", group?: str, style?: color` | Arc mark (see angle notation below) |
-| `mark_segments` | `segs: [...], group?: str` | Tick marks on segments |
+| `mark_segments` | `segs: [...], group?: str, ticks?: int` | Marks on segments: `ticks: N` draws exactly N tick marks. To mark segments as PARALLEL give a `group` named `parallel` or `parallelN` (`parallel2` draws two chevrons `>>`, `parallel` the next unused count). When the request says how many marks ("double arrows", "two ticks"), give that count; marks that must look different get different counts |
 | `label_point` | `p, text?: str, pos?: "auto"/"above"/"below"/"left"/"right"/"above left"/"above right"/"below left"/"below right"` | Label a point |
 | `label_angle` | `angle: {a,o,b}, text: str, style?: color` | Label an angle (see angle notation below) |
 | `label_segment` | `seg: SegId, text: str` | Label a segment length |

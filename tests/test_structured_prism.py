@@ -153,3 +153,8 @@ def test_structured_query_tool_answers_prism_and_true_length_queries():
     assert prism["volume"] == pytest.approx(24)
     length = json.loads(dispatch_query(sym, "length", {"segment": "s_diag"}))
     assert length["true_length"] == pytest.approx(5)
+
+
+def test_the_mark_segments_row_tells_the_model_about_counts_and_parallel_groups():
+    row = next(line for line in ins.build_structured_instructions().splitlines() if line.startswith("| `mark_segments`"))
+    assert "ticks?: int" in row and "parallelN" in row and "double arrows" in row
