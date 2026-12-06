@@ -196,9 +196,7 @@ def geogenbench():
     text(x, y, COL_W, 80, "Most geometry benchmarks ask models to read diagrams.<br>"
          "GeoGenBench asks models to draw diagrams and automates the grading.", size=29, color=GRAY)
     y += 96
-    text(x, y, COL_W, 40, "Example: one prompt, two drawings "
-         f"<span style='font-weight:normal;color:{GRAY};font-size:26px'>· both rendered cleanly</span>",
-         size=30, bold=True)
+    text(x, y, COL_W, 40, "Example", size=30, bold=True)
     y += 52
     # verbatim from the benchmark, prompt tpl-t2-alt-ABC-H-60-70
     box(x, y, COL_W, 140, f"<b style='color:{GRAY};font-size:22px'>PROMPT</b> &nbsp;&nbsp;"
