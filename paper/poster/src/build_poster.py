@@ -513,12 +513,12 @@ def kbs():
     # ---------------- column 2 ----------------
     x = COL_X[1]
     y = section(1, BODY_Y + 34, 3, "What we found")
-    _, iw, ih = image(img("c34.png"), x, y, w=COL_W)
+    _, iw, ih = image(img("c34.png"), x + (COL_W - 940) / 2, y, w=940)
     y += ih + 16
     finding(x, y, COL_W, 170, "12 / 16", "<b>The state carries more than the report.</b> The probe beats stated confidence "
             "in 12 of 16 cells. Mean gap 0.10. On MATH, 0.20.")
-    y += 196
-    pw = 700
+    y += 186
+    pw = 640
     _, iw, ih = image(img("c36.png"), x + (COL_W - pw) / 2, y, w=pw)
     y += ih + 16
     # hedged to what the paper supports: in this cell the probe beats self-report only across questions
@@ -526,12 +526,12 @@ def kbs():
             "stated confidence stops separating right from wrong; a random direction does nothing. In this cell "
             "the probe beats the report only across questions, so the direction may carry question difficulty.",
             num_size=48)
-    y += 250
+    y += 240
     text(x, y, COL_W, 100, "<b>Not every model.</b> On GLM, erasing changes nothing. On Qwen3.6 the self-report is nearly "
          "flat to begin with, so there is nothing to erase. Gemma-4 leaves too few failures to test.", size=T_SMALL, color=GRAY)
-    y += 120
+    y += 104
     # depth figure beside its text
-    fw = 560
+    fw = 470
     _, iw, ih = image(img("c31.png"), x, y, w=fw)
     text(x + fw + 30, y, COL_W - fw - 30, ih,
          "<b>Where in the network.</b> Fixed in advance at 70% of depth, for every model and every cell.<br><br>"
@@ -540,27 +540,41 @@ def kbs():
          "The dot is the fixed layer.</span>", size=30, valign="middle")
     y += ih
 
-    # conclusion: a numbered section at the foot of the column, the QR row in the space above it
-    CB = 290
-    cb_top = BOTTOM - CB
-    sec_y = cb_top - 108
-    section(1, sec_y, 4, "Conclusion")
-    bul = (f"<span style='color:{ORANGE}'>&#9679;</span>&nbsp; ")
+    # bottom of the column, built upward: 5 Next steps (text), 4 Conclusion (box)
+    bul = f"<span style='color:{ORANGE}'>&#9679;</span>&nbsp; "
+    NS_H = 236 + 46
+    ns_top = BOTTOM - NS_H
+    text(x, ns_top, COL_W, NS_H,
+         f"<i style='color:{GRAY}'>Open questions. Try them yourself with our code, or work on them with us.</i>"
+         "<div style='height:12px'></div>"
+         + bul + "<b>Difficulty or per&#8209;attempt error?</b> Split the erase effect into across&#8209;question and "
+         "within&#8209;question parts, erasing a question&#8209;level and a within&#8209;question direction separately."
+         "<div style='height:10px'></div>"
+         + bul + "<b>Commitment or correctness?</b> Test whether the self&#8209;report follows a commit&#8209;or&#8209;abstain "
+         "direction instead."
+         "<div style='height:10px'></div>"
+         + bul + "<b>More models, more controls.</b> The erase on a second dense model; surface and pre&#8209;attempt "
+         "controls on all four."
+         "<div style='height:10px'></div>"
+         f"<span style='color:{GRAY}'>Code, prompts, and every per&#8209;cell number: repository link to be added.</span>",
+         size=27)
+    ns_sec = ns_top - 108
+    section(1, ns_sec, 5, "Next steps")
+    CB = 260
+    cb_top = ns_sec - 24 - CB
     box(x, cb_top, COL_W, CB,
         bul + "<b>The state knows more than the report.</b> A linear probe on the hidden state beats stated "
         "confidence in 12 of 16 model&#8211;task cells."
-        "<div style='height:12px'></div>"
+        "<div style='height:10px'></div>"
         + bul + "<b>On Mistral, the report draws on it.</b> Erasing one direction takes most of it out of the "
         "self&#8209;report (0.84 &#8594; 0.56); that direction may encode question difficulty rather than "
         "per&#8209;attempt error."
-        "<div style='height:12px'></div>"
+        "<div style='height:10px'></div>"
         + bul + "<b>New:</b> erase a correctness direction and measure what the self&#8209;report loses.",
-        fill=TINT, stroke=ORANGE, sw=5, size=28, align="left", valign="middle", spacing=24)
-    qr = min(200, sec_y - 24 - (y + 24))
-    qr_y = sec_y - 24 - qr
-    print("kbs col2 text ends at", y, "; qr row at", qr_y, "size", qr)
-    qr_row(x, qr_y, "Code, prompts, and every per-cell number.<br><span style='color:#737382'>Repository link to be added.</span>",
-           size=qr)
+        fill=TINT, stroke=ORANGE, sw=5, size=27, align="left", valign="middle", spacing=20)
+    c_sec = cb_top - 108
+    section(1, c_sec, 4, "Conclusion")
+    print("kbs col2 text ends at", y, "; Conclusion header at", c_sec, "slack", c_sec - 24 - y)
 
 
 if __name__ == "__main__":
