@@ -323,21 +323,11 @@ def kbs():
            "Mei Chen¹ · Gordon Stein¹ · Andreas Ziegler²",
            "¹Renaissance Philanthropy   ²Institute for Aerospace Studies, University of Toronto", title_size=48)
     band("Open models carry a signal about their own errors that their stated confidence does not.", h=92)
-    # models row: orange label, then one lightly shaded chip per model, centred under the band
-    names = ["Mistral-Small-24B", "Qwen3.6-27B", "GLM-4.7-Flash", "Gemma-4-26B"]
-    lab_w, cg, ch = 410, 20, 56
-    cws = [len(n) * 17 + 44 for n in names]
-    mx = (W - (lab_w + cg + sum(cws) + cg * (len(names) - 1))) / 2
-    my = BAND_Y + 92 + 16
-    text(mx, my, lab_w, ch, "Tested on four open models", size=30, color=ORANGE, align="right", valign="middle", bold=True)
-    mx += lab_w + cg
-    for n, cw in zip(names, cws):
-        box(mx, my, cw, ch, n, fill=TINT, stroke="none", sw=0, size=30, arc=30)
-        mx += cw + cg
+    TOP_Y = BAND_Y + 92 + 40              # sections start just under the band
 
     # ---------------- column 1 ----------------
     x = COL_X[0]
-    y = section(0, BODY_Y + 34, 1, "The problem")
+    y = section(0, TOP_Y, 1, "The problem")
     text(x, y, COL_W, 44, "A model can be wrong and still say it is sure.")
     y += 60
     text(x, y, COL_W, 40, "Example: Mistral-Small-24B on a MATH problem "
@@ -407,7 +397,7 @@ def kbs():
     text(colon_x + 18, y + 100 + 8, MX + MW - colon_x - 18, 70, "Probe: 0.1% chance<br>this answer is right.", size=27,
          color=ORANGE, bold=True)
     y += 184 + 22
-    y += 50
+    y += 80
     sy = y
     y = section(0, y, 2, "Method: reading model state")
     # the arrow up to the ':' in turn 3 is drawn after the spec, starting from its Token row
@@ -442,7 +432,7 @@ def kbs():
     # two panels: read the direction, then erase it
     import math, random
     PG = 60                                  # gap between panels, holds the arrow
-    PW, PH = (COL_W - PG) // 2, 460
+    PW, PH = (COL_W - PG) // 2, 490
     SC = 1.15                                # scatter scale inside a panel
     a = math.radians(35)
     u = (math.cos(a), -math.sin(a))          # correctness direction (screen coords, y down)
@@ -515,7 +505,7 @@ def kbs():
 
     # ---------------- column 2 ----------------
     x = COL_X[1]
-    y = section(1, BODY_Y + 34, 3, "Results")
+    y = section(1, TOP_Y, 3, "Results")
     # each result: a question, its chart, then a one-line answer tile
     q = lambda n, t: f"<span style='color:{ORANGE}'>Q{n}</span>&nbsp; {t}"
     text(x, y, COL_W, 44, q(1, "Does the hidden state know more than the stated confidence?"), size=31, bold=True)
@@ -531,7 +521,7 @@ def kbs():
     y += 140 + 30
     text(x, y, COL_W, 44, q(2, "Does the stated confidence use it? Erase ŵ, Mistral on MATH."), size=31, bold=True)
     y += 54
-    pw = 770
+    pw = 840
     _, iw, ih = image(img("q2_erase.png"), x + (COL_W - pw) / 2, y, w=pw)
     y += ih + 12
     # hedged to what the paper supports: in this cell the probe beats self-report only across questions
