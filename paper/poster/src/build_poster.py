@@ -386,13 +386,8 @@ def kbs():
     edge(a, m, exit=(1, 50 / 170), entry=(0, 0.5))
     text(MX, y + 100 + 8, MW, 80, "▲ We read the hidden state here.<br>The probe flags this answer as wrong.", size=27, color=ORANGE, bold=True)
     y += 184 + 22
-    y += 30
-    y = section(0, y, 2, "What is new")
-    box(x, y, COL_W, 130, "Erase the correctness direction and measure the change in self&#8209;reported confidence.",
-        fill=CREAM, stroke="none", sw=0, size=34, bold=True, spacing=30)
-    y += 130 + 50
-
-    y = section(0, y, 3, "Method: reading model state")
+    y += 50
+    y = section(0, y, 2, "Method: reading model state")
     # where we read: the example's turn-3 reply as tokens, pinned at the step that writes the number
     y0, tx = y, x + 180
     text(x, y0, 170, 64, "Turn 3 of<br>the example", size=24, color=GRAY, bold=True, valign="middle")
@@ -405,21 +400,22 @@ def kbs():
     arrow(pin_x, y0 + 66, pill_x, bend_y, color=ORANGE, sw=5, via=[(pin_x, bend_y)])
     pill(pill_x, y0 + 30, COL_W - (pill_x - x), 120,
          "Probe on this state<br><span style='font-size:40px'>likely wrong</span>", ORANGE, size=27)
-    y += 170 + 12
+    y += 170 + 30
     text(x, y, COL_W, 36, f"<span style='color:{GREEN}'>●</span> right answer &nbsp;&nbsp;&nbsp;"
          f"<span style='color:{RED}'>●</span> wrong answer &nbsp;&nbsp;&nbsp;"
          f"<span style='color:{GRAY}'>each dot is one answer's hidden state (schematic)</span>", size=26)
-    y += 48
+    y += 56
 
     # two panels: read the direction, then erase it
     import math, random
     PG = 60                                  # gap between panels, holds the arrow
-    PW, PH = (COL_W - PG) // 2, 420
+    PW, PH = (COL_W - PG) // 2, 560
+    SC = 1.2                                 # scatter scale inside a panel
     a = math.radians(35)
     u = (math.cos(a), -math.sin(a))          # correctness direction (screen coords, y down)
     v = (math.sin(a), math.cos(a))           # perpendicular to it
     rng = random.Random(7)
-    pts = [(rng.gauss(52 if ok else -52, 16), rng.uniform(-82, 82), ok) for ok in [True] * 14 + [False] * 14]
+    pts = [(SC * rng.gauss(52 if ok else -52, 16), SC * rng.uniform(-82, 82), ok) for ok in [True] * 14 + [False] * 14]
     rng.shuffle(pts)
     panels = [("1. Read", "A linear probe learns the direction that best separates right answers from wrong ones."),
               ("2. Erase", "Remove that direction (g = 0), then ask for confidence. Does it still tell right from wrong?")]
@@ -427,31 +423,31 @@ def kbs():
         px = x + k * (PW + PG)
         box(px, y, PW, PH, "", fill=CREAM, stroke="none", sw=0)
         text(px + 26, y + 20, PW - 52, 44, head, size=34, color=ORANGE, bold=True)
-        cx, cy = px + PW / 2 - 30, y + 185
+        cx, cy = px + PW / 2 - 50, y + 70 + (PH - 70 - 128) / 2
         if k == 0:
-            arrow(cx - 125 * u[0], cy - 125 * u[1], cx + 150 * u[0], cy + 150 * u[1], color=ORANGE, sw=6)
-            text(cx + 150 * u[0] + 10, cy + 150 * u[1] - 30, 150, 64, "correctness<br>direction",
+            arrow(cx - 125 * SC * u[0], cy - 125 * SC * u[1], cx + 150 * SC * u[0], cy + 150 * SC * u[1], color=ORANGE, sw=6)
+            text(cx + 150 * SC * u[0] + 10, cy + 150 * SC * u[1] - 30, 150, 64, "correctness<br>direction",
                  size=24, color=ORANGE, bold=True)
             for s, t, ok in pts:
                 dot(cx + s * u[0] + t * v[0], cy + s * u[1] + t * v[1], GREEN if ok else RED)
             # the example's answer: a wrong one, ringed
-            s, t, _ = min((p for p in pts if not p[2]), key=lambda p: (p[0] + 52) ** 2 + (p[1] + 55) ** 2)
+            s, t, _ = min((p for p in pts if not p[2]), key=lambda p: (p[0] + 52 * SC) ** 2 + (p[1] + 55 * SC) ** 2)
             ex, ey = cx + s * u[0] + t * v[0], cy + s * u[1] + t * v[1]
             cell(f"ellipse;whiteSpace=wrap;html=1;fillColor=none;strokeColor={INK};strokeWidth=3;",
                  round(ex - 18, 1), round(ey - 18, 1), 36, 36)
             text(ex - 90, ey - 56, 180, 30, "the example", size=22, bold=True, align="center")
         else:
-            arrow(cx - 125 * u[0], cy - 125 * u[1], cx + 150 * u[0], cy + 150 * u[1], color=ORANGE, sw=4,
+            arrow(cx - 125 * SC * u[0], cy - 125 * SC * u[1], cx + 150 * SC * u[0], cy + 150 * SC * u[1], color=ORANGE, sw=4,
                   dashed=True, opacity=40)
-            text(cx + 150 * u[0] + 10, cy + 150 * u[1] - 30, 150, 64, "removed", size=24, color=ORANGE,
+            text(cx + 150 * SC * u[0] + 10, cy + 150 * SC * u[1] - 30, 150, 64, "removed", size=24, color=ORANGE,
                  bold=True, valign="middle")
-            arrow(cx - 110 * v[0], cy - 110 * v[1], cx + 110 * v[0], cy + 110 * v[1], color=LINE, sw=3, head=False)
+            arrow(cx - 110 * SC * v[0], cy - 110 * SC * v[1], cx + 110 * SC * v[0], cy + 110 * SC * v[1], color=LINE, sw=3, head=False)
             for s, t, ok in pts:
                 j = rng.uniform(-10, 10)
                 dot(cx + t * v[0] + j * u[0], cy + t * v[1] + j * u[1], GREEN if ok else RED)
-        text(px + 26, y + PH - 118, PW - 52, 104, cap, size=26)
+        text(px + 26, y + PH - 118, PW - 52, 104, cap, size=27)
     arrow(x + PW + 10, y + PH / 2, x + PW + PG - 10, y + PH / 2, color=INK, sw=6)
-    y += PH + 24
+    y += PH + 36
 
     # gain row
     lw = 250
@@ -463,12 +459,13 @@ def kbs():
     for k, (g, lab, hot) in enumerate(gains):
         box(x + lw + k * (cw + cg), y, cw, 84, f"<b>{g}</b><br><span style='font-size:23px'>{lab}</span>",
             fill=TINT if hot else "#FFFFFF", stroke=ORANGE if hot else LINE, sw=4 if hot else 2, size=28)
-    y += 84 + 14
+    y += 84 + 20
     text(x, y, COL_W, 36, "<b>Control.</b> The same gains on a random direction of the same size.", size=27)
-    y += 54
+    y += 64
     box(x, y, COL_W, 84, "<b>Reading the charts.</b> AUROC is how well a score ranks right answers above wrong ones. "
         "0.5 is a coin flip, 1 is perfect.", fill=CREAM, stroke="none", sw=0, size=27, align="left", spacing=20)
     y += 84 + 18
+    y = max(y, BOTTOM - 90)
     text(x, y, COL_W, 90, "Probe: standardize, 50 principal components, logistic regression. Five folds grouped by "
          "question, so it is scored only on questions it never saw. Thinking mode off, except in the answer turn of "
          "the Qwen3.6 and GLM steering runs.", size=24, color=GRAY)
@@ -477,7 +474,7 @@ def kbs():
 
     # ---------------- column 2 ----------------
     x = COL_X[1]
-    y = section(1, BODY_Y + 34, 4, "What we found")
+    y = section(1, BODY_Y + 34, 3, "What we found")
     _, iw, ih = image(img("c34.png"), x, y, w=COL_W)
     y += ih + 16
     finding(x, y, COL_W, 170, "12 / 16", "<b>The state carries more than the report.</b> The probe beats stated confidence "
@@ -503,9 +500,12 @@ def kbs():
          "The dot is the fixed layer.</span>", size=30, valign="middle")
     y += ih
 
-    top = takeaway(1, "Four open models carry information about their own errors that their self-report does not.<br>"
-                      "In Mistral, we have shown it is used when it self-reports.")
-    qr_y = top - 40 - 200
+    top = takeaway(1, f"<span style='color:{ORANGE}'>What is new:</span> erase the correctness direction and measure "
+                      "the change in self&#8209;reported confidence."
+                      "<div style='height:14px'></div>"
+                      "Four open models carry information about their own errors that their self-report does not.<br>"
+                      "In Mistral, we have shown it is used when it self-reports.", h=260)
+    qr_y = top - 20 - 200
     print("kbs col2 text ends at", y, "; qr row at", qr_y)
     qr_row(x, qr_y, "Code, prompts, and every per-cell number.<br><span style='color:#737382'>Repository link to be added.</span>")
 
