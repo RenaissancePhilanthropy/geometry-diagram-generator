@@ -518,18 +518,20 @@ def kbs():
     finding(x, y, COL_W, 170, "12 / 16", "<b>The state carries more than the report.</b> The probe beats stated confidence "
             "in 12 of 16 cells. Mean gap 0.10. On MATH, 0.20.")
     y += 196
-    pw = 840
+    pw = 700
     _, iw, ih = image(img("c36.png"), x + (COL_W - pw) / 2, y, w=pw)
     y += ih + 16
-    finding(x, y, COL_W, 200, "0.84<br>→ 0.56", "<b>On Mistral, the report uses the signal.</b> Erase the direction and "
-            "stated confidence stops separating right from wrong. A random direction does nothing. "
-            "The model becomes uniformly sure, not confused.", num_size=48)
-    y += 220
+    # hedged to what the paper supports: in this cell the probe beats self-report only across questions
+    finding(x, y, COL_W, 230, "0.84<br>→ 0.56", "<b>On Mistral, the report draws on this direction.</b> Erase it and "
+            "stated confidence stops separating right from wrong; a random direction does nothing. In this cell "
+            "the probe beats the report only across questions, so the direction may carry question difficulty.",
+            num_size=48)
+    y += 250
     text(x, y, COL_W, 100, "<b>Not every model.</b> On GLM, erasing changes nothing. On Qwen3.6 the self-report is nearly "
          "flat to begin with, so there is nothing to erase. Gemma-4 leaves too few failures to test.", size=T_SMALL, color=GRAY)
     y += 120
     # depth figure beside its text
-    fw = 600
+    fw = 560
     _, iw, ih = image(img("c31.png"), x, y, w=fw)
     text(x + fw + 30, y, COL_W - fw - 30, ih,
          "<b>Where in the network.</b> Fixed in advance at 70% of depth, for every model and every cell.<br><br>"
@@ -538,14 +540,27 @@ def kbs():
          "The dot is the fixed layer.</span>", size=30, valign="middle")
     y += ih
 
-    top = takeaway(1, f"<span style='color:{ORANGE}'>What is new:</span> erase the correctness direction and measure "
-                      "the change in self&#8209;reported confidence."
-                      "<div style='height:14px'></div>"
-                      "Four open models carry information about their own errors that their self-report does not.<br>"
-                      "In Mistral, we have shown it is used when it self-reports.", h=260)
-    qr_y = top - 20 - 200
-    print("kbs col2 text ends at", y, "; qr row at", qr_y)
-    qr_row(x, qr_y, "Code, prompts, and every per-cell number.<br><span style='color:#737382'>Repository link to be added.</span>")
+    # conclusion: a numbered section at the foot of the column, the QR row in the space above it
+    CB = 290
+    cb_top = BOTTOM - CB
+    sec_y = cb_top - 108
+    section(1, sec_y, 4, "Conclusion")
+    bul = (f"<span style='color:{ORANGE}'>&#9679;</span>&nbsp; ")
+    box(x, cb_top, COL_W, CB,
+        bul + "<b>The state knows more than the report.</b> A linear probe on the hidden state beats stated "
+        "confidence in 12 of 16 model&#8211;task cells."
+        "<div style='height:12px'></div>"
+        + bul + "<b>On Mistral, the report draws on it.</b> Erasing one direction takes most of it out of the "
+        "self&#8209;report (0.84 &#8594; 0.56); that direction may encode question difficulty rather than "
+        "per&#8209;attempt error."
+        "<div style='height:12px'></div>"
+        + bul + "<b>New:</b> erase a correctness direction and measure what the self&#8209;report loses.",
+        fill=TINT, stroke=ORANGE, sw=5, size=28, align="left", valign="middle", spacing=24)
+    qr = min(200, sec_y - 24 - (y + 24))
+    qr_y = sec_y - 24 - qr
+    print("kbs col2 text ends at", y, "; qr row at", qr_y, "size", qr)
+    qr_row(x, qr_y, "Code, prompts, and every per-cell number.<br><span style='color:#737382'>Repository link to be added.</span>",
+           size=qr)
 
 
 if __name__ == "__main__":
