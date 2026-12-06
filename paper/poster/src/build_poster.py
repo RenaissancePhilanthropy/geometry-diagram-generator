@@ -250,14 +250,24 @@ def geogenbench():
          "<b>nothing here checks the 60° and 70°</b> (see Q3).", size=T_SMALL, color=GRAY)
     y += 76 + 50
 
-    y = step(y, "B", "Ask in two ways")
+    y = step(y, "B", "801 prompts in three tiers")
+    text(x, y, COL_W, 40, "600 from 30 templates, 200 per tier (T1–T3), plus 201 from a K–12 curriculum.", size=29)
+    y += 58
+    tw3 = (COL_W - 2 * 26) // 3
+    box(x, y, tw3, 64, "<b>T1:</b> a single shape", fill="#FFFFFF", stroke=LINE, sw=2, size=28)
+    box(x + tw3 + 26, y, tw3, 64, "<b>T2:</b> adds one construction", fill="#FFFFFF", stroke=LINE, sw=2, size=28)
+    box(x + 2 * (tw3 + 26), y, tw3, 64, "<b>T3:</b> combines several", fill="#FFFFFF", stroke=LINE, sw=2, size=28)
+    y += 64
+    y += 50
+
+    y = step(y, "C", "Ask in two ways")
     box(x, y, half, 150, "<b>Raw TikZ</b><br><span style='font-size:26px'>the model writes the drawing code</span>",
         fill=CREAM, stroke=LINE, sw=2, size=29)
     box(x + half + g2, y, half, 150, "<b>The scaffold</b><br><span style='font-size:26px'>a typed list of points and "
         "lines first; our code draws it; up to 3 retries</span>", fill=TINT, stroke=ORANGE, sw=4, size=29)
     y += 150 + 50
 
-    y = step(y, "C", "Grade the drawing", "(no person, no vision judge)")
+    y = step(y, "D", "Grade the drawing", "(no person, no vision judge)")
     bw, bg = 262, 26
     s1 = box(x, y, bw, 100, "the drawing<br>in <b>TikZ</b>", fill=CREAM, stroke=LINE, sw=2, size=28)
     s2 = box(x + bw + bg, y, bw, 100, "parse the<br><b>coordinates</b>", fill=CREAM, stroke=LINE, sw=2, size=28)
@@ -266,22 +276,13 @@ def geogenbench():
     for a, b in ((s1, s2), (s2, s3), (s3, s4)):
         edge(a, b, exit=(1, 0.5), entry=(0, 0.5))
     y += 100 + 14
-    text(x, y, COL_W, 80, "15 checks such as right angle, midpoint and parallel, each a few lines of arithmetic. "
+    text(x, y, COL_W, 80, "15 symbolic checks such as right angle, midpoint and parallel, each a few lines of arithmetic. "
          "<b>A right angle is a dot product, not an opinion.</b>", size=29)
     y += 80 + 6
     # 6. soft pass, defined (evals/regrade.py: no failed check, at least one skipped)
     text(x, y, COL_W, 40, "Soft pass: nothing failed, but a check couldn't run. Results count strict passes only.",
          size=T_SMALL, color=GRAY)
-    y += 40 + 50
-
-    y = step(y, "D", "801 prompts in three tiers")
-    text(x, y, COL_W, 40, "600 from 30 templates, 200 per tier (T1–T3), plus 201 from a K–12 curriculum.", size=29)
-    y += 58
-    tw3 = (COL_W - 2 * 26) // 3
-    box(x, y, tw3, 64, "<b>T1:</b> a single shape", fill="#FFFFFF", stroke=LINE, sw=2, size=28)
-    box(x + tw3 + 26, y, tw3, 64, "<b>T2:</b> adds one construction", fill="#FFFFFF", stroke=LINE, sw=2, size=28)
-    box(x + 2 * (tw3 + 26), y, tw3, 64, "<b>T3:</b> combines several", fill="#FFFFFF", stroke=LINE, sw=2, size=28)
-    y += 64
+    y += 40
     print("gg col1 ends at", y, "of", BOTTOM)
 
     # ---------------- column 2 ----------------
@@ -313,8 +314,8 @@ def geogenbench():
     text(x, y, COL_W, 44, q(2, "How much do the models differ?"), size=31, bold=True)
     y += 54
     y = answer(y, 140, "With the scaffold, the top three are within a point.",
-               "Dashed box above. Without the scaffold, strict pass spreads from 92% to 36%. "
-               "Opus costs 7× what GPT&#8209;5.5 does.")
+               "Dashed box above. Without it, strict pass spreads from 92% to 36%. "
+               "The cheapest of the three is enough: Opus costs 7× GPT&#8209;5.5.")
     y += 26
     text(x, y, COL_W, 44, q(3, "Can the grader be trusted?"), size=31, bold=True)
     y += 54
@@ -322,25 +323,21 @@ def geogenbench():
     # plain reading of the audit: two people re-graded 200 drawings without seeing the grader's verdict
     box(x + 500, y, COL_W - 500, ih,
         f"<span style='font-size:24px;color:{GRAY}'>Two labelers each labeled 200 drawings.</span><br><br>"
-        f"<span style='font-size:58px;font-weight:bold;color:{ORANGE}'>18%</span><br>"
+        f"<span style='font-size:58px;font-weight:bold;color:{ORANGE}'>20%</span><br>"
         f"of the grader's <b>passes</b>, they marked wrong<br><br>"
         f"<span style='font-size:58px;font-weight:bold;color:{ORANGE}'>0%</span><br>"
         f"of the grader's <b>fails</b>, they marked right",
         fill=CREAM, stroke="none", sw=0, size=T_STATLBL, spacing=8)
     y += ih + 10
-    y = answer(y, 140, "In a 200-drawing audit, it never failed a correct one.",
-               "Almost all its misses are on T2, where the stated angles go unchecked.")
-    y += 14
-    text(x, y, COL_W, 100, "<b>Failures</b> are mostly clean drawings with wrong geometry. "
-         "<b>Limits:</b> near the ceiling on T1 and T2; curriculum prompts about halve scores (3 runs).",
-         size=T_SMALL, color=GRAY)
-    y += 100
+    y = answer(y, 170, "It never fails a correct drawing, but 1 in 5 of its passes is wrong.",
+               "Almost all of those are on T2, where the stated angles go unchecked. "
+               "The 0.70 target was set before the audit.")
 
     # bottom of the column: "Conclusion and next steps", one short line per bullet, QR top right of Next steps
-    concl = [("Exact grading is practical:", "same verdict, every time."),
-             ("Verifiable drawings:", "the top three land within a point."),
-             ("Slightly lenient:", "about 1 pass in 6 may be generous."),
-             ("New:", "the model draws; a program checks.")]
+    concl = [("The scaffold helps:", "+2 to +25 points on strict pass."),
+             ("The top models tie:", "with it, the top three land within a point."),
+             ("The grader is lenient:", "1 in 5 of its passes is wrong, mostly on T2."),
+             ("Limits:", "T1 and T2 are near the ceiling; curriculum prompts halve scores.")]
     nxt = [("Add", "numeric checks for the stated angles to T2."),
            ("Make", "every check runnable on raw TikZ, then rerun."),
            ("Write", "harder templates and add more curriculum prompts.")]
