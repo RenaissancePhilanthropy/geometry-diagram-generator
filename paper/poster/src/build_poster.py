@@ -520,10 +520,10 @@ def kbs():
     _, iw, ih = image(img("c34.png"), x + (COL_W - 1000) / 2, y, w=1000)
     y += ih + 12
     box(x, y, COL_W, 170,
-        f"<b style='color:{ORANGE};font-size:34px'>In 12 of 16 setups, a probe on the hidden state predicts correctness "
-        "better than the model&#8217;s own stated confidence.</b>"
+        f"<b style='color:{ORANGE};font-size:34px'>In 12 of 16 setups, the hidden state beats stated confidence "
+        "at predicting correctness.</b>"
         "<div style='height:8px'></div>"
-        f"<span style='color:{GRAY};font-size:26px'>A setup is one model on one task (4 models &#215; 4 tasks). "
+        f"<span style='color:{GRAY};font-size:26px'>Setup: one model on one task (4 &#215; 4). "
         "Mean gap 0.10 AUROC, 0.20 on MATH; one tie.</span>",
         fill=CREAM, stroke="none", sw=0, size=26, align="left", valign="middle", spacing=24)
     y += 170 + 30
@@ -533,9 +533,13 @@ def kbs():
     _, iw, ih = image(img("c36.png"), x + (COL_W - pw) / 2, y, w=pw)
     y += ih + 12
     # hedged to what the paper supports: in this cell the probe beats self-report only across questions
-    finding(x, y, COL_W, 180, "0.84<br>→ 0.56", "<b>Erased, the report stops separating right from wrong.</b> "
-            "A random direction changes nothing. Here the probe wins only across questions, so ŵ may carry "
-            "question difficulty.", num_size=48)
+    box(x, y, COL_W, 180,
+        f"<b style='color:{ORANGE};font-size:34px'>Erase ŵ, and stated confidence&#8217;s AUROC falls from "
+        "0.84 to 0.56.</b>"
+        "<div style='height:8px'></div>"
+        f"<span style='color:{GRAY};font-size:26px'>A random direction changes nothing. Here the probe wins only "
+        "across questions, so ŵ may carry question difficulty.</span>",
+        fill=CREAM, stroke="none", sw=0, size=26, align="left", valign="middle", spacing=24)
     y += 180 + 12
     text(x, y, COL_W, 70, "<b>Not every model.</b> GLM: erasing changes nothing. Qwen3.6: its report was flat to "
          "begin with. Gemma&#8209;4: too few failures to test.", size=T_SMALL, color=GRAY)
