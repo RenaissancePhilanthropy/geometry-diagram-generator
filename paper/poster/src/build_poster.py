@@ -401,7 +401,10 @@ def kbs():
     text(chip_x + CW + g2, y, 80, 100, "<b>90</b>", size=64, valign="middle")
     box(tag_x, y + 28, TW, 44, "✗ wrong", fill=RED, stroke="none", sw=0, size=26, color="#FFFFFF", bold=True, arc=50)
     colon_x = chip_x + CW / 2
-    text(colon_x + 18, y + 100 + 8, MX + MW - colon_x - 18, 70, "The probe flags this answer as wrong.", size=27,
+    # out-of-fold probe score for this attempt (math_test_algebra_1199.json_s2), P(right) = 0.0014; its three
+    # right attempts at the same question score 0.9999+. Source: feat/spatial-interp,
+    # interp/results/answersite/temporal_sites_mistral_math.json, per_record.retrospective (70% depth, grouped 5-fold).
+    text(colon_x + 18, y + 100 + 8, MX + MW - colon_x - 18, 70, "Probe: 0.1% chance<br>this answer is right.", size=27,
          color=ORANGE, bold=True)
     y += 184 + 22
     y += 50
