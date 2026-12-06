@@ -581,7 +581,7 @@ def kbs():
     text(x, nb_top + 48, COL_W, NB - 48,
          f"<i style='color:{GRAY}'>Open questions: try them with our code, or work on them with us.</i>" + gap
          + gap.join(line(b, r) for b, r in nxt) + gap
-         + f"<span style='color:{GRAY}'>Code, prompts, and every per&#8209;cell number: repository link to be added.</span>",
+         + f"<span style='color:{GRAY}'>Code and data: </span><b>github.com/RenaissancePhilanthropy/llm&#8209;knows&#8209;vs&#8209;says</b>",
          size=29)
     print("kbs col2 text ends at", y, "; section 4 header at", sec_y, "slack", sec_y - 24 - y)
 
