@@ -564,7 +564,7 @@ def kbs():
     bul = f"<span style='color:{ORANGE}'>&#9679;</span>&nbsp; "
     gap = "<div style='height:10px'></div>"
     concl = [("The state knows more:", "the residual&#8209;state probe wins in 12 of 16 setups."),
-             ("The report may use it:", "on Mistral, erasing one direction blunts it."),
+             ("The self&#8209;report may use that signal:", "on Mistral, erasing one direction blunts it."),
              ("A caveat:", "that direction may track question difficulty."),
              ("New:", "erase a direction; see what the report loses.")]
     nxt = [("Erase", "ŵ's difficulty and per&#8209;attempt parts one at a time."),
