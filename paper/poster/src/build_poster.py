@@ -190,8 +190,8 @@ def geogenbench():
     y = section(0, TOP_Y, 1, "The problem")
     text(x, y, COL_W, 44, "An LLM-generated diagram can look right and still be wrong.")
     y += 56
-    text(x, y, COL_W, 80, "Most geometry benchmarks ask a model to read a diagram. GeoGenBench asks it to draw one, "
-         "and grades the drawing.", size=29, color=GRAY)
+    text(x, y, COL_W, 80, "Most geometry benchmarks ask models to read diagrams.<br>"
+         "GeoGenBench asks models to draw one, and automates the grading.", size=29, color=GRAY)
     y += 96
     text(x, y, COL_W, 40, "Example: one prompt, two drawings "
          f"<span style='font-weight:normal;color:{GRAY};font-size:26px'>· both rendered cleanly</span>",
