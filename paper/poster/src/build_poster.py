@@ -86,6 +86,12 @@ def image(path, x, y, w=None, h=None):
     return cell(st, x, y, round(w), round(h)), round(w), round(h)
 
 
+def svg_image(path, x, y, w, h):
+    b64 = base64.b64encode(open(path, "rb").read()).decode()
+    st = f"shape=image;imageAspect=0;aspect=fixed;verticalLabelPosition=bottom;verticalAlign=top;image=data:image/svg+xml,{b64};"
+    return cell(st, x, y, round(w), round(h))
+
+
 def fit(path, w=None, h=None):
     """Size an image would take, without placing it."""
     iw, ih = png_size(path)
@@ -137,12 +143,11 @@ def qr_row(x, y, blurb, size=200, qr=None):
 def header(title, authors, affil, title_size=62):
     cell("rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=none;", 0, 0, W, H)   # page background
     cell(f"rounded=0;whiteSpace=wrap;html=1;fillColor={CREAM};strokeColor=none;", M, M, W - 2 * M, HEADER_BOTTOM - M)
-    # institution badge with white-on-dark wordmark
-    bw, bh, by = 380, 200, 110
-    box(80, by, bw, bh, "", fill=INK, stroke="none", sw=0, arc=8)
-    lw = 340
-    image(os.path.join(HERE, "rp_logo.png"), 100, by + (bh - 46) / 2, w=lw)
-    text(190, by, 260, bh, "Renaissance<br>Philanthropy", size=30, color="#FFFFFF", valign="middle", bold=True)
+    # Renaissance Philanthropy primary logo (dark wordmark, for light backgrounds), left of the title
+    bw = 380                                    # left/right reserve that keeps the title centred on the page
+    lw = 400
+    lh = round(lw * 281.5 / 991.5)              # rp_logo_primary.svg viewBox is cropped to the artwork
+    svg_image(os.path.join(HERE, "rp_logo_primary.svg"), 80, M + (HEADER_BOTTOM - M - lh) / 2, lw, lh)
     tx, tw = 80 + bw + 30, W - 2 * (80 + bw + 30)
     text(tx, 60, tw, 190, title, size=title_size, align="center", valign="middle", bold=True)
     text(tx, 250, tw, 60, authors, size=36, align="center", valign="middle")
