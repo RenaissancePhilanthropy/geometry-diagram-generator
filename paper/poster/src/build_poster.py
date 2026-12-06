@@ -522,39 +522,39 @@ def kbs():
     y += 54
     _, iw, ih = image(img("q1_setups.png"), x + (COL_W - 1100) / 2, y, w=1100)
     y += ih + 12
-    box(x, y, COL_W, 170,
+    box(x, y, COL_W, 140,
         f"<b style='color:{ORANGE};font-size:34px'>In 12 of 16 setups, the hidden state beats stated confidence "
         "at predicting correctness.</b>"
         "<div style='height:8px'></div>"
-        f"<span style='color:{GRAY};font-size:26px'>Setup: one model on one task (4 &#215; 4). "
-        "Mean gap 0.10 AUROC, 0.20 on MATH; one tie.</span>",
+        f"<span style='color:{GRAY};font-size:26px'>Setup = one model on one task. Mean gap 0.10; on MATH, 0.20.</span>",
         fill=CREAM, stroke="none", sw=0, size=26, align="left", valign="middle", spacing=24)
-    y += 170 + 30
+    y += 140 + 30
     text(x, y, COL_W, 44, q(2, "Does the stated confidence use it? Erase ŵ, Mistral on MATH."), size=31, bold=True)
     y += 54
     pw = 770
     _, iw, ih = image(img("q2_erase.png"), x + (COL_W - pw) / 2, y, w=pw)
     y += ih + 12
     # hedged to what the paper supports: in this cell the probe beats self-report only across questions
-    box(x, y, COL_W, 180,
+    box(x, y, COL_W, 150,
         f"<b style='color:{ORANGE};font-size:34px'>Erase ŵ, and stated confidence&#8217;s AUROC falls from "
         "0.84 to 0.56.</b>"
         "<div style='height:8px'></div>"
-        f"<span style='color:{GRAY};font-size:26px'>A random direction changes nothing. Here the probe wins only "
-        "across questions, so ŵ may carry question difficulty.</span>",
+        f"<span style='color:{GRAY};font-size:26px'>A random direction changes nothing. ŵ may encode question "
+        "difficulty.</span>",
         fill=CREAM, stroke="none", sw=0, size=26, align="left", valign="middle", spacing=24)
-    y += 180 + 12
-    text(x, y, COL_W, 70, "<b>Not every model.</b> GLM: erasing changes nothing. Qwen3.6: its report was flat to "
-         "begin with. Gemma&#8209;4: too few failures to test.", size=T_SMALL, color=GRAY)
-    y += 70 + 16
+    y += 150 + 12
+    text(x, y, COL_W, 36, "<b>Other models.</b> GLM: no effect. Qwen3.6: report already flat. "
+         "Gemma&#8209;4: too few failures.", size=T_SMALL, color=GRAY)
+    y += 36 + 26
+    text(x, y, COL_W, 44, q(3, "Where in the network is it?"), size=31, bold=True)
+    y += 54
     # depth figure beside its text
-    fw = 540
+    fw = 600
     _, iw, ih = image(img("c31.png"), x, y, w=fw)
     text(x + fw + 30, y, COL_W - fw - 30, ih,
-         "<b>Where in the network.</b> Fixed in advance at 70% of depth. The signal is there from the first "
-         "layers and flat across depth.<br><br>"
-         "<span style='color:#737382;font-size:26px'>Probe AUROC by depth on MATH. Layer 0 is chance: its token is "
-         "identical in every record. The dot is the fixed layer.</span>", size=30, valign="middle")
+         f"<b style='color:{ORANGE};font-size:34px'>From the first layers on, flat across depth.</b><br><br>"
+         f"<span style='color:{GRAY};font-size:26px'>Dot: the 70% layer, fixed in advance.</span>",
+         size=30, valign="middle")
     y += ih
 
     # bottom of the column: one section, "Conclusion and next steps", one short line per bullet
