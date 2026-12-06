@@ -389,13 +389,28 @@ def kbs():
     colon_x = MX + MW / 2 - 228.6 / 2 + 161.9 + 4.4
     text(MX, y + 100 + 8, colon_x - 18 - MX, 70, "The probe flags this answer as wrong.", size=27, color=ORANGE, bold=True)
     y += 184 + 22
-    y += 100
+    y += 60
     sy = y
     y = section(0, y, 2, "Method: reading model state")
     # arrow from the top of Method up to the ':' after "Confidence" in turn 3
     arrow(colon_x, sy + 40, colon_x, t3_y + 100 + 4, color=ORANGE, sw=6)
     text(colon_x + 18, sy - 6, x + COL_W - colon_x - 18, 76, "We read at<br>this state.", size=30, color=ORANGE,
          bold=True, valign="middle")
+    # spec: what exactly is read, where, and how the probe and the erase work
+    spec = [("State", "residual-stream hidden state, 2,048 to 5,120 dimensions"),
+            ("Token", "the one just before the turn&#8209;3 confidence number (the arrow)"),
+            ("Layer", "70% of depth: Mistral 28/40, Qwen3.6 45/64, GLM 33/47, Gemma&#8209;4 21/30"),
+            ("Probe", "standardize, 50 PCs, L2 logistic regression; scored on held-out questions only"),
+            ("Erase", "at that token and layer, scale the state along the probe direction by a gain g")]
+    rows = [(k, v, 36) for k, v in spec]   # each fits one line at 26 px (measured)
+    sh = sum(h for _, _, h in rows) + 8 * (len(rows) - 1) + 40
+    box(x, y, COL_W, sh, "", fill=CREAM, stroke="none", sw=0)
+    ry = y + 20
+    for k, v, h in rows:
+        text(x + 24, ry, 110, h, k, size=26, color=GRAY, bold=True)
+        text(x + 140, ry, COL_W - 164, h, v, size=26)
+        ry += h + 8
+    y += sh + 24
     text(x, y, COL_W, 36, f"<span style='color:{GREEN}'>●</span> right answer &nbsp;&nbsp;&nbsp;"
          f"<span style='color:{RED}'>●</span> wrong answer &nbsp;&nbsp;&nbsp;"
          f"<span style='color:{GRAY}'>each dot is one answer's hidden state (schematic)</span>", size=26)
@@ -404,7 +419,7 @@ def kbs():
     # two panels: read the direction, then erase it
     import math, random
     PG = 60                                  # gap between panels, holds the arrow
-    PW, PH = (COL_W - PG) // 2, 740
+    PW, PH = (COL_W - PG) // 2, 600
     SC = 1.45                                # scatter scale inside a panel
     a = math.radians(35)
     u = (math.cos(a), -math.sin(a))          # correctness direction (screen coords, y down)
@@ -442,7 +457,7 @@ def kbs():
                 dot(cx + t * v[0] + j * u[0], cy + t * v[1] + j * u[1], GREEN if ok else RED)
         text(px + 26, y + PH - 118, PW - 52, 104, cap, size=27)
     arrow(x + PW + 10, y + PH / 2, x + PW + PG - 10, y + PH / 2, color=INK, sw=6)
-    y += PH + 70
+    y += PH + 40
 
     # gain row
     lw = 250
@@ -460,12 +475,11 @@ def kbs():
     box(x, y, COL_W, 84, "<b>Reading the charts.</b> AUROC is how well a score ranks right answers above wrong ones. "
         "0.5 is a coin flip, 1 is perfect.", fill=CREAM, stroke="none", sw=0, size=27, align="left", spacing=20)
     y += 84 + 18
-    print("kbs col1 slack above the probe note:", BOTTOM - 90 - y)
-    y = max(y, BOTTOM - 90)
-    text(x, y, COL_W, 90, "Probe: standardize, 50 principal components, logistic regression. Five folds grouped by "
-         "question, so it is scored only on questions it never saw. Thinking mode off, except in the answer turn of "
-         "the Qwen3.6 and GLM steering runs.", size=24, color=GRAY)
-    y += 90
+    print("kbs col1 slack above the note:", BOTTOM - 34 - y)
+    y = max(y, BOTTOM - 34)
+    text(x, y, COL_W, 34, "Thinking mode off, except in the answer turn of the Qwen3.6 and GLM steering runs.",
+         size=24, color=GRAY)
+    y += 34
     print("kbs col1 ends at", y, "of", BOTTOM)
 
     # ---------------- column 2 ----------------
