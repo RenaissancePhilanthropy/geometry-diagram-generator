@@ -404,7 +404,7 @@ def kbs():
     text(colon_x + 18, y + 100 + 8, MX + MW - colon_x - 18, 70, "The probe flags this answer as wrong.", size=27,
          color=ORANGE, bold=True)
     y += 184 + 22
-    y += 70
+    y += 50
     sy = y
     y = section(0, y, 2, "Method: reading model state")
     # the arrow up to the ':' in turn 3 is drawn after the spec, starting from its Token row
@@ -415,17 +415,17 @@ def kbs():
             ("Token", "the one just before the turn&#8209;3 confidence number"),
             ("Layer", "70% of depth: Mistral 28/40, Qwen3.6 45/64, GLM 33/47, Gemma&#8209;4 21/30"),
             ("Probe", "standardize, 50 PCs, L2 logistic regression; scored on held-out questions only"),
-            ("Erase", "same layer, from the last turn&#8209;3 prompt token through every token it writes")]
+            ("Erase", "mean ablation along ŵ at that layer, from the last turn&#8209;3 prompt token on")]
     rows = [(k, v, 36) for k, v in spec]   # each fits one line at 26 px (measured)
-    sh = sum(h for _, _, h in rows) + 14 * (len(rows) - 1) + 56
+    sh = sum(h for _, _, h in rows) + 10 * (len(rows) - 1) + 44
     box(x, y, COL_W, sh, "", fill=CREAM, stroke="none", sw=0)
-    ry = y + 28
+    ry = y + 22
     for k, v, h in rows:
         if k == "Token":
             token_cy = ry + h / 2
         text(x + 24, ry, 110, h, k, size=26, color=GRAY, bold=True)
         text(x + 140, ry, COL_W - 164, h, v, size=26)
-        ry += h + 14
+        ry += h + 10
     # one line from the end of the Token row, across to under the colon, up to the ':' after "Confidence"
     tok_end = x + 140 + 562 + 18           # Token text is 562 px at 26 px (measured)
     dot(tok_end, token_cy, ORANGE, r=8)
@@ -434,7 +434,7 @@ def kbs():
     text(x, y, COL_W, 36, f"<span style='color:{GREEN}'>●</span> right answer &nbsp;&nbsp;&nbsp;"
          f"<span style='color:{RED}'>●</span> wrong answer &nbsp;&nbsp;&nbsp;"
          f"<span style='color:{GRAY}'>each dot is one answer's hidden state (schematic)</span>", size=26)
-    y += 66
+    y += 56
 
     # two panels: read the direction, then erase it
     import math, random
@@ -449,8 +449,8 @@ def kbs():
     rng.shuffle(pts)
     panels = [("1. Read", "A linear probe reads right versus wrong from this state. ŵ points from the wrong answers "
                           "to the right ones."),
-              ("2. Erase", "Move every answer to the average position along ŵ (g = 0). Does stated confidence "
-                           "still tell right from wrong?")]
+              ("2. Erase", "Every answer moves to the average along ŵ (g = 0). Does stated confidence still "
+                           "tell right from wrong?")]
     for k, (head, cap) in enumerate(panels):
         px = x + k * (PW + PG)
         box(px, y, PW, PH, "", fill=CREAM, stroke="none", sw=0)
@@ -479,22 +479,26 @@ def kbs():
                 dot(cx + t * v[0] + j * u[0], cy + t * v[1] + j * u[1], GREEN if ok else RED)
         text(px + 26, y + PH - 118, PW - 52, 104, cap, size=27)
     arrow(x + PW + 10, y + PH / 2, x + PW + PG - 10, y + PH / 2, color=INK, sw=6)
-    y += PH + 46
+    y += PH + 36
 
     # the edit itself (paper, appendix "Intervention"): mean-centred scaling along the right-minus-wrong direction
     eq_rows = [("ŵ", "unit vector: mean right&#8209;answer state minus mean wrong&#8209;answer state (not the probe)"),
                ("", "fit on the other half of the questions, so no steered answer shaped it"),
                ("μ", "the average of h·ŵ over the answers being steered"),
-               ("g", "0 erases (every answer moves to μ), 1 leaves it, 2 and 4 amplify")]
-    EQ_H = 24 + 50 + 16 + len(eq_rows) * 36 + (len(eq_rows) - 1) * 6 + 22
+               ("g", "0 = mean ablation: every answer moves to μ, so right and wrong match along ŵ"),
+               ("", "1 leaves it, 2 and 4 amplify. The rest of h is untouched.")]
+    EQ_H = 18 + 40 + 6 + 50 + 10 + len(eq_rows) * 36 + (len(eq_rows) - 1) * 6 + 20
     box(x, y, COL_W, EQ_H, "", fill=CREAM, stroke="none", sw=0)
-    text(x, y + 24, COL_W, 50, "h &larr; h + (g &minus; 1) (h·ŵ &minus; μ) ŵ", size=38, align="center", valign="middle")
-    ry = y + 24 + 50 + 16
+    text(x + 24, y + 18, COL_W - 48, 40, "Erase = mean ablation along the difference&#8209;of&#8209;means direction ŵ",
+         size=30, bold=True, valign="middle")
+    text(x, y + 18 + 40 + 6, COL_W, 50, "h &larr; h + (g &minus; 1) (h·ŵ &minus; μ) ŵ", size=38, align="center",
+         valign="middle")
+    ry = y + 18 + 40 + 6 + 50 + 10
     for k, v in eq_rows:
         text(x + 24, ry, 60, 36, k, size=28, color=ORANGE, bold=True, align="center")
         text(x + 94, ry, COL_W - 118, 36, v, size=26)
         ry += 36 + 6
-    y += EQ_H + 20
+    y += EQ_H + 14
     text(x, y, COL_W, 36, "<b>Control.</b> The same edit along a random direction of the same size.", size=27)
     y += 36 + 18
     print("kbs col1 slack above the note:", BOTTOM - 34 - y)
