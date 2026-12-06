@@ -274,9 +274,9 @@ def geogenbench():
          size=T_SMALL, color=GRAY)
     y += 40 + 50
 
-    y = step(y, "D", "801 prompts")
-    text(x, y, COL_W, 40, "600 from 30 templates, 200 per tier, plus 201 from a K–12 curriculum.", size=29)
-    y += 48
+    y = step(y, "D", "801 prompts in three tiers")
+    text(x, y, COL_W, 40, "600 from 30 templates, 200 per tier (T1–T3), plus 201 from a K–12 curriculum.", size=29)
+    y += 58
     tw3 = (COL_W - 2 * 26) // 3
     box(x, y, tw3, 90, "<b>T1</b><br>a single shape", fill="#FFFFFF", stroke=LINE, sw=2, size=28)
     box(x + tw3 + 26, y, tw3, 90, "<b>T2</b><br>adds one construction", fill="#FFFFFF", stroke=LINE, sw=2, size=28)
