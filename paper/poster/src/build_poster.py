@@ -305,7 +305,7 @@ def geogenbench():
                "*Partial coverage.")
     y += 10
     # the loose rate (tab:headline) changes the picture; say so on the poster, not only in the paper
-    text(x, y, COL_W, 70, "<b>Counting soft passes</b>, raw TikZ comes close (top three: 95% vs 93–94%), "
+    text(x, y, COL_W, 70, "<b>Counting soft passes</b>, raw TikZ edges ahead (top three: 95% vs 93–94% with the scaffold), "
          "so part of the gain may be that every check can run.",
          size=T_SMALL, color=GRAY)
     y += 70 + 20
