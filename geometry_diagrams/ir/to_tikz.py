@@ -322,10 +322,44 @@ def _rotate_around(ell: RotatedEllipse, cx: float, cy: float) -> str:
     return f"rotate around={{{fmt_num(ell.rotation_deg)}:({fmt_num(cx)},{fmt_num(cy)})}}"
 
 
+# Characters the renderer's fonts do not have: the bundled text font lacks lowercase Greek, the arrows,
+# the angle sign and the congruence sign, and Computer Modern math (cmmi) lacks every Greek letter as a
+# literal Unicode character, so each of them needs its LaTeX command (the SVG renderer reads them directly).
+_GREEK_LOWER = {
+    "α": "alpha", "β": "beta", "γ": "gamma", "δ": "delta", "ε": "epsilon", "ζ": "zeta", "η": "eta",
+    "θ": "theta", "ι": "iota", "κ": "kappa", "λ": "lambda", "μ": "mu", "ν": "nu", "ξ": "xi",
+    "π": "pi", "ρ": "rho", "σ": "sigma", "τ": "tau", "υ": "upsilon", "φ": "phi", "χ": "chi",
+    "ψ": "psi", "ω": "omega", "ϑ": "vartheta", "ϕ": "varphi", "ϵ": "varepsilon",
+}
+_GREEK_UPPER = {
+    "Γ": "Gamma", "Δ": "Delta", "Θ": "Theta", "Λ": "Lambda", "Ξ": "Xi", "Π": "Pi", "Σ": "Sigma",
+    "Φ": "Phi", "Ψ": "Psi", "Ω": "Omega",
+}
+_MATH_SYMBOLS = {
+    "∠": "angle", "→": "rightarrow", "←": "leftarrow", "↔": "leftrightarrow", "⇒": "Rightarrow",
+    "≅": "cong", "∼": "sim", "∝": "propto", "∈": "in", "∉": "notin", "∪": "cup", "∩": "cap",
+    "⊂": "subset", "⊆": "subseteq", "∅": "emptyset", "∴": "therefore", "∵": "because",
+}
+
+
+def _command_map(*tables: dict) -> dict[str, str]:
+    return {ch: name for table in tables for ch, name in table.items()}
+
+
 def _to_latex(text: str) -> str:
     """Convert Unicode math symbols to LaTeX equivalents for use inside $...$."""
     text = re.sub(r'√([^√\s]*)', lambda m: f'\\sqrt{{{m.group(1)}}}' if m.group(1) else '\\sqrt{}', text)
     text = text.replace('°', r'^\circ')
+    for ch, name in _command_map(_GREEK_LOWER, _GREEK_UPPER, _MATH_SYMBOLS).items():
+        text = text.replace(ch, f"\\{name}{{}}")
+    return text
+
+
+def _text_mode_symbols(text: str) -> str:
+    """Plain-text label: the characters the text font lacks become inline math (``θ`` is ``$\\theta$``);
+    uppercase Greek stays as typed, the font has it."""
+    for ch, name in _command_map(_GREEK_LOWER, _MATH_SYMBOLS).items():
+        text = text.replace(ch, f"${{\\{name}}}$")
     return text
 
 
@@ -340,7 +374,7 @@ def _escape_text_label(text: str) -> str:
     ``$`` or a backslash is already LaTeX and is returned unchanged."""
     if "$" in text or "\\" in text:
         return text
-    return "".join(_TEX_SPECIALS.get(ch, ch) for ch in text)
+    return _text_mode_symbols("".join(_TEX_SPECIALS.get(ch, ch) for ch in text))
 
 
 def _emit_op(
