@@ -193,9 +193,10 @@ def geogenbench():
     bul = f"<span style='color:{ORANGE}'>&#9679;</span>&nbsp; "
     gap = "<div style='height:10px'></div>"
     line = lambda b, r: bul + (f"<b>{b}</b> " if b else "") + r
-    # section 4 runs across the bottom of the page: conclusion box, then next steps; the columns stop above it
-    CONC_H, NEXT_H, S4_GAP = 110, 256, 20
-    SEC4_Y = BOTTOM - (108 + CONC_H + S4_GAP + NEXT_H)
+    # section 4 runs across the bottom of the page: each limit of this version beside its answer in the next
+    # benchmark; the columns stop above it
+    ROW_H, ROW_GAP, HEAD_H = 100, 14, 52
+    SEC4_Y = BOTTOM - (108 + HEAD_H + 3 * ROW_H + 2 * ROW_GAP)
     COL_LIMIT = SEC4_Y - 32
 
     # ---------------- column 1 ----------------
@@ -309,12 +310,12 @@ def geogenbench():
     text(x, y, COL_W, 44, q(1, "Does the scaffold help?"), size=31, bold=True)
     y += 54
     cw = COL_W
-    SP = 30                                  # extra air between the Results blocks, so the column ends level with column 1
+    SP = 18                                  # extra air between the Results blocks, so the column ends level with column 1
     _, iw, ih = image(img("results_bars.png"), x + (COL_W - cw) / 2, y, w=cw)
     y += ih + 10 + SP
-    y = answer(y, 140, "Scaffold helps on strict pass: +2 to +25 points for all five models.",
-               "Gemini 2.5 Pro gains most (+25), GPT&#8209;5.5 least (+2). 600 prompts × 3 runs. "
-               "*Partial coverage.")
+    y = answer(y, 160, "Scaffold helps on strict pass: +2 to +25 points for all five models.",
+               "Gemini 2.5 Pro gains most (+25), GPT&#8209;5.5 least (+2). The scaffold bundles a typed list, our "
+               "compiler and up to 3 retries; we have not separated them. 600 prompts × 3 runs. *Partial coverage.")
     y += 10
     # the loose rate (tab:headline) changes the picture; say so on the poster, not only in the paper
     text(x, y, COL_W, 70, "<b>Counting soft passes</b>, raw TikZ edges ahead (top three: 95% vs 93–94% with the scaffold), "
@@ -323,55 +324,51 @@ def geogenbench():
     y += 70 + 20 + SP
     text(x, y, COL_W, 44, q(2, "How much do the models differ?"), size=31, bold=True)
     y += 54
-    y = answer(y, 140, "With the scaffold, the top three are within a point.",
-               "Dashed box above. Without it, strict pass spreads from 92% to 36%. "
-               "The cheapest of the three is enough: Opus costs 7× GPT&#8209;5.5.")
+    y = answer(y, 175, "With the scaffold, the top three are within a point.",
+               "Dashed box above. Without it, strict pass spreads from 92% to 36%. On T3 alone they do separate: "
+               "GPT&#8209;5.5 93%, Sonnet 87%, Opus 82%. The cheapest is enough overall: Opus costs 7× GPT&#8209;5.5.")
     y += 26 + SP
     text(x, y, COL_W, 44, q(3, "Can the grader be trusted?"), size=31, bold=True)
     y += 54
     _, iw, ih = image(img("grader_kappa.png"), x, y, w=470)
     # plain reading of the audit: two people re-graded 200 drawings without seeing the grader's verdict
     box(x + 500, y, COL_W - 500, ih,
-        f"<span style='font-size:24px;color:{INK}'>Two labelers each labeled 200 drawings.</span><br><br>"
+        f"<span style='font-size:24px;color:{INK}'>Two labelers, blind to the grader's verdict, each labeled 200 drawings.</span><br><br>"
         f"<span style='font-size:58px;font-weight:bold;color:{ORANGE}'>20%</span><br>"
-        f"of the grader's <b>passes</b>, they marked wrong<br><br>"
+        f"of the grader's 179 <b>passes</b>, they marked wrong<br><br>"
         f"<span style='font-size:58px;font-weight:bold;color:{ORANGE}'>0%</span><br>"
-        f"of the grader's <b>fails</b>, they marked right",
+        f"of the grader's 21 <b>fails</b>, they marked right",
         fill=CREAM, stroke="none", sw=0, size=T_STATLBL, spacing=8)
     y += ih + 10 + SP
-    y = answer(y, 170, "The grader never fails a correct drawing; 1 in 5 passes is wrong.",
+    y = answer(y, 170, "No correct drawing failed, but 1 in 5 passes is wrong.",
                "Almost all of those are on T2, where the stated angles go unchecked. "
                "The 0.70 target was set before the audit.")
 
     print("gg col2 text ends at", y, "limit", COL_LIMIT)
 
     # ---------------- section 4, across the bottom ----------------
-    concl = [("The scaffold helps:", "+2 to +25 points on strict pass."),
-             ("The top models tie:", "with it, the top three land within a point."),
-             ("The grader is lenient:", "1 in 5 of its passes is wrong, mostly on T2."),
-             ("Limits:", "T1 and T2 are near the ceiling; curriculum prompts halve scores.")]
-    nxt = [("Add", "numeric checks for the stated angles to T2."),
-           ("Make", "every check runnable on raw TikZ, then rerun."),
-           ("Write", "harder templates and add more curriculum prompts.")]
+    # limits from the paper's limitations paragraph; answers from the extractor repo's benchmark/README.md (kept
+    # free of exact counts, which change with each rebuild)
+    rows = [("Stated angles go unchecked.", "1 in 5 passes is wrong, mostly on T2.",
+             "Checks inspect how it is drawn,", "not only where the points sit: dashes, marks, counts, shading, the stated angles. Damaged references almost always fail them."),
+            ("The ceiling.", "T1 and T2 are near it, so the top models tie.",
+             "Thousands of checks, three tiers.", "A first calibration run shows the hard items separate weaker models from stronger ones."),
+            ("Mostly templates.", "Curriculum prompts were far harder for the weaker models we tried.",
+             "600+ items from K–12 textbook figures,", "each with a reference drawing.")]
     FW = W - 2 * M                                     # full width
-    fhalf = (FW - 46) // 2
-    y = section(0, SEC4_Y, 4, "Conclusion and next steps", full=True)
-    box(M, y, FW, CONC_H, "", fill=TINT, stroke=ORANGE, sw=5)
-    for i, col in enumerate((concl[:2], concl[2:])):   # two bullets per column, so the wide box is not mostly empty
-        text(M + 40 + i * (fhalf + 46), y, fhalf - 40, CONC_H, gap.join(line(b, r) for b, r in col), size=29, valign="middle")
-    y += CONC_H + S4_GAP
-    FL = 860                                           # the next-steps list is short; the new-benchmark box gets the rest
-    text(M, y, FL, 40, "Next steps", size=30, color=ORANGE, bold=True)
-    text(M, y + 48, FL, NEXT_H - 48, gap.join(line(b, r) for b, r in nxt), size=29)
-    # the next benchmark (geometry-diagram-extractor, benchmark/README.md, manifest version 14)
-    nb = [("600+ items", "from K–12 textbook figures, in three tiers, each with a reference drawing."),
-          ("Thousands of checks", "read the drawing itself: dashes, tick and arc counts, shading, grid points, angles."),
-          ("Verified:", "every check passes its reference, and damaged copies almost always fail them."),
-          ("Calibrated:", "a first run shows the hard items separate weaker models from stronger ones.")]
-    bx, bw = M + FL + 46, FW - FL - 46
-    box(bx, y, bw, NEXT_H, "", fill=TINT, stroke=ORANGE, sw=3)
-    text(bx + 30, y + 14, bw - 60, 44, "The next benchmark: textbook figures, checks on the drawing", size=32, color=ORANGE, bold=True)
-    text(bx + 30, y + 64, bw - 60, NEXT_H - 74, gap.join(line(b, r) for b, r in nb), size=27)
+    AW = 90                                            # arrow gutter between the two columns
+    LW = 960
+    RW = FW - LW - AW
+    rx = M + LW + AW
+    y = section(0, SEC4_Y, 4, "Limits, and what's next", full=True)
+    text(M, y, LW, HEAD_H, "Limits of this version", size=32, bold=True, valign="middle")
+    text(rx, y, RW, HEAD_H, "The next benchmark", size=32, color=ORANGE, bold=True, valign="middle")
+    y += HEAD_H
+    for lb, lr, rb, rr in rows:
+        l = box(M, y, LW, ROW_H, f"<b>{lb}</b> {lr}", fill="#FFFFFF", stroke=LINE, sw=2, size=28, align="left", spacing=22)
+        r = box(rx, y, RW, ROW_H, f"<b>{rb}</b> {rr}", fill=TINT, stroke=ORANGE, sw=3, size=28, align="left", spacing=22)
+        edge(l, r, exit=(1, 0.5), entry=(0, 0.5))
+        y += ROW_H + ROW_GAP
 
 
 # ===========================================================================
