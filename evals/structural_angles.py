@@ -1,5 +1,5 @@
-"""Angle labels read by POSITION: ``angle_label_position``, ``angle_labels_related`` and
-``angle_labels_marked``.
+"""Angle labels read by POSITION: ``angle_label_position``, ``angle_labels_related``,
+``angle_labels_marked`` and ``angle_label_measure``.
 
 They build on the drawn-line vocabulary of ``structural_lines`` (runs, crossings, selectors)
 and read where each angle label sits relative to the drawn lines, not which points the figure
@@ -60,6 +60,7 @@ from evals.structural_lines import (
 
 Point = tuple[float, float]
 LABEL_REACH_FRACTION = 0.25  # a free text is an angle label of a crossing within this of the extent
+MEASURE_TOLERANCE_DEG = 5.0  # an angle label's wedge may be this far (degrees) from its stated value
 SIDES = ("above", "below", "left", "right")
 VERTICAL_SIDES, HORIZONTAL_SIDES = ("above", "below"), ("left", "right")
 RELATIONS = ("corresponding", "alternate_interior", "alternate_exterior",
@@ -439,6 +440,33 @@ def _eval_marked(args: dict, view: DrawingView) -> dict:
     return _ok(f"arcs {sorted(common)}")
 
 
+def _eval_measure(args: dict, view: DrawingView) -> dict:
+    """The wedge each label of this text sits in (between consecutive drawn lines through its
+    crossing) measures ``degrees`` within ``tol`` (default ``MEASURE_TOLERANCE_DEG``). Several
+    labels reading the same text (vertical angles carrying one expression) must all measure it."""
+    fig = angles(view)
+    want = norm_label(args["label"])
+    hits = [lab for lab in fig.labels if norm_label(lab.text) == want]
+    if not hits:
+        return _fail(f"no angle label reading {args['label']!r} is drawn", "missing")
+    tol = args.get("tol", MEASURE_TOLERANCE_DEG)
+    got = []
+    for lab in hits:
+        v, why = _label_vertex(fig, lab)
+        if v is None:
+            return _fail(why)
+        blocked = _on_a_line(fig, lab, v)
+        if blocked is not None:
+            return blocked
+        _, lo, hi = _lab_sector(fig, v, lab)
+        width = math.degrees(hi - lo)
+        if abs(width - args["degrees"]) > tol:
+            return _fail(f"the angle labelled {lab.text!r} measures {width:.1f} degrees, expected "
+                         f"{args['degrees']:g} (tolerance {tol:g})")
+        got.append(width)
+    return _ok(f"{lab.text} measures " + ", ".join(f"{w:.1f}" for w in got))
+
+
 # ---------------------------------------------------------------------------
 # Validators (run when a scenario file loads)
 # ---------------------------------------------------------------------------
@@ -497,10 +525,26 @@ def _validate_marked(args: dict, where: str) -> None:
         raise ValueError(f"{where}: angle_labels_marked 'arcs' is an arc count (an integer >= 1)")
 
 
+def _validate_measure(args: dict, where: str) -> None:
+    unknown = sorted(set(args) - {"label", "degrees", "tol"})
+    if unknown:
+        raise ValueError(f"{where}: unknown angle_label_measure arg(s) {unknown}")
+    _label_text(args.get("label"), where, "angle_label_measure")
+    deg, tol = args.get("degrees"), args.get("tol", MEASURE_TOLERANCE_DEG)
+    for key, value in (("degrees", deg), ("tol", tol)):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise ValueError(f"{where}: angle_label_measure '{key}' must be a number")
+    if not 0 < deg < 360:
+        raise ValueError(f"{where}: angle_label_measure 'degrees' must be between 0 and 360")
+    if tol <= 0:
+        raise ValueError(f"{where}: angle_label_measure 'tol' must be positive (degrees)")
+
+
 for _name, _eval, _validate in (
     ("angle_label_position", _eval_position, _validate_position),
     ("angle_labels_related", _eval_related, _validate_related),
     ("angle_labels_marked", _eval_marked, _validate_marked),
+    ("angle_label_measure", _eval_measure, _validate_measure),
 ):
     register_structural_type(
         _name, _evaluator(_eval), validate_args=_validate, resolve_names=resolve_line_args,

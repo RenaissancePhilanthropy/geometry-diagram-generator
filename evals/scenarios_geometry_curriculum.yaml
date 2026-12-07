@@ -863,6 +863,30 @@
     type: label_present
     args:
     - A''
+  - name: A_prime_B_prime_is_3
+    type: distance_equals
+    args:
+    - - A'
+      - B'
+    - 3.0
+  - name: A_prime_C_prime_is_sqrt5
+    type: distance_equals
+    args:
+    - - A'
+      - C'
+    - 2.2360679775
+  - name: A_dprime_B_dprime_is_6
+    type: distance_equals
+    args:
+    - - A''
+      - B''
+    - 6.0
+  - name: A_dprime_C_dprime_is_2sqrt5
+    type: distance_equals
+    args:
+    - - A''
+      - C''
+    - 4.472135955
   structural_checks: []
   required_labels:
   - A
@@ -874,6 +898,10 @@
   - A''
   - B''
   - C''
+  forbidden_labels:
+  - A2
+  - B2
+  - C2
   required_entities: []
   required_canvas: {}
   expected_points: {}
@@ -2710,7 +2738,32 @@
     type: label_present
     args:
     - F
-  structural_checks: []
+  structural_checks:
+  - name: AB_carries_one_tick
+    type: mark_group
+    args:
+      mark: tick
+      members:
+      - - A
+        - B
+      count: 1
+  - name: BC_carries_two_ticks
+    type: mark_group
+    args:
+      mark: tick
+      members:
+      - - B
+        - C
+      count: 2
+  - name: angle_B_carries_one_arc
+    type: mark_group
+    args:
+      mark: angle
+      members:
+      - - A
+        - B
+        - C
+      count: 1
   required_labels:
   - A
   - B
@@ -5501,7 +5554,17 @@
     20)°, the bottom angle is (3x + 10)°, and the right angle is (5x - 20)°. This setup shows vertical angles are equal and
     adjacent angles are a linear pair summing to 180°. I need to solve for x.'
   expected_properties: []
-  structural_checks: []
+  structural_checks:
+  - name: top_and_bottom_wedges_measure_81_25
+    type: angle_label_measure
+    args:
+      label: 3x+10
+      degrees: 81.25
+  - name: left_and_right_wedges_measure_98_75
+    type: angle_label_measure
+    args:
+      label: 5x-20
+      degrees: 98.75
   required_labels:
   - O
   required_entities: []
@@ -5531,7 +5594,42 @@
     args:
     - tick
     - '3'
-  structural_checks: []
+  structural_checks:
+  - name: angles_1_and_3_are_vertical
+    type: angle_labels_related
+    args:
+      labels:
+      - '1'
+      - '3'
+      relation: vertical
+  - name: angles_2_and_4_are_vertical
+    type: angle_labels_related
+    args:
+      labels:
+      - '2'
+      - '4'
+      relation: vertical
+  - name: angles_1_and_2_are_a_linear_pair
+    type: angle_labels_related
+    args:
+      labels:
+      - '1'
+      - '2'
+      relation: linear_pair
+  - name: angles_1_and_3_carry_one_arc
+    type: angle_labels_marked
+    args:
+      labels:
+      - '1'
+      - '3'
+      arcs: 1
+  - name: angles_2_and_4_carry_two_arcs
+    type: angle_labels_marked
+    args:
+      labels:
+      - '2'
+      - '4'
+      arcs: 2
   required_labels:
   - O
   - '1'
@@ -6509,7 +6607,12 @@
     C in a row along the line to show they form a 180-degree straight angle. This illustrates why the interior angles of a
     triangle sum to 180 degrees.
   expected_properties: []
-  structural_checks: []
+  structural_checks:
+  - name: the_triangle_and_a_moved_copy_are_drawn
+    type: polygon_count
+    args:
+      min: 2
+      sides: 3
   required_labels:
   - A
   - B
@@ -9097,6 +9200,12 @@
   - D
   - E
   - F
+  - '4'
+  - '6'
+  - '5'
+  - '8'
+  - '12'
+  - '10'
   required_entities: []
   required_canvas: {}
   expected_points: {}
@@ -10409,6 +10518,7 @@
   required_labels:
   - A
   - B
+  - '5/2'
   required_entities: []
   required_canvas: {}
   expected_points: {}
@@ -10659,6 +10769,9 @@
   structural_checks: []
   required_labels:
   - P
+  - '90'
+  - '2'
+  - '10'
   required_entities: []
   required_canvas: {}
   expected_points: {}

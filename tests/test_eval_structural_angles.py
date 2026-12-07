@@ -401,7 +401,7 @@ def _load(ctype, args):
 
 
 def test_registered():
-    for n in ("angle_label_position", "angle_labels_related", "angle_labels_marked"):
+    for n in ("angle_label_position", "angle_labels_related", "angle_labels_marked", "angle_label_measure"):
         assert ct.structural_type(n).validate_args is not None
 
 
@@ -610,3 +610,67 @@ def test_missing_label_gates_as_missing_not_as_point_naming():
     rec = {"structural_checks": {"rel": r}, "generation_success": True, "svg_rendered": True}
     finalize_gate_status(rec)
     assert "structural:rel:missing" in rec["gate_failures"]
+
+
+# --- angle_label_measure ----------------------------------------------------------------
+
+def measure(text, degrees, diagram, **kw):
+    return one("angle_label_measure", {"label": text, "degrees": degrees, **kw}, diagram)
+
+
+def test_measure_reads_the_labelled_wedge():
+    d = fg(al("P", P_ABOVE_RIGHT, "a"), al("P", P_ABOVE_LEFT, "b"))  # 135 and 45 degrees
+    assert measure("a", 135, d)["passed"] is True
+    assert measure("b", 45, d)["passed"] is True
+    r = measure("a", 45, d)
+    assert r["passed"] is False and "135.0" in r["message"] and "45" in r["message"]
+
+
+def test_measure_tolerance_default_and_explicit():
+    d = fg(al("P", P_ABOVE_LEFT, "a"))
+    assert measure("a", 49, d)["passed"] is True
+    assert measure("a", 52, d)["passed"] is False
+    assert measure("a", 52, d, tol=8)["passed"] is True
+
+
+def test_measure_reflex_label_reads_its_own_wedge():
+    d = fg(al("P", P_ABOVE_LEFT, "r", which="reflex"))   # sits in the opposite wedge, also 45 degrees
+    assert measure("r", 45, d)["passed"] is True
+
+
+def test_measure_every_label_of_a_repeated_text_must_match():
+    mixed = fg(al("P", P_ABOVE_LEFT, "x"), al("P", P_BELOW_LEFT, "x"))      # 45 and 135 degrees
+    assert measure("x", 135, mixed)["passed"] is False
+    good = fg(al("P", P_ABOVE_RIGHT, "x"), al("P", P_BELOW_LEFT, "x"))      # 135 and 135
+    assert measure("x", 135, good)["passed"] is True
+
+
+def test_measure_missing_label():
+    assert measure("zz", 45, fg(al("P", P_ABOVE_RIGHT, "a")))["resolution"] == "missing"
+
+
+def test_measure_matches_decorated_text():
+    d = fg(al("P", P_ABOVE_RIGHT, "$(3x + 10)^{\\circ}$"))
+    assert measure("3x+10", 135, d)["passed"] is True
+
+
+def test_measure_no_ir_skips():
+    assert ct.structural_type("angle_label_measure").evaluate({"label": "a", "degrees": 45}, None, None)["passed"] is None
+
+
+@pytest.mark.parametrize("args", [
+    {"label": "a", "degrees": 45}, {"label": "a", "degrees": 98.75, "tol": 3},
+])
+def test_measure_valid_args_load(args):
+    _load("angle_label_measure", args)
+
+
+@pytest.mark.parametrize("args", [
+    {"label": "a"}, {"degrees": 45}, {"label": " ", "degrees": 45}, {"label": "a", "degrees": 0},
+    {"label": "a", "degrees": 360}, {"label": "a", "degrees": "45"}, {"label": "a", "degrees": True},
+    {"label": "a", "degrees": 45, "tol": 0}, {"label": "a", "degrees": 45, "tol": -1},
+    {"label": "a", "degrees": float("nan")}, {"label": "a", "degrees": 45, "x": 1},
+])
+def test_measure_bad_args_rejected(args):
+    with pytest.raises(ValueError):
+        _load("angle_label_measure", args)
