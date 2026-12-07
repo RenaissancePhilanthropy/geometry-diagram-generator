@@ -102,13 +102,13 @@ def fit(path, w=None, h=None):
     return round(w), round(h)
 
 
-def section(col, y, n, title):
-    """Numbered section header. Returns y where content starts."""
-    x = COL_X[col]
+def section(col, y, n, title, full=False):
+    """Numbered section header, one column wide (or the whole page with full=True). Returns y where content starts."""
+    x, w = (M, W - 2 * M) if full else (COL_X[col], COL_W)
     cell(f"ellipse;whiteSpace=wrap;html=1;fillColor={ORANGE};strokeColor=none;fontColor=#FFFFFF;"
          f"fontSize=36;fontStyle=1;fontFamily={FONT};align=center;verticalAlign=middle;", x, y, 64, 64, str(n))
-    text(x + 84, y - 6, COL_W - 84, 76, title, size=T_SEC, color=ORANGE, valign="middle", bold=True)
-    cell(f"line;strokeWidth=4;strokeColor={ORANGE};html=1;", x, y + 80, COL_W, 6)
+    text(x + 84, y - 6, w - 84, 76, title, size=T_SEC, color=ORANGE, valign="middle", bold=True)
+    cell(f"line;strokeWidth=4;strokeColor={ORANGE};html=1;", x, y + 80, w, 6)
     return y + 108
 
 
@@ -140,7 +140,7 @@ def qr_row(x, y, blurb, size=200, qr=None):
     return y + size
 
 
-def header(title, authors, affil, title_size=62):
+def header(title, authors, affil, title_size=62, qr=None, qr_label=""):
     cell("rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=none;", 0, 0, W, H)   # page background
     cell(f"rounded=0;whiteSpace=wrap;html=1;fillColor={CREAM};strokeColor=none;", M, M, W - 2 * M, HEADER_BOTTOM - M)
     # Renaissance Philanthropy primary logo (dark wordmark, for light backgrounds), left of the title
@@ -152,6 +152,11 @@ def header(title, authors, affil, title_size=62):
     text(tx, 60, tw, 190, title, size=title_size, align="center", valign="middle", bold=True)
     text(tx, 250, tw, 60, authors, size=36, align="center", valign="middle")
     text(tx, 305, tw, 50, affil, size=26, color=INK, align="center", valign="middle")
+    if qr:                                      # QR code in the right reserve, mirroring the logo; the label sits under it
+        cx = W - 80 - bw / 2
+        qs = 200
+        image(qr, cx - qs / 2, M + 16, w=qs)
+        text(cx - bw / 2, M + 16 + qs + 8, bw, 70, qr_label, size=26, align="center")
 
 
 def band(value, size=38, h=BAND_H):
@@ -179,7 +184,8 @@ def write(path, name):
 def geogenbench():
     img = lambda n: os.path.join(HERE, "img_gg", n)
     header("GeoGenBench: Symbolically Verified<br>Generation of Geometry Diagrams",
-           "Mei Chen · Gordon Stein", "Renaissance Philanthropy", title_size=50)
+           "Mei Chen · Gordon Stein", "Renaissance Philanthropy", title_size=50,
+           qr=img("qr_repo.png"), qr_label="Code, prompts,<br>templates, grader")
     band("A scaffold makes drawings verifiable, and with it, the top models perform almost the same.", h=92)
     TOP_Y = BAND_Y + 92 + 40              # sections start just under the band, as on the confidence poster
     half = (COL_W - 46) // 2        # 540
@@ -187,40 +193,44 @@ def geogenbench():
     bul = f"<span style='color:{ORANGE}'>&#9679;</span>&nbsp; "
     gap = "<div style='height:10px'></div>"
     line = lambda b, r: bul + (f"<b>{b}</b> " if b else "") + r
+    # section 4 runs across the bottom of the page: conclusion box, then next steps; the columns stop above it
+    CONC_H, NEXT_H, S4_GAP = 110, 256, 20
+    SEC4_Y = BOTTOM - (108 + CONC_H + S4_GAP + NEXT_H)
+    COL_LIMIT = SEC4_Y - 32
 
     # ---------------- column 1 ----------------
     x = COL_X[0]
     y = section(0, TOP_Y, 1, "The problem")
     text(x, y, COL_W, 44, "An LLM-generated diagram can look right and still be wrong.")
-    y += 56
+    y += 50
     text(x, y, COL_W, 80, "Most geometry benchmarks ask models to read diagrams.<br>"
          "GeoGenBench asks models to draw diagrams and automates the grading.", size=29, color=INK)
-    y += 96
+    y += 88
     text(x, y, COL_W, 40, "Example", size=30, bold=True)
-    y += 52
+    y += 46
     # verbatim from the benchmark, prompt tpl-t2-alt-ABC-H-60-70
     box(x, y, COL_W, 140, f"<b style='color:{INK};font-size:22px'>PROMPT</b> &nbsp;&nbsp;"
         "<i>Draw an acute triangle ABC where the angle at B is 60° and the angle at C is 70°. Drop the altitude "
         "from vertex A to side BC, meeting it at the foot H. Mark the right angle at H and label all four points.</i>",
         fill=CREAM, stroke=LINE, sw=2, size=28, align="left", spacing=18)
-    y += 140 + 24
+    y += 140 + 14
+    FH = 410
+    box(x, y + 32, half, FH, "", fill="#FFFFFF", stroke=GREEN, sw=4, arc=4)
+    box(x + half + g2, y + 32, half, FH, "", fill="#FFFFFF", stroke=RED, sw=4, arc=4)
     pill(x + (half - 200) / 2, y, 200, 64, "PASS", GREEN)
     pill(x + half + g2 + (half - 200) / 2, y, 200, 64, "FAIL", RED)
-    y += 84
-    FH = 500
-    box(x, y, half, FH, "", fill="#FFFFFF", stroke=GREEN, sw=4, arc=4)
-    box(x + half + g2, y, half, FH, "", fill="#FFFFFF", stroke=RED, sw=4, arc=4)
+    y += 32
     for i, name in enumerate(("c10_poster.png", "c11_poster.png")):     # labels enlarged by prep_gg_images.py
         bx = x + i * (half + g2)
         iw_, ih_ = fit(img(name), h=FH - 40)
         if iw_ > half - 40:
             iw_, ih_ = fit(img(name), w=half - 40)
         image(img(name), bx + (half - iw_) / 2, y + (FH - ih_) / 2, w=iw_)
-    y += FH + 14
+    y += FH + 10
     text(x, y, half, 80, "Every check holds: the right angle at H, and H on BC.", size=T_SMALL, color=INK)
     text(x + half + g2, y, half, 80, "Obtuse at B, so H falls outside BC and point_on_segment fails.",
          size=T_SMALL, color=INK)
-    y += 84 + 40
+    y += 76 + 20
 
     y = section(0, y, 2, "Method")
 
@@ -234,8 +244,8 @@ def geogenbench():
     # the real template (evals/generate_scenarios.py) and the seven checks it writes for this prompt
     t = box(x + (COL_W - 900) / 2, y, 900, 76, "<span style='font-family:monospace'>t2_triangle_with_altitude</span>"
             f" <span style='color:{INK};font-size:25px'>A, B, C, H · 60°, 70°</span>", fill=CREAM, stroke=LINE, sw=2, size=29)
-    y += 116
-    BH = 236
+    y += 104
+    BH = 200
     p = box(x, y, half, BH, "<b>Prompt</b>, shown to the model<br><span style='font-size:26px'><i>“…the angle at B is 60° "
             "and the angle at C is 70°… Mark the right angle at H and label all four points.”</i></span>",
             fill="#FFFFFF", stroke=INK, sw=3, size=28)
@@ -248,42 +258,41 @@ def geogenbench():
     y += BH + 12
     text(x, y, COL_W, 76, "They never contradict each other, but they can miss part of the prompt: "
          "<b>nothing here checks the 60° and 70°</b> (see Q3).", size=T_SMALL, color=INK)
-    y += 76 + 50
+    y += 76 + 20
 
-    y = step(y, "B", "801 prompts in three tiers")
-    text(x, y, COL_W, 40, "600 from 30 templates, 200 per tier (T1–T3), plus 201 from a K–12 curriculum.", size=29)
-    y += 58
+    text(x, y, COL_W, 80, "<b>801 prompts:</b> 600 from 30 templates, 200 per tier (T1–T3), plus 201 from a K–12 curriculum.", size=29)
+    y += 86
     tw3 = (COL_W - 2 * 26) // 3
     box(x, y, tw3, 64, "<b>T1:</b> a single shape", fill="#FFFFFF", stroke=LINE, sw=2, size=28)
     box(x + tw3 + 26, y, tw3, 64, "<b>T2:</b> adds one construction", fill="#FFFFFF", stroke=LINE, sw=2, size=28)
     box(x + 2 * (tw3 + 26), y, tw3, 64, "<b>T3:</b> combines several", fill="#FFFFFF", stroke=LINE, sw=2, size=28)
     y += 64
-    y += 50
+    y += 20
 
-    y = step(y, "C", "Ask in two ways")
-    box(x, y, half, 150, "<b>Raw TikZ</b><br><span style='font-size:26px'>the model writes the drawing code</span>",
+    y = step(y, "B", "Ask in two ways")
+    box(x, y, half, 110, "<b>Raw TikZ</b><br><span style='font-size:26px'>the model writes the drawing code</span>",
         fill=CREAM, stroke=LINE, sw=2, size=29)
-    box(x + half + g2, y, half, 150, "<b>The scaffold</b><br><span style='font-size:26px'>a typed list of points and "
+    box(x + half + g2, y, half, 110, "<b>The scaffold</b><br><span style='font-size:26px'>a typed list of points and "
         "lines first; our code draws it; up to 3 retries</span>", fill=TINT, stroke=ORANGE, sw=4, size=29)
-    y += 150 + 50
+    y += 110 + 20
 
-    y = step(y, "D", "Grade the drawing", "(no person, no vision judge)")
+    y = step(y, "C", "Grade the drawing", "(no person, no vision judge)")
     bw, bg = 262, 26
-    s1 = box(x, y, bw, 100, "the drawing<br>in <b>TikZ</b>", fill=CREAM, stroke=LINE, sw=2, size=28)
-    s2 = box(x + bw + bg, y, bw, 100, "parse the<br><b>coordinates</b>", fill=CREAM, stroke=LINE, sw=2, size=28)
-    s3 = box(x + 2 * (bw + bg), y, bw, 100, "run the<br><b>checks</b>", fill=TINT, stroke=ORANGE, sw=4, size=28)
-    s4 = box(x + 3 * (bw + bg), y, bw, 100, "<b>pass</b>, soft pass<br>or fail", fill=CREAM, stroke=LINE, sw=2, size=28)
+    s1 = box(x, y, bw, 84, "the drawing<br>in <b>TikZ</b>", fill=CREAM, stroke=LINE, sw=2, size=28)
+    s2 = box(x + bw + bg, y, bw, 84, "parse the<br><b>coordinates</b>", fill=CREAM, stroke=LINE, sw=2, size=28)
+    s3 = box(x + 2 * (bw + bg), y, bw, 84, "run the<br><b>checks</b>", fill=TINT, stroke=ORANGE, sw=4, size=28)
+    s4 = box(x + 3 * (bw + bg), y, bw, 84, "<b>pass</b>, soft pass<br>or fail", fill=CREAM, stroke=LINE, sw=2, size=28)
     for a, b in ((s1, s2), (s2, s3), (s3, s4)):
         edge(a, b, exit=(1, 0.5), entry=(0, 0.5))
-    y += 100 + 14
+    y += 84 + 14
     text(x, y, COL_W, 80, "15 symbolic checks such as right angle, midpoint and parallel, each a few lines of arithmetic. "
          "<b>A right angle is a dot product, not an opinion.</b>", size=29)
-    y += 80 + 6
+    y += 76 + 4
     # 6. soft pass, defined (evals/regrade.py: no failed check, at least one skipped)
     text(x, y, COL_W, 40, "Soft pass: nothing failed, but a check couldn't run. Results count strict passes only.",
          size=T_SMALL, color=INK)
     y += 40
-    print("gg col1 ends at", y, "of", BOTTOM)
+    print("gg col1 ends at", y, "limit", COL_LIMIT)
 
     # ---------------- column 2 ----------------
     x = COL_X[1]
@@ -299,9 +308,10 @@ def geogenbench():
 
     text(x, y, COL_W, 44, q(1, "Does the scaffold help?"), size=31, bold=True)
     y += 54
-    cw = 1000
+    cw = COL_W
+    SP = 30                                  # extra air between the Results blocks, so the column ends level with column 1
     _, iw, ih = image(img("results_bars.png"), x + (COL_W - cw) / 2, y, w=cw)
-    y += ih + 10
+    y += ih + 10 + SP
     y = answer(y, 140, "Scaffold helps on strict pass: +2 to +25 points for all five models.",
                "Gemini 2.5 Pro gains most (+25), GPT&#8209;5.5 least (+2). 600 prompts × 3 runs. "
                "*Partial coverage.")
@@ -310,13 +320,13 @@ def geogenbench():
     text(x, y, COL_W, 70, "<b>Counting soft passes</b>, raw TikZ edges ahead (top three: 95% vs 93–94% with the scaffold), "
          "so part of the gain may be that every check can run.",
          size=T_SMALL, color=INK)
-    y += 70 + 20
+    y += 70 + 20 + SP
     text(x, y, COL_W, 44, q(2, "How much do the models differ?"), size=31, bold=True)
     y += 54
     y = answer(y, 140, "With the scaffold, the top three are within a point.",
                "Dashed box above. Without it, strict pass spreads from 92% to 36%. "
                "The cheapest of the three is enough: Opus costs 7× GPT&#8209;5.5.")
-    y += 26
+    y += 26 + SP
     text(x, y, COL_W, 44, q(3, "Can the grader be trusted?"), size=31, bold=True)
     y += 54
     _, iw, ih = image(img("grader_kappa.png"), x, y, w=470)
@@ -328,12 +338,14 @@ def geogenbench():
         f"<span style='font-size:58px;font-weight:bold;color:{ORANGE}'>0%</span><br>"
         f"of the grader's <b>fails</b>, they marked right",
         fill=CREAM, stroke="none", sw=0, size=T_STATLBL, spacing=8)
-    y += ih + 10
+    y += ih + 10 + SP
     y = answer(y, 170, "The grader never fails a correct drawing; 1 in 5 passes is wrong.",
                "Almost all of those are on T2, where the stated angles go unchecked. "
                "The 0.70 target was set before the audit.")
 
-    # bottom of the column: "Conclusion and next steps", one short line per bullet, QR top right of Next steps
+    print("gg col2 text ends at", y, "limit", COL_LIMIT)
+
+    # ---------------- section 4, across the bottom ----------------
     concl = [("The scaffold helps:", "+2 to +25 points on strict pass."),
              ("The top models tie:", "with it, the top three land within a point."),
              ("The grader is lenient:", "1 in 5 of its passes is wrong, mostly on T2."),
@@ -341,21 +353,25 @@ def geogenbench():
     nxt = [("Add", "numeric checks for the stated angles to T2."),
            ("Make", "every check runnable on raw TikZ, then rerun."),
            ("Write", "harder templates and add more curriculum prompts.")]
-    CB = 22 + 4 * 36 + 3 * 10 + 22
-    QS, QL = 176, 40                                   # QR code size; its label line above
-    NB = max(40 + 8 + len(nxt) * 36 + (len(nxt) - 1) * 10, QL + QS)
-    nb_top = BOTTOM - NB - 92                          # up, to end level with the left column
-    cb_top = nb_top - 22 - CB
-    sec_y = cb_top - 108
-    section(1, sec_y, 4, "Conclusion and next steps")
-    box(x, cb_top, COL_W, CB, gap.join(line(b, r) for b, r in concl),
-        fill=TINT, stroke=ORANGE, sw=5, size=29, align="left", valign="middle", spacing=22)
-    text(x, nb_top, COL_W, 40, "Next steps", size=30, color=ORANGE, bold=True)
-    text(x, nb_top + 48, COL_W - QS - 24, NB - 48, gap.join(line(b, r) for b, r in nxt), size=29)
-    # no link printed: a label over the QR code to the repository, whose README links the dataset
-    text(x + COL_W - 640, nb_top, 640, 36, "Code, prompts, templates, grader", size=26, color=INK, align="right")
-    image(img("qr_repo.png"), x + COL_W - QS, nb_top + QL, w=QS)
-    print("gg col2 text ends at", y, "; section 4 header at", sec_y, "slack", sec_y - 24 - y)
+    FW = W - 2 * M                                     # full width
+    fhalf = (FW - 46) // 2
+    y = section(0, SEC4_Y, 4, "Conclusion and next steps", full=True)
+    box(M, y, FW, CONC_H, "", fill=TINT, stroke=ORANGE, sw=5)
+    for i, col in enumerate((concl[:2], concl[2:])):   # two bullets per column, so the wide box is not mostly empty
+        text(M + 40 + i * (fhalf + 46), y, fhalf - 40, CONC_H, gap.join(line(b, r) for b, r in col), size=29, valign="middle")
+    y += CONC_H + S4_GAP
+    FL = 860                                           # the next-steps list is short; the new-benchmark box gets the rest
+    text(M, y, FL, 40, "Next steps", size=30, color=ORANGE, bold=True)
+    text(M, y + 48, FL, NEXT_H - 48, gap.join(line(b, r) for b, r in nxt), size=29)
+    # the next benchmark (geometry-diagram-extractor, benchmark/README.md, manifest version 14)
+    nb = [("600+ items", "from K–12 textbook figures, in three tiers, each with a reference drawing."),
+          ("Thousands of checks", "read the drawing itself: dashes, tick and arc counts, shading, grid points, angles."),
+          ("Verified:", "every check passes its reference, and damaged copies almost always fail them."),
+          ("Calibrated:", "a first run shows the hard items separate weaker models from stronger ones.")]
+    bx, bw = M + FL + 46, FW - FL - 46
+    box(bx, y, bw, NEXT_H, "", fill=TINT, stroke=ORANGE, sw=3)
+    text(bx + 30, y + 14, bw - 60, 44, "The next benchmark: textbook figures, checks on the drawing", size=32, color=ORANGE, bold=True)
+    text(bx + 30, y + 64, bw - 60, NEXT_H - 74, gap.join(line(b, r) for b, r in nb), size=27)
 
 
 # ===========================================================================
