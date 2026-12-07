@@ -45,7 +45,8 @@ def position(text, sides, diagram, lines=(TOP, TR)):
 # --- label text -------------------------------------------------------------------------
 
 @pytest.mark.parametrize("raw,want", [
-    ("(4x + 15)°", "4x+15"), ("$4x+15$", "4x+15"), ("4x+15^{\\circ}", "4x+15"),
+    ("(4x + 15)°", "4x+15"), ("m\\angle 1", "1"), ("m∠1", "1"), ("$m\\angle 1$", "1"),
+    ("\\(4x+15\\)", "4x+15"), ("30\\textdegree", "30"), ("$4x+15$", "4x+15"), ("4x+15^{\\circ}", "4x+15"),
     ("$(2x+40)^\\circ$", "2x+40"), ("\\angle 3", "3"), ("∠3", "3"), ("angle 3", "3"),
     ("3\\,°", "3"), ("7x − 18", "7x-18"), ("$\\angle\\,5$", "5"), ("X", "x"),
 ])
@@ -142,21 +143,18 @@ def test_algebraic_labels_need_no_values():
 def test_missing_label_is_unresolved_and_duplicate_ambiguous():
     d = fg(al("P", P_BELOW_RIGHT, "a"))
     r = related("a", "b", "alternate_interior", d)
-    assert r["passed"] is False and r["resolution"] == "unresolved"
+    assert r["passed"] is False and r["resolution"] == "missing"
     d = fg(al("P", P_BELOW_RIGHT, "a"), al("Q", Q_ABOVE_RIGHT, "a"), al("Q", Q_ABOVE_LEFT, "b"))
     r = related("a", "b", "alternate_interior", d)
     assert r["passed"] is False and r["resolution"] == "ambiguous"
 
 
 def test_vertex_with_two_other_lines_is_ambiguous():
-    extra = [pt("G", 0, 4), pt("H", 4, 0), line("diag", "G", "H"), pt("I", 1, 5), pt("J", 3, -1),
-             line("steep", "I", "J")]
     # a third line through P (the steep one passes through (2,2)) makes P's "other line" ambiguous
     steep = [pt("S1", 1, 4), pt("S2", 3, 0), line("st", "S1", "S2")]
     d = fig(BASE + steep, BASE_OPS + [draw("st"), al("P", P_BELOW_RIGHT, "a"), al("Q", Q_ABOVE_RIGHT, "b")])
     r = related("a", "b", "same_side_interior", d)
     assert r["passed"] is False and r["resolution"] == "ambiguous"
-    assert extra  # (kept for readability of the geometry above)
 
 
 # --- free text and degenerate labels ----------------------------------------------------
@@ -172,6 +170,12 @@ def test_free_text_on_a_line_is_unjudged_not_failed():
     for r in (related("a", "b", "same_side_interior", d), position("a", ["below", "right"], d),
               one("angle_labels_marked", {"labels": ["a"]}, d)):
         assert r["passed"] is None and r["skipped"] is True and "anchored on a line" in r["message"]
+
+
+def test_failure_messages_use_scenario_names_not_coordinates():
+    d = fg(al("P", P_BELOW_RIGHT, "a"))
+    r = position("a", ["above", "right"], d)
+    assert "through P" in r["message"] and "(" not in r["message"].split("through P")[1][:3]
 
 
 def test_label_angle_on_a_line_fails():
@@ -252,7 +256,9 @@ def test_rotated_figure_keeps_screen_sides_by_wedge():
 def test_rotation_can_change_the_screen_side_of_a_wedge():
     # rotated 60 deg the top line runs steeply: the wedge that was above L is now below it
     d = fig(rotated(60), BASE_OPS + [al("P", P_ABOVE_RIGHT, "a")])
-    assert position("a", ["above", "right"], d)["passed"] is not True
+    r = position("a", ["above", "right"], d)
+    assert r["passed"] is False and "right" in r["message"]
+    assert position("a", ["above", "left"], d)["passed"] is True
 
 
 def steep_defs():
@@ -279,14 +285,22 @@ def test_vertical_line_makes_above_below_undefined():
     assert r["passed"] is None and r["skipped"] is True and "vertical" in r["message"]
 
 
-def test_horizontal_transversal_makes_left_right_undefined():
+def _horizontal_transversal():
     defs = [pt("A", 1, -3), pt("B", 3, 3), pt("C", 4, -3), pt("D", 6, 3), pt("E", 0, 0), pt("F", 7, 0),
             line("top", "A", "B"), line("bot", "C", "D"), line("tr", "E", "F"),
             {"id": "P", "kind": "point_intersection", "obj1": "top", "obj2": "tr"},
             {"id": "Q", "kind": "point_intersection", "obj1": "bot", "obj2": "tr"}]
-    d = fig(defs, BASE_OPS + [al("P", ("B", "F"), "a")])
-    r = position("a", ["above", "right"], d, lines=(TOP, TR))
+    return fig(defs, BASE_OPS + [al("P", ("B", "F"), "a")])   # the wedge below the steep line L, right of P
+
+
+def test_horizontal_transversal_makes_left_right_undefined():
+    r = position("a", ["below", "right"], _horizontal_transversal())
     assert r["passed"] is None and "horizontal" in r["message"], r
+
+
+def test_a_decidable_false_side_fails_even_when_the_other_is_undecidable():
+    r = position("a", ["above", "right"], _horizontal_transversal())
+    assert r["passed"] is False and "above" in r["message"], r
 
 
 def test_no_ir_skips():
@@ -442,3 +456,157 @@ def test_angle_module_imports_first_in_a_fresh_process():
             "assert 'angle_labels_marked' in ct.structural_type_names() and 'drawn_lines' in ct.structural_type_names()")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
+
+
+# --- scale independence (the "on a line" test is angular) ---------------------------------
+
+def scaled(k, defs=None):
+    return [dict(d, x=d["x"] * k, y=d["y"] * k) if d["kind"] == "point_fixed" else d for d in (defs or BASE)]
+
+
+@pytest.mark.parametrize("k", [0.05, 1, 20, 100])
+def test_a_correct_figure_passes_at_any_scale(k):
+    d = fig(scaled(k), BASE_OPS + [al("P", P_BELOW_LEFT, "3"), al("Q", Q_ABOVE_RIGHT, "6"),
+                                   arc("P", P_BELOW_LEFT), arc("Q", Q_ABOVE_RIGHT)])
+    assert position("3", ["below", "left"], d)["passed"] is True
+    assert related("3", "6", "alternate_interior", d)["passed"] is True
+    assert one("angle_labels_marked", {"labels": ["3", "6"], "arcs": 1}, d)["passed"] is True
+    # and the wrong wedge still fails at that scale
+    assert position("3", ["above", "right"], d)["passed"] is False
+
+
+def narrow_wedge_figure(deg, k):
+    c, s_ = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+    defs = [pt("O", 0, 0), pt("A", -6 * k, 0), pt("B", 6 * k, 0), pt("C", -6 * k * c, -6 * k * s_),
+            pt("E", 6 * k * c, 6 * k * s_), line("l1", "A", "B"), line("l2", "C", "E")]
+    return fig(defs, [draw("l1"), draw("l2"), al("O", ("B", "E"), "w"), arc("O", ("B", "E"))])
+
+
+@pytest.mark.parametrize("deg", [10, 15, 20])
+@pytest.mark.parametrize("k", [1, 5, 50])
+def test_narrow_wedges_pass_at_any_scale(deg, k):
+    d = narrow_wedge_figure(deg, k)
+    lines = [{"through": ["A", "B"]}, {"through": ["C", "E"]}]
+    args = {"label": "w", "lines": lines, "sides": ["above", "right"]}
+    assert one("angle_label_position", args, d)["passed"] is True
+    assert one("angle_label_position", {**args, "by": "wedge"}, d)["passed"] is True
+    assert one("angle_labels_marked", {"labels": ["w"], "arcs": 1}, d)["passed"] is True
+    assert one("angle_label_position", {**args, "sides": ["below", "right"]}, d)["passed"] is False
+
+
+def test_a_label_genuinely_on_a_line_still_fails_or_skips_at_scale():
+    for k in (1, 20):
+        d = fig(scaled(k) + [pt("N", 2 * k, 1 * k)], BASE_OPS + [al("P", ("B", "N"), "a"), ft("t", 3 * k, 2 * k)])
+        r = position("a", ["below", "right"], d)
+        assert r["passed"] is False and "sits on a line" in r["message"]
+        assert position("t", ["below", "right"], d)["passed"] is None
+
+
+def test_exterior_mark_is_the_complement_sweep_not_the_interior_wedge():
+    d = fg(al("P", P_BELOW_LEFT, "3"), arc("P", P_BELOW_LEFT, which="exterior"))
+    assert one("angle_labels_marked", {"labels": ["3"]}, d)["passed"] is False
+
+
+# --- by: wedge (quadrant of the labelled wedge) -------------------------------------------
+
+def lean_fig(steep, shallow, labels):
+    """Parallels at `steep` degrees through P and Q, the transversal at `shallow` degrees; the
+    wedges at P and Q numbered clockwise from upper-left by `labels` (8 texts, or None)."""
+    r = math.radians
+    us, ut = (math.cos(r(steep)), math.sin(r(steep))), (math.cos(r(shallow)), math.sin(r(shallow)))
+    P, Q = (0.0, 0.0), (4 * ut[0], 4 * ut[1])
+    defs = [pt("P", *P), pt("Q", *Q),
+            pt("A", P[0] - 3 * us[0], P[1] - 3 * us[1]), pt("B", P[0] + 3 * us[0], P[1] + 3 * us[1]),
+            pt("C", Q[0] - 3 * us[0], Q[1] - 3 * us[1]), pt("D", Q[0] + 3 * us[0], Q[1] + 3 * us[1]),
+            pt("E", -2 * ut[0], -2 * ut[1]), pt("F", Q[0] + 2 * ut[0], Q[1] + 2 * ut[1]),
+            line("l1", "A", "B"), line("l2", "C", "D"), line("tr", "E", "F")]
+    # wedges at P by direction: Q-side (shallow), B (steep), E (shallow+180), A (steep+180)
+    # (shallow < steep): [shallow, steep] upper-right, [steep, shallow+180] upper-left, ...
+    ops = [draw("l1"), draw("l2"), draw("tr")]
+    wedges_p = [("B", "E"), ("Q", "B"), ("A", "Q"), ("E", "A")]      # upper-left, upper-right, lower-right, lower-left
+    wedges_q = [("D", "P"), ("F", "D"), ("C", "F"), ("P", "C")]
+    if steep < shallow:                                             # the lean the other way round
+        raise ValueError
+    for k, w in enumerate(wedges_p):
+        ops.append(al("P", w, labels[k]))
+    for k, w in enumerate(wedges_q):
+        ops.append(al("Q", w, labels[4 + k]))
+    return fig(defs, ops)
+
+
+NUMS = [str(k) for k in range(1, 9)]
+CLOCKWISE = [["above", "left"], ["above", "right"], ["below", "right"], ["below", "left"]]
+
+
+def numbering_verdicts(d, by):
+    out = []
+    for k, text in enumerate(NUMS):
+        v, w = ("P", "Q") if k < 4 else ("Q", "P")
+        args = {"label": text, "lines": [L(v, w), T(v, w)], "sides": CLOCKWISE[k % 4]}
+        if by:
+            args["by"] = by
+        out.append(one("angle_label_position", args, d)["passed"])
+    return out
+
+
+def test_wedge_numbering_on_a_steep_parallels_shallow_transversal_figure():
+    d = lean_fig(80, 10, NUMS)
+    assert numbering_verdicts(d, "wedge") == [True] * 8
+    assert numbering_verdicts(d, None) != [True] * 8  # the literal line/transversal rule misreads it
+
+
+def test_wedge_numbering_swapped_two_and_four_fails():
+    swapped = ["1", "4", "3", "2", "5", "6", "7", "8"]
+    d = lean_fig(80, 10, swapped)
+    res = numbering_verdicts(d, "wedge")
+    assert res[1] is False and res[3] is False and res[0] is True and res[2] is True
+
+
+def test_wedge_numbering_with_the_other_lean():
+    # parallels at 100 degrees (leaning left), transversal at 10: the same four quadrants
+    d = lean_fig(100, 10, NUMS)
+    assert numbering_verdicts(d, "wedge") == [True] * 8
+
+
+def test_wedge_and_lines_agree_on_horizontal_parallels():
+    for wedge, sides in ((P_ABOVE_LEFT, ["above", "left"]), (P_ABOVE_RIGHT, ["above", "right"]),
+                         (P_BELOW_RIGHT, ["below", "right"]), (P_BELOW_LEFT, ["below", "left"])):
+        d = fg(al("P", wedge, "a"))
+        for other in CLOCKWISE:
+            a = position("a", other, d)["passed"]
+            b = one("angle_label_position", {"label": "a", "lines": [TOP, TR], "sides": other, "by": "wedge"}, d)["passed"]
+            assert a == b == (other == sides)
+
+
+def test_wedge_along_an_axis_is_skipped_unless_a_side_is_decidably_false():
+    # two lines 4 degrees either side of horizontal: the wedge between them points along +x, so a
+    # human cannot say above or below, but "right" is decidable
+    c, s_ = math.cos(math.radians(4)), math.sin(math.radians(4))
+    defs = [pt("O", 0, 0), pt("B", 6 * c, -6 * s_), pt("E", 6 * c, 6 * s_), pt("A", -6 * c, 6 * s_),
+            pt("C", -6 * c, -6 * s_), line("l1", "A", "B"), line("l2", "C", "E")]
+    d = fig(defs, [draw("l1"), draw("l2"), al("O", ("B", "E"), "w")])
+    args = {"label": "w", "lines": [{"through": ["A", "B"]}, {"through": ["C", "E"]}],
+            "sides": ["above", "right"], "by": "wedge"}
+    r = one("angle_label_position", args, d)
+    assert r["passed"] is None and "not judged" in r["message"]
+    r = one("angle_label_position", {**args, "sides": ["above", "left"]}, d)
+    assert r["passed"] is False
+
+
+def test_by_validator():
+    base = {"label": "3", "lines": [TOP, TR], "sides": ["below", "left"]}
+    _load("angle_label_position", {**base, "by": "wedge"})
+    _load("angle_label_position", {**base, "by": "lines"})
+    for bad in ("quadrant", True, None):
+        with pytest.raises(ValueError):
+            _load("angle_label_position", {**base, "by": bad})
+
+
+def test_missing_label_gates_as_missing_not_as_point_naming():
+    from evals.gate import finalize_gate_status
+    d = fg(al("P", P_BELOW_RIGHT, "a"))
+    r = related("a", "b", "alternate_interior", d)
+    assert r["resolution"] == "missing"
+    rec = {"structural_checks": {"rel": r}, "generation_success": True, "svg_rendered": True}
+    finalize_gate_status(rec)
+    assert "structural:rel:missing" in rec["gate_failures"]

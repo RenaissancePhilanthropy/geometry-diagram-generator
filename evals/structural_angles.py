@@ -18,7 +18,15 @@ vertex: a ``label_angle``'s own vertex (it must be a crossing of two drawn runs)
 sector: the wedge between consecutive run directions at a vertex (general for k runs).
 unjudged: a free text anchored on a run through its vertex has no readable wedge; the check is
     skipped (``passed`` None), never failed. A ``label_angle`` whose arm is degenerate, or whose
-    label point lies on a line, is a failure (a degenerate authored angle).
+    label point lies on a line, is a failure (a degenerate authored angle). "On a line" is
+    ANGULAR for a ``label_angle`` (and for an arc's probe): its direction from the vertex is within
+    ``ANGLE_TOLERANCE_DEG`` of a run, whatever the scale of the figure; a free text is also
+    unjudged when it is within the figure's distance tolerance of a run.
+    Only ``label_angle`` and ``label_free_text`` with an ``at`` are read (not ``centroid_of``).
+
+Known limit: nothing here says WHICH crossing is the upper one, so a scenario that numbers the
+angles "at the upper intersection (M)" is not pinned to M being above N (that needs a layout
+check, which these position checks deliberately are not).
 """
 from __future__ import annotations
 
@@ -39,6 +47,7 @@ from evals.structural_lines import (
     _fail,
     _ok,
     _plain_int,
+    _sel_text,
     _sel_dict,
     _selector_list,
     _unit,
@@ -62,13 +71,15 @@ RELATIONS = ("corresponding", "alternate_interior", "alternate_exterior",
 # ---------------------------------------------------------------------------
 
 _STRIP = re.compile(
-    r"\\angle|\u2220|angle|\^\{\\circ\}|\^\\circ|\\circ|\\degree|\u00b0|\\[,;:! ]|~|[\$\s\(\)\{\}]"
+    r"m\\angle|m\u2220|\\angle|\u2220|angle|\^\{\\circ\}|\^\\circ|\\circ|\\degree|\\textdegree"
+    r"|\u00b0|\\[,;:! ()]|~|[\$\s\(\)\{\}]"
 )
 
 
 def norm_label(text: str) -> str:
-    """A written angle label as compared: no math delimiters, spaces, parentheses, degree
-    signs, ``\\angle``/the angle sign or LaTeX spacing; lower case; a unicode minus is ``-``."""
+    """A written angle label as compared: no math delimiters (``$``, ``\\(``), spaces,
+    parentheses, degree signs, ``\\angle``/``m\\angle``/the angle sign or LaTeX spacing; lower
+    case; a unicode minus is ``-``."""
     return _STRIP.sub("", str(text).replace("\u2212", "-")).lower()
 
 
@@ -110,74 +121,16 @@ def _read_labels(view: DrawingView) -> list[Label]:
         if bis is None or math.hypot(*bis) < 1e-9:
             out.append(Label(lab.text, o, o, "label_angle", True))
             continue
-        sign = -1.0 if lab.which == "reflex" else 1.0
+        sign = 1.0 if lab.which == "interior" else -1.0
         out.append(Label(lab.text, (o[0] + sign * bis[0], o[1] + sign * bis[1]), o, "label_angle"))
     out += [Label(text, at, None, "free_text") for text, at in view.free_texts]
     return out
 
 
-_PAIR_ID = re.compile(r"^__pair(\d+)_(.+)_(line|trans)$")
-
-
-def _read_marks(view: DrawingView, runs: list[Run]) -> list[ArcMark]:
-    """``view.angle_marks`` plus the marks a ``mark_angle_pair`` resolves to. Their synthesized
-    arm points (``__pair{i}_{V}_line``/``_trans``) live only in the pipeline's symbol table
-    (angle_pairs.py), so a fresh compile of the stored IR drops them; they are rebuilt from the
-    arm NAMES: ``_trans`` points along the run joining V to its partner mark's vertex, away from
-    it; ``_line`` along the other run through V, on the side the partner's real line arm implies
-    (the same side of the transversal for a corresponding pair, i.e. when only this mark's trans
-    arm is synthetic; the opposite side otherwise)."""
-    pts, tol = view.points, view.tolerance
-    marks = [ArcMark(m.vertex, m.arms, m.count, m.which) for m in view.angle_marks]
-    ops = [op.model_dump() for op in view.diagram.render if op.kind == "mark_angles"]
-    entries = [(d, ang) for d in ops for ang in d["angles"]]
-    for d, ang in entries:
-        ids = (ang["a"], ang["o"], ang["b"])
-        if all(i in pts for i in ids) or ang["o"] not in pts:
-            continue
-        synth = [i for i in ids if _PAIR_ID.match(i)]
-        if len(synth) + sum(i in pts for i in ids) != 3:
-            continue
-        v = pts[ang["o"]]
-        pair_no = _PAIR_ID.match(synth[0])[1]
-        partner = next((a2 for d2, a2 in entries if a2 is not ang and a2["o"] in pts and (
-            any(_PAIR_ID.match(x) and _PAIR_ID.match(x)[1] == pair_no for x in (a2["a"], a2["b"]))
-            or (d2.get("group") == d.get("group") and math.dist(pts[a2["o"]], v) > tol))), None)
-        if partner is None:
-            continue
-        other = pts[partner["o"]]
-        u_t = _unit(other, v)
-        if u_t is None:
-            continue
-        trans = next((r for r in runs if r.on_line(v, tol) and r.on_line(other, tol)), None)
-        line = next((r for r in runs if r.through(v, tol) and r is not trans), None)
-        if trans is None or line is None:
-            continue
-        arms: list[Point] = []
-        for i in (ang["a"], ang["b"]):
-            if i in pts:
-                arms.append(pts[i])
-            elif _PAIR_ID.match(i)[3] == "trans":
-                arms.append((v[0] + u_t[0], v[1] + u_t[1]))
-            else:
-                partner_arms = [pts[x] for x in (partner["a"], partner["b"]) if x in pts]
-                line_arm = next((p for p in partner_arms
-                                 if _dir_angle(_unit(other, p) or u_t, u_t) > ANGLE_TOLERANCE_DEG), None)
-                if line_arm is None:
-                    break
-                s1 = 1 if _cross(u_t, (line_arm[0] - other[0], line_arm[1] - other[1])) > 0 else -1
-                this_trans = any(_PAIR_ID.match(x) and _PAIR_ID.match(x)[3] == "trans"
-                                 for x in (ang["a"], ang["b"]))
-                partner_trans = any(_PAIR_ID.match(x) and _PAIR_ID.match(x)[3] == "trans"
-                                    for x in (partner["a"], partner["b"]))
-                want = s1 if (this_trans and not partner_trans) else -s1
-                d_line = line.direction
-                u = d_line if (1 if _cross(u_t, d_line) > 0 else -1) == want else (-d_line[0], -d_line[1])
-                arms.append((v[0] + u[0], v[1] + u[1]))
-        if len(arms) == 2:
-            marks.append(ArcMark(v, (arms[0], arms[1]), _arc_count(d.get("group")),
-                                 str(d.get("which", "interior"))))
-    return marks
+def _read_marks(view: DrawingView) -> list[ArcMark]:
+    """``view.angle_marks`` (``read_drawing`` loads the stored IR through ``stored_ir``, which
+    restores the arm points a ``mark_angle_pair`` resolved to)."""
+    return [ArcMark(m.vertex, m.arms, m.count, m.which) for m in view.angle_marks]
 
 
 def angles(view: DrawingView) -> Angles:
@@ -186,7 +139,7 @@ def angles(view: DrawingView) -> Angles:
     if cached is not None:
         return cached
     runs = drawn_runs(view)
-    fig = Angles(view, runs, _read_labels(view), _read_marks(view, runs))
+    fig = Angles(view, runs, _read_labels(view), _read_marks(view))
     view._angles = fig  # type: ignore[attr-defined]
     return fig
 
@@ -209,21 +162,45 @@ def _runs_through(fig: Angles, v: Point) -> list[Run]:
     return [r for r in fig.runs if r.through(v, fig.view.tolerance)]
 
 
-def sector_of(fig: Angles, v: Point, pos: Point) -> int | None:
-    """Which angular sector about ``v`` (between consecutive directions of the runs through it)
-    ``pos`` is in; None when ``pos`` is on one of those runs' lines (within tolerance) or at ``v``."""
+def _sector(fig: Angles, v: Point, pos: Point, probe: bool = False) -> tuple[int, float, float] | None:
+    """The angular sector about ``v`` (between consecutive directions of the runs through it)
+    that ``pos`` is in, as ``(index, lo, hi)`` with ``lo < hi`` the bounding directions in radians;
+    None when ``pos`` is on one of those runs or at ``v``. The test is ANGULAR (the direction from
+    ``v`` within ``ANGLE_TOLERANCE_DEG`` of a run), so it does not depend on the figure's scale;
+    only a ``pos`` that is a real anchor (a free text, ``probe`` False) is also on a run when it
+    is within the figure's distance tolerance of it, and near ``v`` when within that tolerance."""
     runs = _runs_through(fig, v)
     if len(runs) < 2:
         return None
     d = (pos[0] - v[0], pos[1] - v[1])
-    if math.hypot(*d) <= fig.view.tolerance:
+    n = math.hypot(*d)
+    if n <= (1e-9 if probe else fig.view.tolerance):
         return None
-    if any(abs(_cross(r.direction, d)) <= fig.view.tolerance for r in runs):
-        return None
+    u = (d[0] / n, d[1] / n)
+    for r in runs:
+        if _dir_angle(u, r.direction) <= ANGLE_TOLERANCE_DEG:
+            return None
+        if not probe and abs(_cross(r.direction, d)) <= fig.view.tolerance:
+            return None
     dirs = sorted(math.atan2(s * r.direction[1], s * r.direction[0]) % (2 * math.pi)
                   for r in runs for s in (1, -1))
     theta = math.atan2(d[1], d[0]) % (2 * math.pi)
-    return sum(1 for a in dirs if a <= theta) % len(dirs)
+    k = sum(1 for a in dirs if a <= theta)
+    if k == 0:
+        return 0, dirs[-1] - 2 * math.pi, dirs[0]
+    if k == len(dirs):
+        return 0, dirs[-1], dirs[0] + 2 * math.pi
+    return k, dirs[k - 1], dirs[k]
+
+
+def sector_of(fig: Angles, v: Point, pos: Point, probe: bool = False) -> int | None:
+    """The index of the sector ``_sector`` finds, or None."""
+    found = _sector(fig, v, pos, probe)
+    return None if found is None else found[0]
+
+
+def _lab_sector(fig: Angles, v: Point, lab: Label) -> tuple[int, float, float] | None:
+    return _sector(fig, v, lab.pos, probe=lab.source == "label_angle")
 
 
 def side_sign(direction: Point, v: Point, pos: Point) -> int:
@@ -255,7 +232,7 @@ def _find_label(fig: Angles, text: str) -> tuple[Label | None, dict | None]:
     want = norm_label(text)
     hits = [lab for lab in fig.labels if norm_label(lab.text) == want]
     if not hits:
-        return None, _fail(f"no angle label reading {text!r} is drawn", "unresolved")
+        return None, _fail(f"no angle label reading {text!r} is drawn", "missing")
     if len(hits) > 1:
         return None, _fail(f"{len(hits)} labels read {text!r}", "ambiguous")
     return hits[0], None
@@ -290,7 +267,7 @@ def _unjudged(lab: Label) -> dict:
 def _on_a_line(fig: Angles, lab: Label, v: Point) -> dict | None:
     """The result for a label whose point sits on a line (a skip for a free text, a failure for
     a ``label_angle``), None when it sits in a wedge."""
-    if sector_of(fig, v, lab.pos) is not None:
+    if _lab_sector(fig, v, lab) is not None:
         return None
     return _unjudged(lab) if lab.source == "free_text" else _fail(f"the angle label {lab.text!r} sits on a line")
 
@@ -314,17 +291,31 @@ def _eval_position(args: dict, view: DrawingView) -> dict:
     blocked = _on_a_line(fig, lab, v)
     if blocked is not None:
         return blocked
-    verdicts = []
-    for side in args["sides"]:
-        run = line if side in VERTICAL_SIDES else trans
-        ok, why = screen_side(run, v, lab.pos, side)
-        if ok is None:  # a word with no meaning here means nothing can be failed
+    by = args.get("by", "lines")
+    sector = _lab_sector(fig, v, lab)
+    verdicts: list[tuple[str, bool | None, str]] = []
+    if by == "wedge":
+        lo, hi = sector[1], sector[2]
+        bx, by_ = math.cos((lo + hi) / 2), math.sin((lo + hi) / 2)
+        limit = math.sin(math.radians(ANGLE_TOLERANCE_DEG))
+        for side in args["sides"]:
+            comp = by_ if side in VERTICAL_SIDES else bx
+            if abs(comp) <= limit:
+                verdicts.append((side, None, f"the wedge of the label points along the {'horizontal' if side in VERTICAL_SIDES else 'vertical'}"))
+            else:
+                verdicts.append((side, (comp > 0) == (side in ("above", "right")),
+                                 f"the wedge of the label {lab.text!r} is not {side} the crossing"))
+    else:
+        for side in args["sides"]:
+            run, sel = (line, args["lines"][0]) if side in VERTICAL_SIDES else (trans, args["lines"][1])
+            ok, why = screen_side(run, v, lab.pos, side)
+            verdicts.append((side, ok, why or f"the label {lab.text!r} is not {side}{'' if side in VERTICAL_SIDES else ' of'} {_sel_text(sel)}"))
+    for side, ok, why in verdicts:
+        if ok is False:  # a decidable false side fails even if the other side is undecidable
+            return _fail(why)
+    for side, ok, why in verdicts:
+        if ok is None:
             return {"passed": None, "skipped": True, "message": f"{side} is not judged: {why}"}
-        verdicts.append((side, run, ok))
-    for side, run, ok in verdicts:
-        if not ok:
-            return _fail(f"the label {lab.text!r} is not {side} the {'line' if run is line else 'transversal'}"
-                         f" (at the crossing of {line.describe()} and {trans.describe()})")
     return _ok(f"{lab.text} is {' and '.join(args['sides'])}")
 
 
@@ -340,7 +331,7 @@ def _wedge(fig: Angles, trans: Run, lab: Label) -> tuple[tuple | None, dict | No
     others = [r for r in _runs_through(fig, v) if r is not trans]
     if len(others) != 1:
         return None, _fail(f"{len(others)} drawn lines cross the transversal at the vertex of {lab.text!r}"
-                           " (expected 1)", "unresolved" if not others else "ambiguous")
+                           " (expected 1)", "ambiguous")
     blocked = _on_a_line(fig, lab, v)
     if blocked is not None:
         return None, blocked
@@ -425,7 +416,7 @@ def _eval_marked(args: dict, view: DrawingView) -> dict:
         blocked = _on_a_line(fig, lab, v)
         if blocked is not None:
             return blocked
-        sector = sector_of(fig, v, lab.pos)
+        sector = _lab_sector(fig, v, lab)[0]
         found: set[int] = set()
         for m in fig.marks:
             if math.dist(m.vertex, v) > tol:
@@ -433,9 +424,9 @@ def _eval_marked(args: dict, view: DrawingView) -> dict:
             ua, ub = _unit(m.vertex, m.arms[0]), _unit(m.vertex, m.arms[1])
             if ua is None or ub is None:
                 continue
-            sign = -1.0 if m.which == "reflex" else 1.0
+            sign = 1.0 if m.which == "interior" else -1.0  # exterior is the complement sweep, like reflex
             at = (v[0] + sign * (ua[0] + ub[0]), v[1] + sign * (ua[1] + ub[1]))
-            if sector_of(fig, v, at) == sector:
+            if sector_of(fig, v, at, probe=True) == sector:
                 found.add(m.count)
         if not found:
             return _fail(f"the angle labelled {lab.text!r} carries no arc mark")
@@ -469,7 +460,7 @@ def _label_list(args: dict, where: str, kind: str, exactly: int | None) -> None:
 
 
 def _validate_position(args: dict, where: str) -> None:
-    unknown = sorted(set(args) - {"label", "lines", "sides"})
+    unknown = sorted(set(args) - {"label", "lines", "sides", "by"})
     if unknown:
         raise ValueError(f"{where}: unknown angle_label_position arg(s) {unknown}")
     _label_text(args.get("label"), where, "angle_label_position")
@@ -482,6 +473,8 @@ def _validate_position(args: dict, where: str) -> None:
             or not all(s in SIDES for s in sides)):
         raise ValueError(f"{where}: angle_label_position 'sides' is one of above/below and one of "
                          "left/right (either order)")
+    if "by" in args and args["by"] not in ("lines", "wedge"):
+        raise ValueError(f"{where}: angle_label_position 'by' must be 'lines' or 'wedge'")
 
 
 def _validate_related(args: dict, where: str) -> None:

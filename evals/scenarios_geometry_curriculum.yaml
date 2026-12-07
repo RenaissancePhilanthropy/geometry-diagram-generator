@@ -6079,6 +6079,7 @@
       - {through: P, not_through: Q}
       - through: [P, Q]
       sides: [above, left]
+      by: wedge
   - name: angle_2_position
     type: angle_label_position
     args:
@@ -6087,6 +6088,7 @@
       - {through: P, not_through: Q}
       - through: [P, Q]
       sides: [above, right]
+      by: wedge
   - name: angle_3_position
     type: angle_label_position
     args:
@@ -6095,6 +6097,7 @@
       - {through: P, not_through: Q}
       - through: [P, Q]
       sides: [below, right]
+      by: wedge
   - name: angle_4_position
     type: angle_label_position
     args:
@@ -6103,6 +6106,7 @@
       - {through: P, not_through: Q}
       - through: [P, Q]
       sides: [below, left]
+      by: wedge
   - name: angle_5_position
     type: angle_label_position
     args:
@@ -6111,6 +6115,7 @@
       - {through: Q, not_through: P}
       - through: [Q, P]
       sides: [above, left]
+      by: wedge
   - name: angle_6_position
     type: angle_label_position
     args:
@@ -6119,6 +6124,7 @@
       - {through: Q, not_through: P}
       - through: [Q, P]
       sides: [above, right]
+      by: wedge
   - name: angle_7_position
     type: angle_label_position
     args:
@@ -6127,6 +6133,7 @@
       - {through: Q, not_through: P}
       - through: [Q, P]
       sides: [below, right]
+      by: wedge
   - name: angle_8_position
     type: angle_label_position
     args:
@@ -6135,6 +6142,7 @@
       - {through: Q, not_through: P}
       - through: [Q, P]
       sides: [below, left]
+      by: wedge
   required_labels:
   - m
   - n
@@ -6220,6 +6228,7 @@
       - {through: M, not_through: N}
       - through: [M, N]
       sides: [above, left]
+      by: wedge
   - name: angle_2_position
     type: angle_label_position
     args:
@@ -6228,6 +6237,7 @@
       - {through: M, not_through: N}
       - through: [M, N]
       sides: [above, right]
+      by: wedge
   - name: angle_3_position
     type: angle_label_position
     args:
@@ -6236,6 +6246,7 @@
       - {through: M, not_through: N}
       - through: [M, N]
       sides: [below, right]
+      by: wedge
   - name: angle_4_position
     type: angle_label_position
     args:
@@ -6244,6 +6255,7 @@
       - {through: M, not_through: N}
       - through: [M, N]
       sides: [below, left]
+      by: wedge
   - name: angle_5_position
     type: angle_label_position
     args:
@@ -6252,6 +6264,7 @@
       - {through: N, not_through: M}
       - through: [N, M]
       sides: [above, left]
+      by: wedge
   - name: angle_6_position
     type: angle_label_position
     args:
@@ -6260,6 +6273,7 @@
       - {through: N, not_through: M}
       - through: [N, M]
       sides: [above, right]
+      by: wedge
   - name: angle_7_position
     type: angle_label_position
     args:
@@ -6268,6 +6282,7 @@
       - {through: N, not_through: M}
       - through: [N, M]
       sides: [below, right]
+      by: wedge
   - name: angle_8_position
     type: angle_label_position
     args:
@@ -6276,6 +6291,7 @@
       - {through: N, not_through: M}
       - through: [N, M]
       sides: [below, left]
+      by: wedge
   required_labels:
   - p
   - q
