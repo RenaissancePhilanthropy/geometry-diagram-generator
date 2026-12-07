@@ -548,7 +548,7 @@ def resolve_line_args(
     out = dict(args)
     if "lines" in out:
         out["lines"] = [one(s) for s in out["lines"]]
-    for key in ("line",):
+    for key in ("line", "transversal"):
         if key in out:
             out[key] = one(out[key])
     if "crosses" in out:
@@ -718,3 +718,7 @@ for _name, _eval, _validate in (
     register_structural_type(
         _name, _evaluator(_eval), validate_args=_validate, resolve_names=resolve_line_args,
     )
+
+
+# The angle-label checks build on everything above, so they are imported last.
+import evals.structural_angles  # noqa: E402,F401

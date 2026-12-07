@@ -130,6 +130,15 @@ class _RightMark:
     arms: tuple[Point, Point]
 
 
+@dataclass(frozen=True)
+class _AngleLabel:
+    """One ``LabelAngle`` op: its text, the vertex, the two arm points and the side."""
+    text: str
+    vertex: Point
+    arms: tuple[Point, Point]
+    which: str
+
+
 _TICK_GLYPHS = ("|", "||", "|||", "s", "s|", "s||")  # the renderers' fixed palette (tkz-euclide's marks)
 
 
@@ -203,6 +212,7 @@ class DrawingView:
         self.angle_marks: list[_AngleMark] = []
         self.right_marks: list[_RightMark] = []
         self.free_texts: list[tuple[str, Point]] = []
+        self.angle_labels: list[_AngleLabel] = []  # authored ``label_angle`` ops
         self.segment_labels: list[tuple[str, str]] = []  # (text, segment id)
         # every compiled line/segment/ray: id -> (p1, p2, kind), and the ids drawn directly
         self.linear: dict[str, tuple[Point, Point, str]] = {}
@@ -296,6 +306,13 @@ class DrawingView:
                 for ang in data["angles"]:
                     if all(ang[k] in points for k in "aob"):
                         self.right_marks.append(_RightMark(points[ang["o"]], (points[ang["a"]], points[ang["b"]])))
+            elif data["kind"] == "label_angle":
+                ang = data["angle"]
+                if all(ang[k] in points for k in "aob"):
+                    self.angle_labels.append(_AngleLabel(
+                        str(data["text"]), points[ang["o"]], (points[ang["a"]], points[ang["b"]]),
+                        str(data.get("which", "interior")),
+                    ))
             elif data["kind"] == "mark_angles":
                 count = _arc_count(data.get("group"))
                 for ang in data["angles"]:

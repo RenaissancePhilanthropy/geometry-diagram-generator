@@ -5701,6 +5701,11 @@
       - {through: P, not_through: Q}
       - {through: Q, not_through: P}
       mark: parallel
+  - name: corresponding_angles
+    type: angle_labels_related
+    args:
+      labels: ['4x+15', '7x-18']
+      relation: corresponding
   required_labels:
   - P
   - Q
@@ -5752,6 +5757,19 @@
       - {through: E, not_through: F}
       - {through: F, not_through: E}
       mark: any
+  - name: same_side_interior_angles
+    type: angle_labels_related
+    args:
+      labels: ['2x+40', '3x+25']
+      relation: same_side_interior
+  - name: first_angle_position
+    type: angle_label_position
+    args:
+      label: '2x+40'
+      lines:
+      - {through: E, not_through: F}
+      - through: [E, F]
+      sides: [below, right]
   required_labels:
   - E
   - F
@@ -5796,6 +5814,31 @@
       crosses:
       - {through: G, not_through: H}
       - {through: H, not_through: G}
+  - name: alternate_interior_angles
+    type: angle_labels_related
+    args:
+      labels: ['3', '6']
+      relation: alternate_interior
+  - name: angle_3_position
+    type: angle_label_position
+    args:
+      label: '3'
+      lines:
+      - {through: G, not_through: H}
+      - through: [G, H]
+      sides: [below, left]
+  - name: angle_6_position
+    type: angle_label_position
+    args:
+      label: '6'
+      lines:
+      - {through: H, not_through: G}
+      - through: [H, G]
+      sides: [above, right]
+  - name: matching_arcs
+    type: angle_labels_marked
+    args:
+      labels: ['3', '6']
   required_labels:
   - G
   - H
@@ -5842,6 +5885,32 @@
       crosses:
       - {through: J, not_through: K}
       - {through: K, not_through: J}
+  - name: alternate_interior_angles
+    type: angle_labels_related
+    args:
+      labels: ['4', '5']
+      relation: alternate_interior
+  - name: angle_4_position
+    type: angle_label_position
+    args:
+      label: '4'
+      lines:
+      - {through: J, not_through: K}
+      - through: [J, K]
+      sides: [below, left]
+  - name: angle_5_position
+    type: angle_label_position
+    args:
+      label: '5'
+      lines:
+      - {through: K, not_through: J}
+      - through: [K, J]
+      sides: [above, right]
+  - name: single_arcs
+    type: angle_labels_marked
+    args:
+      labels: ['4', '5']
+      arcs: 1
   required_labels:
   - J
   - K
@@ -6002,6 +6071,70 @@
       - {through: P, not_through: Q}
       - {through: Q, not_through: P}
       mark: parallel
+  - name: angle_1_position
+    type: angle_label_position
+    args:
+      label: '1'
+      lines:
+      - {through: P, not_through: Q}
+      - through: [P, Q]
+      sides: [above, left]
+  - name: angle_2_position
+    type: angle_label_position
+    args:
+      label: '2'
+      lines:
+      - {through: P, not_through: Q}
+      - through: [P, Q]
+      sides: [above, right]
+  - name: angle_3_position
+    type: angle_label_position
+    args:
+      label: '3'
+      lines:
+      - {through: P, not_through: Q}
+      - through: [P, Q]
+      sides: [below, right]
+  - name: angle_4_position
+    type: angle_label_position
+    args:
+      label: '4'
+      lines:
+      - {through: P, not_through: Q}
+      - through: [P, Q]
+      sides: [below, left]
+  - name: angle_5_position
+    type: angle_label_position
+    args:
+      label: '5'
+      lines:
+      - {through: Q, not_through: P}
+      - through: [Q, P]
+      sides: [above, left]
+  - name: angle_6_position
+    type: angle_label_position
+    args:
+      label: '6'
+      lines:
+      - {through: Q, not_through: P}
+      - through: [Q, P]
+      sides: [above, right]
+  - name: angle_7_position
+    type: angle_label_position
+    args:
+      label: '7'
+      lines:
+      - {through: Q, not_through: P}
+      - through: [Q, P]
+      sides: [below, right]
+  - name: angle_8_position
+    type: angle_label_position
+    args:
+      label: '8'
+      lines:
+      - {through: Q, not_through: P}
+      - through: [Q, P]
+      sides: [below, left]
   required_labels:
   - m
   - n
@@ -6079,6 +6212,70 @@
       - {through: N, not_through: M}
       mark: parallel
       count: 2
+  - name: angle_1_position
+    type: angle_label_position
+    args:
+      label: '1'
+      lines:
+      - {through: M, not_through: N}
+      - through: [M, N]
+      sides: [above, left]
+  - name: angle_2_position
+    type: angle_label_position
+    args:
+      label: '2'
+      lines:
+      - {through: M, not_through: N}
+      - through: [M, N]
+      sides: [above, right]
+  - name: angle_3_position
+    type: angle_label_position
+    args:
+      label: '3'
+      lines:
+      - {through: M, not_through: N}
+      - through: [M, N]
+      sides: [below, right]
+  - name: angle_4_position
+    type: angle_label_position
+    args:
+      label: '4'
+      lines:
+      - {through: M, not_through: N}
+      - through: [M, N]
+      sides: [below, left]
+  - name: angle_5_position
+    type: angle_label_position
+    args:
+      label: '5'
+      lines:
+      - {through: N, not_through: M}
+      - through: [N, M]
+      sides: [above, left]
+  - name: angle_6_position
+    type: angle_label_position
+    args:
+      label: '6'
+      lines:
+      - {through: N, not_through: M}
+      - through: [N, M]
+      sides: [above, right]
+  - name: angle_7_position
+    type: angle_label_position
+    args:
+      label: '7'
+      lines:
+      - {through: N, not_through: M}
+      - through: [N, M]
+      sides: [below, right]
+  - name: angle_8_position
+    type: angle_label_position
+    args:
+      label: '8'
+      lines:
+      - {through: N, not_through: M}
+      - through: [N, M]
+      sides: [below, left]
   required_labels:
   - p
   - q

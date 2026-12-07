@@ -36,6 +36,7 @@ def test_every_registered_type_is_complete():
         # the drawn-line checks (evals/structural_lines.py)
         "drawn_lines", "lines_parallel", "lines_perpendicular", "lines_crossed_by", "line_direction",
         "lines_marked", "right_angle_marked",
+        "angle_label_position", "angle_labels_related", "angle_labels_marked",
     }
 
 
