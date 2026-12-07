@@ -91,13 +91,13 @@ def grader_chart():
     ax.axhline(0.70, color=INK, lw=1.8, ls=(0, (5, 4)), zorder=1)
     ax.text(1, 0.725, "target 0.70", ha="center", va="bottom", fontsize=16, color=INK)
     ax.axhline(0.455, color=GRAY, lw=1.8, ls=(0, (2, 3)), zorder=1)
-    ax.text(1, 0.43, "all: 0.46", ha="center", va="top", fontsize=16, color=GRAY)
+    ax.text(1, 0.43, "all: 0.46", ha="center", va="top", fontsize=16, color=INK)
     ax.set_xticks(range(3))
     ax.set_xticklabels(tiers, fontsize=20, fontweight="bold")
     # what each tier is, under its name, so the chart reads on its own
     for i, sub in enumerate(["single\nshape", "+ one\nconstruction", "several\ncombined"]):
         ax.annotate(sub, xy=(i, 0), xycoords=("data", "axes fraction"), xytext=(0, -26),
-                    textcoords="offset points", ha="center", va="top", fontsize=15, color=GRAY,
+                    textcoords="offset points", ha="center", va="top", fontsize=15, color=INK,
                     linespacing=1.0)
     ax.set_ylim(0, 1.0)
     ax.set_yticks([0, 0.5, 1.0])

@@ -151,7 +151,7 @@ def header(title, authors, affil, title_size=62):
     tx, tw = 80 + bw + 30, W - 2 * (80 + bw + 30)
     text(tx, 60, tw, 190, title, size=title_size, align="center", valign="middle", bold=True)
     text(tx, 250, tw, 60, authors, size=36, align="center", valign="middle")
-    text(tx, 305, tw, 50, affil, size=26, color=GRAY, align="center", valign="middle")
+    text(tx, 305, tw, 50, affil, size=26, color=INK, align="center", valign="middle")
 
 
 def band(value, size=38, h=BAND_H):
@@ -194,12 +194,12 @@ def geogenbench():
     text(x, y, COL_W, 44, "An LLM-generated diagram can look right and still be wrong.")
     y += 56
     text(x, y, COL_W, 80, "Most geometry benchmarks ask models to read diagrams.<br>"
-         "GeoGenBench asks models to draw diagrams and automates the grading.", size=29, color=GRAY)
+         "GeoGenBench asks models to draw diagrams and automates the grading.", size=29, color=INK)
     y += 96
     text(x, y, COL_W, 40, "Example", size=30, bold=True)
     y += 52
     # verbatim from the benchmark, prompt tpl-t2-alt-ABC-H-60-70
-    box(x, y, COL_W, 140, f"<b style='color:{GRAY};font-size:22px'>PROMPT</b> &nbsp;&nbsp;"
+    box(x, y, COL_W, 140, f"<b style='color:{INK};font-size:22px'>PROMPT</b> &nbsp;&nbsp;"
         "<i>Draw an acute triangle ABC where the angle at B is 60° and the angle at C is 70°. Drop the altitude "
         "from vertex A to side BC, meeting it at the foot H. Mark the right angle at H and label all four points.</i>",
         fill=CREAM, stroke=LINE, sw=2, size=28, align="left", spacing=18)
@@ -217,23 +217,23 @@ def geogenbench():
             iw_, ih_ = fit(img(name), w=half - 40)
         image(img(name), bx + (half - iw_) / 2, y + (FH - ih_) / 2, w=iw_)
     y += FH + 14
-    text(x, y, half, 80, "Every check holds: the right angle at H, and H on BC.", size=T_SMALL, color=GRAY)
+    text(x, y, half, 80, "Every check holds: the right angle at H, and H on BC.", size=T_SMALL, color=INK)
     text(x + half + g2, y, half, 80, "Obtuse at B, so H falls outside BC and point_on_segment fails.",
-         size=T_SMALL, color=GRAY)
+         size=T_SMALL, color=INK)
     y += 84 + 40
 
     y = section(0, y, 2, "Method")
 
     def step(yy, letter, title, note=""):
         box(x, yy, 46, 46, letter, fill=ORANGE, stroke="none", sw=0, size=28, color="#FFFFFF", bold=True, arc=22)
-        text(x + 60, yy, COL_W - 60, 46, title + (f" <span style='color:{GRAY};font-weight:normal;font-size:25px'>"
+        text(x + 60, yy, COL_W - 60, 46, title + (f" <span style='color:{INK};font-weight:normal;font-size:25px'>"
                                                   f"{note}</span>" if note else ""), size=34, bold=True, valign="middle")
         return yy + 66
 
     y = step(y, "A", "Write the prompt and its checks together", "(one template)")
     # the real template (evals/generate_scenarios.py) and the seven checks it writes for this prompt
     t = box(x + (COL_W - 900) / 2, y, 900, 76, "<span style='font-family:monospace'>t2_triangle_with_altitude</span>"
-            f" <span style='color:{GRAY};font-size:25px'>A, B, C, H · 60°, 70°</span>", fill=CREAM, stroke=LINE, sw=2, size=29)
+            f" <span style='color:{INK};font-size:25px'>A, B, C, H · 60°, 70°</span>", fill=CREAM, stroke=LINE, sw=2, size=29)
     y += 116
     BH = 236
     p = box(x, y, half, BH, "<b>Prompt</b>, shown to the model<br><span style='font-size:26px'><i>“…the angle at B is 60° "
@@ -247,7 +247,7 @@ def geogenbench():
     edge(t, c, orth=True)
     y += BH + 12
     text(x, y, COL_W, 76, "They never contradict each other, but they can miss part of the prompt: "
-         "<b>nothing here checks the 60° and 70°</b> (see Q3).", size=T_SMALL, color=GRAY)
+         "<b>nothing here checks the 60° and 70°</b> (see Q3).", size=T_SMALL, color=INK)
     y += 76 + 50
 
     y = step(y, "B", "801 prompts in three tiers")
@@ -281,7 +281,7 @@ def geogenbench():
     y += 80 + 6
     # 6. soft pass, defined (evals/regrade.py: no failed check, at least one skipped)
     text(x, y, COL_W, 40, "Soft pass: nothing failed, but a check couldn't run. Results count strict passes only.",
-         size=T_SMALL, color=GRAY)
+         size=T_SMALL, color=INK)
     y += 40
     print("gg col1 ends at", y, "of", BOTTOM)
 
@@ -293,7 +293,7 @@ def geogenbench():
 
     def answer(yy, h, head, sub):
         box(x, yy, COL_W, h, f"<b style='color:{ORANGE};font-size:34px'>{head}</b>"
-            f"<div style='height:8px'></div><span style='color:{GRAY};font-size:26px'>{sub}</span>",
+            f"<div style='height:8px'></div><span style='color:{INK};font-size:26px'>{sub}</span>",
             fill=CREAM, stroke="none", sw=0, size=26, align="left", valign="middle", spacing=24)
         return yy + h
 
@@ -309,7 +309,7 @@ def geogenbench():
     # the loose rate (tab:headline) changes the picture; say so on the poster, not only in the paper
     text(x, y, COL_W, 70, "<b>Counting soft passes</b>, raw TikZ edges ahead (top three: 95% vs 93–94% with the scaffold), "
          "so part of the gain may be that every check can run.",
-         size=T_SMALL, color=GRAY)
+         size=T_SMALL, color=INK)
     y += 70 + 20
     text(x, y, COL_W, 44, q(2, "How much do the models differ?"), size=31, bold=True)
     y += 54
@@ -322,7 +322,7 @@ def geogenbench():
     _, iw, ih = image(img("grader_kappa.png"), x, y, w=470)
     # plain reading of the audit: two people re-graded 200 drawings without seeing the grader's verdict
     box(x + 500, y, COL_W - 500, ih,
-        f"<span style='font-size:24px;color:{GRAY}'>Two labelers each labeled 200 drawings.</span><br><br>"
+        f"<span style='font-size:24px;color:{INK}'>Two labelers each labeled 200 drawings.</span><br><br>"
         f"<span style='font-size:58px;font-weight:bold;color:{ORANGE}'>20%</span><br>"
         f"of the grader's <b>passes</b>, they marked wrong<br><br>"
         f"<span style='font-size:58px;font-weight:bold;color:{ORANGE}'>0%</span><br>"
@@ -353,7 +353,7 @@ def geogenbench():
     text(x, nb_top, COL_W, 40, "Next steps", size=30, color=ORANGE, bold=True)
     text(x, nb_top + 48, COL_W - QS - 24, NB - 48, gap.join(line(b, r) for b, r in nxt), size=29)
     # no link printed: a label over the QR code to the repository, whose README links the dataset
-    text(x + COL_W - 640, nb_top, 640, 36, "Code, prompts, templates, grader", size=26, color=GRAY, align="right")
+    text(x + COL_W - 640, nb_top, 640, 36, "Code, prompts, templates, grader", size=26, color=INK, align="right")
     image(img("qr_repo.png"), x + COL_W - QS, nb_top + QL, w=QS)
     print("gg col2 text ends at", y, "; section 4 header at", sec_y, "slack", sec_y - 24 - y)
 
