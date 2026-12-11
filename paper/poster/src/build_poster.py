@@ -186,7 +186,7 @@ def geogenbench():
     header("GeoGenBench: Symbolically Verified<br>Generation of Geometry Diagrams",
            "Mei Chen · Gordon Stein", "Renaissance Philanthropy", title_size=50,
            qr=img("qr_repo.png"), qr_label="Code, prompts,<br>templates, grader")
-    band("A scaffold makes drawings verifiable, and with it, the top models perform almost the same.", h=92)
+    band("Deterministic checks help make drawings verifiable. With a scaffold, the top models perform almost the same.", h=92)
     TOP_Y = BAND_Y + 92 + 40              # sections start just under the band, as on the confidence poster
     half = (COL_W - 46) // 2        # 540
     g2 = COL_W - 2 * half           # 46
@@ -218,8 +218,7 @@ def geogenbench():
     FH = 410
     box(x, y + 32, half, FH, "", fill="#FFFFFF", stroke=GREEN, sw=4, arc=4)
     box(x + half + g2, y + 32, half, FH, "", fill="#FFFFFF", stroke=RED, sw=4, arc=4)
-    pill(x + (half - 200) / 2, y, 200, 64, "PASS", GREEN)
-    pill(x + half + g2 + (half - 200) / 2, y, 200, 64, "FAIL", RED)
+    pill_y = y                                          # the pills sit on the frames' top edge and are drawn after the images, which would otherwise cover them
     y += 32
     for i, name in enumerate(("c10_poster.png", "c11_poster.png")):     # labels enlarged by prep_gg_images.py
         bx = x + i * (half + g2)
@@ -227,6 +226,8 @@ def geogenbench():
         if iw_ > half - 40:
             iw_, ih_ = fit(img(name), w=half - 40)
         image(img(name), bx + (half - iw_) / 2, y + (FH - ih_) / 2, w=iw_)
+    pill(x + (half - 200) / 2, pill_y, 200, 64, "PASS", GREEN)
+    pill(x + half + g2 + (half - 200) / 2, pill_y, 200, 64, "FAIL", RED)
     y += FH + 10
     text(x, y, half, 80, "Every check holds: the right angle at H, and H on BC.", size=T_SMALL, color=INK)
     text(x + half + g2, y, half, 80, "Obtuse at B, so H falls outside BC and point_on_segment fails.",
@@ -287,7 +288,7 @@ def geogenbench():
         edge(a, b, exit=(1, 0.5), entry=(0, 0.5))
     y += 84 + 14
     text(x, y, COL_W, 80, "15 symbolic checks such as right angle, midpoint and parallel, each a few lines of arithmetic. "
-         "<b>A right angle is a dot product, not an opinion.</b>", size=29)
+         "<b>A right angle is a dot product. We can compute it deterministically.</b>", size=29)
     y += 76 + 4
     # 6. soft pass, defined (evals/regrade.py: no failed check, at least one skipped)
     text(x, y, COL_W, 40, "Soft pass: nothing failed, but a check couldn't run. Results count strict passes only.",
@@ -310,7 +311,7 @@ def geogenbench():
     text(x, y, COL_W, 44, q(1, "Does the scaffold help?"), size=31, bold=True)
     y += 54
     cw = COL_W
-    SP = 18                                  # extra air between the Results blocks, so the column ends level with column 1
+    SP = 27                                  # extra air between the Results blocks, so the column ends level with column 1
     _, iw, ih = image(img("results_bars.png"), x + (COL_W - cw) / 2, y, w=cw)
     y += ih + 10 + SP
     y = answer(y, 160, "Scaffold helps on strict pass: +2 to +25 points for all five models.",
@@ -324,23 +325,23 @@ def geogenbench():
     y += 70 + 20 + SP
     text(x, y, COL_W, 44, q(2, "How much do the models differ?"), size=31, bold=True)
     y += 54
-    y = answer(y, 175, "With the scaffold, the top three are within a point.",
+    y = answer(y, 140, "With the scaffold, the top three are within a percentage point.",
                "Dashed box above. Without it, strict pass spreads from 92% to 36%. On T3 alone they do separate: "
-               "GPT&#8209;5.5 93%, Sonnet 87%, Opus 82%. The cheapest is enough overall: Opus costs 7× GPT&#8209;5.5.")
+               "GPT&#8209;5.5 93%, Sonnet 87%, Opus 82%. However, Opus costs 7× GPT&#8209;5.5.")
     y += 26 + SP
     text(x, y, COL_W, 44, q(3, "Can the grader be trusted?"), size=31, bold=True)
     y += 54
     _, iw, ih = image(img("grader_kappa.png"), x, y, w=470)
     # plain reading of the audit: two people re-graded 200 drawings without seeing the grader's verdict
     box(x + 500, y, COL_W - 500, ih,
-        f"<span style='font-size:24px;color:{INK}'>Two labelers, blind to the grader's verdict, each labeled 200 drawings.</span><br><br>"
+        f"<span style='font-size:24px;color:{INK}'>Two human labelers, blind to the grader's verdict, each labeled 200 drawings.</span><br><br>"
         f"<span style='font-size:58px;font-weight:bold;color:{ORANGE}'>20%</span><br>"
         f"of the grader's 179 <b>passes</b>, they marked wrong<br><br>"
         f"<span style='font-size:58px;font-weight:bold;color:{ORANGE}'>0%</span><br>"
         f"of the grader's 21 <b>fails</b>, they marked right",
         fill=CREAM, stroke="none", sw=0, size=T_STATLBL, spacing=8)
     y += ih + 10 + SP
-    y = answer(y, 170, "No correct drawing failed, but 1 in 5 passes is wrong.",
+    y = answer(y, 170, "No correct drawing failed, but 1 in 5 passes were false.",
                "Almost all of those are on T2, where the stated angles go unchecked. "
                "The 0.70 target was set before the audit.")
 
@@ -350,7 +351,7 @@ def geogenbench():
     # limits from the paper's limitations paragraph; answers from the extractor repo's benchmark/README.md (kept
     # free of exact counts, which change with each rebuild)
     rows = [("Stated angles go unchecked.", "1 in 5 passes is wrong, mostly on T2.",
-             "Checks inspect how it is drawn,", "not only where the points sit: dashes, marks, counts, shading, the stated angles. Damaged references almost always fail them."),
+             "Checks inspect how it is drawn,", "not only where the points sit: dashes, marks, counts, shading, the stated angles. Incorrect drawings almost always fail them."),
             ("The ceiling.", "T1 and T2 are near it, so the top models tie.",
              "Thousands of checks, three tiers.", "A first calibration run shows the hard items separate weaker models from stronger ones."),
             ("Mostly templates.", "Curriculum prompts were far harder for the weaker models we tried.",
