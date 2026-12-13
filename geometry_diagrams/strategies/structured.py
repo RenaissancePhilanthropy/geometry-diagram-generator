@@ -79,8 +79,21 @@ QUERY_TOOL_SOLIDS_INSERTIONS: tuple[tuple[str, str], ...] = (
 )
 
 
-def dispatch_query(sym: dict, query_type: str, args: dict) -> str:
-    """Dispatch a query about the compiled geometry."""
+def dispatch_query(
+    sym: dict, query_type: str, args: dict, variable_ids: "dict[str, str] | None" = None,
+) -> str:
+    """Dispatch a query about the compiled geometry.
+
+    `variable_ids` (script variable name -> object id, `DiagramResult.variable_ids`) lets a
+    python_full figure, whose ids are opaque `__pydsl_*`, be queried by its script names:
+    `list_objects` then lists those names, and a string argument that is not an object id
+    but is a variable name is replaced by the id it holds.
+    """
+    if variable_ids:
+        args = {
+            k: variable_ids[v] if isinstance(v, str) and v not in sym and variable_ids.get(v) in sym else v
+            for k, v in args.items()
+        }
     def _get(args: dict, *keys: str) -> str:
         for k in keys:
             if k in args:
@@ -89,7 +102,11 @@ def dispatch_query(sym: dict, query_type: str, args: dict) -> str:
 
     try:
         if query_type == "list_objects":
-            return json.dumps(list_objects(sym))
+            listed = list_objects(sym)
+            for name, obj_id in (variable_ids or {}).items():
+                if obj_id in sym and name not in listed:
+                    listed[name] = type(sym[obj_id]).__name__.removesuffix("2D")
+            return json.dumps(listed)
         elif query_type == "coordinate":
             return json.dumps(query_coordinate(sym, _get(args, "point", "id")))
         elif query_type == "distance":

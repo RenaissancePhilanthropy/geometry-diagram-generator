@@ -556,10 +556,14 @@ def query_geometry_diagram(
     # A python_full figure has only opaque `__pydsl_*` ids, so on this path list_objects
     # includes them and a point may be named by the text of its label.
     if query_type == "list_objects":
-        return json.dumps({
+        listed = {
             obj_id: type(obj).__name__.removesuffix("2D") for obj_id, obj in sym.items()
             if not obj_id.startswith("__") or obj_id.startswith("__pydsl_")
-        })
+        }
+        for name, obj_id in (variable_ids or {}).items():
+            if obj_id in sym and name not in listed:
+                listed[name] = type(sym[obj_id]).__name__.removesuffix("2D")
+        return json.dumps(listed)
     try:
         resolved = _resolve_point_labels(diagram, sym, params or {}, variable_ids)
     except ValueError as e:

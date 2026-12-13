@@ -1990,7 +1990,11 @@ class PythonFullStrategy(SubstanceStrategy):
             """
             if not _stack:
                 return json.dumps({"error": "No diagram rendered yet"})
-            return dispatch_query(_stack[-1]["result"].sym_full, query_type, params or {})
+            last = _stack[-1]["result"]
+            return dispatch_query(
+                last.sym_full, query_type, params or {},
+                variable_ids=getattr(last, "variable_ids", None),
+            )
 
         # The prism lines are advertised only with the solids group enabled
         # (the description is unchanged otherwise); queries answer either way.
