@@ -2,6 +2,18 @@
 
 Generate geometric diagrams as SVGs from natural language using an LLM pipeline. The LLM describes geometry in a structured intermediate representation (IR); SymPy does the math; TikZ/LaTeX renders the result.
 
+## GeoGenBench
+
+This repository holds the code behind *GeoGenBench: Symbolically Verified Generation of Geometry Diagrams*
+(MATH-AI 2026 at NeurIPS), a benchmark that asks models to draw geometry diagrams and grades the drawings
+with symbolic checks.
+
+- **Prompts and checks (dataset):** [huggingface.co/datasets/meix/geogenbench](https://huggingface.co/datasets/meix/geogenbench),
+  801 prompts: 600 from 30 templates and 201 from a K–12 curriculum.
+- **Templates:** `evals/generate_scenarios.py` (see `docs/templated-scenarios.md`).
+- **Grader:** `geometry_diagrams/util/tikz_geometry.py` parses the drawing's coordinates and runs the checks.
+- **Paper source:** `paper/`.
+
 ## Examples
 
 <table>
