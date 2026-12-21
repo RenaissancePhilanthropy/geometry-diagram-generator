@@ -386,15 +386,13 @@ def read_drawing(diagram_ir: dict) -> DrawingView:
     """The authored IR (a dict) read as a ``DrawingView``; the last one is cached (on the
     authored dict), because a scenario runs several checks on one figure. Raises what
     compiling or lowering raises (``_guarded`` turns that into a failed check)."""
-    from geometry_diagrams.ir.ir import DiagramIR
-    from geometry_diagrams.ir.to_sympy import compile_defs
+    from evals.stored_ir import compiled_diagram
     key = json.dumps(diagram_ir, sort_keys=True, default=str)
     hit = _VIEW_CACHE.get("last")
     if hit is not None and hit[0] == key:
         return hit[1]
-    from evals.stored_ir import load_stored_diagram
-    diagram = load_stored_diagram(diagram_ir)
-    view = DrawingView(diagram, compile_defs(diagram))
+    diagram, sym = compiled_diagram(diagram_ir)
+    view = DrawingView(diagram, sym)
     _VIEW_CACHE["last"] = (key, view)
     return view
 

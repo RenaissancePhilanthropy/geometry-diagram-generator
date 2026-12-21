@@ -286,3 +286,32 @@ def test_an_untexted_point_label_shows_its_id():
     d = DiagramIR.model_validate(_record()["diagram_ir"])
     d.render.append(ir.LabelPoint(p="pm"))
     assert _ir_label_texts(d) == ["A", "B", "M", "pm"]
+
+
+def test_regrade_reuses_geometry_but_never_verdicts(monkeypatch):
+    from evals import stored_ir
+
+    calls = []
+    compile_defs = stored_ir.compile_defs
+
+    def counted(diagram):
+        calls.append(diagram)
+        return compile_defs(diagram)
+
+    monkeypatch.setattr(stored_ir, "compile_defs", counted)
+    scenario = dict(_scenario(MIDPOINT), expected_points={"A": [0, 0]}, structural_checks=[
+        {"name": "side", "type": "object_exists", "args": {"object": "segment", "points": ["A", "B"]}},
+    ])
+    with stored_ir.compilation_cache(maxsize=1):
+        failed, _ = _regrade_record(_record(), scenario)
+        assert failed["gate_status"] == "fail"
+        passed, _ = _regrade_record(_record(), dict(_scenario(), expected_points={"A": [0, 0]}))
+        assert passed["gate_status"] == "pass"
+        assert len(calls) == 1
+        changed = _record()
+        changed["diagram_ir"]["define"][2]["x"] = 2
+        assert _regrade_record(changed, _scenario(MIDPOINT))[0]["gate_status"] == "pass"
+        _regrade_record(_record(), scenario)
+        assert len(calls) == 3  # the size-one cache evicted the original
+    _regrade_record(_record(), scenario)
+    assert len(calls) == 4  # no cache retained across runs

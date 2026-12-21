@@ -28,12 +28,12 @@ from collections import Counter
 from pathlib import Path
 
 from evals.point_checks import SOURCE_COMPILED, stale_expected_points, validate_expected_points_compiled
-from evals.stored_ir import load_stored_diagram
+from evals.stored_ir import compilation_cache, compiled_diagram, load_stored_diagram
 from evals.property_names import NameResolver
 from evals.gate import _TIKZ_NON_PROPERTY_KEYS, drop_unevaluable_tikz_twins, finalize_gate_status
 from evals.sympy_checks import _validate_properties_sympy
 from geometry_diagrams.ir.ir import DiagramIR
-from geometry_diagrams.ir.to_sympy import compile_defs, float_point_table
+from geometry_diagrams.ir.to_sympy import float_point_table
 from geometry_diagrams.util.tikz_geometry import (
     SUPPORTED_PROPERTY_TYPES, resolve_all_coordinates, validate_geometric_property,
 )
@@ -112,8 +112,7 @@ def _recompute_properties(rec: dict, scenario: dict | None) -> list[dict] | None
     if not props or not rec.get("diagram_ir"):
         return None
     try:
-        diagram = load_stored_diagram(rec["diagram_ir"])
-        sym = compile_defs(diagram)
+        diagram, sym = compiled_diagram(rec["diagram_ir"])
     except Exception as exc:
         reason = f"{type(exc).__name__}: {str(exc)[:120]}"
         return [
@@ -140,8 +139,8 @@ def _recompute_expected_points(rec: dict, scenario: dict | None) -> bool:
     old = rec.get("expected_point_checks")
     recorded_tikz = old if isinstance(old, dict) and old.get("source") != SOURCE_COMPILED else None
     try:
-        diagram = load_stored_diagram(rec["diagram_ir"])
-        points = float_point_table(compile_defs(diagram))
+        diagram, sym = compiled_diagram(rec["diagram_ir"])
+        points = float_point_table(sym)
     except Exception as exc:
         rec["regrade_stale"] = True
         if recorded_tikz is None:
@@ -175,7 +174,7 @@ def _recompute_structural(rec: dict, scenario: dict | None) -> dict | None:
         return None
     if diagram_ir:
         try:
-            compile_defs(load_stored_diagram(diagram_ir))
+            compiled_diagram(diagram_ir)
         except Exception as exc:
             reason = f"{type(exc).__name__}: {str(exc)[:120]}"
             return {
@@ -245,6 +244,7 @@ def _recompute_label_checks(rec: dict, scenario: dict | None) -> None:
     rec["tikz_checks"] = checks or None
 
 
+@compilation_cache(maxsize=1)
 def _regrade_record(
     rec: dict, scenario: dict | None, *, recompute_properties: bool = True, gate_properties: bool = True,
 ) -> tuple[dict, str]:
@@ -361,6 +361,7 @@ def _regrade_tikz_checks(rec: dict, scenario: dict | None) -> tuple[dict, int, i
     return rec, promoted, demoted
 
 
+@compilation_cache()
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input-dir", type=Path, required=True)

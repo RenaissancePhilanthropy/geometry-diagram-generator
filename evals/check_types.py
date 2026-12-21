@@ -804,9 +804,10 @@ def _eval_polygon_count(args: dict, diagram_ir: dict | None, tikz_code: str | No
     if diagram_ir is not None:
         points: dict = {}
         if square:
-            from evals.stored_ir import load_stored_diagram
-            from geometry_diagrams.ir.to_sympy import compile_defs, float_point_table
-            points = float_point_table(compile_defs(load_stored_diagram(diagram_ir)))
+            from evals.stored_ir import compiled_diagram
+            from geometry_diagrams.ir.to_sympy import float_point_table
+            _, sym = compiled_diagram(diagram_ir)
+            points = float_point_table(sym)
         # Count Polygon, PolygonExterior, and Triangle defs in IR
         for defn in diagram_ir.get("define", []):
             kind = defn.get("kind")

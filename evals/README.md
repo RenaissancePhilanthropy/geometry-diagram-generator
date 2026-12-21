@@ -60,6 +60,11 @@ Scenario fields (gates, property checks, `requires_features`, `fail_on_warnings`
 | `eval_viewer.py` | Backend for browsing and re-rendering results (frontend in [`eval-viewer-ui/`](../eval-viewer-ui)) |
 | `human_study/` | Rating study for the paper; see its [README](human_study/README.md) |
 
+## Regrading
+
+Regrading reuses compiled geometry for up to 128 recently seen stored diagrams within a run.
+Each record still resolves its own names and evaluates its own checks.
+
 ## Cost and concurrency
 
 Each concurrent `evals.run` process pays a sandbox cold-start for python_full scripts, so keep the number of simultaneous runs at or below the core count.
