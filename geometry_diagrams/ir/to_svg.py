@@ -68,6 +68,7 @@ from .render_util import (
     fmt_num,
     grid_span,
     label_segment_arc_anchor,
+    segment_label_position,
     line_endpoints,
     line_label_endpoints,
     orient_angle,
@@ -1585,10 +1586,11 @@ def _emit_svg_op(
                 _append_label(svg, lp.x, lp.y, lp.text, lp.color, anchor=lp.anchor, extra_attrs=lp.attrs,
                       font_family=font_family, math_glyph=lp.math_glyph)
 
-        case ir.LabelSegment(seg=seg_id, text=text, pos=pos, style=style):
+        case ir.LabelSegment(seg=seg_id, text=text, pos=pos, direction=direction, style=style):
             if seg_id not in stmt_by_id:
                 _warn(warnings, f"Skipping LabelSegment for undefined '{seg_id}'")
                 return
+            pos = segment_label_position(seg_id, pos, warnings)
             arc_anchor = label_segment_arc_anchor(seg_id, stmt_by_id, sym, pos)
             if arc_anchor is not None:
                 cx_g, cy_g, px_g, py_g, _r_g = arc_anchor
@@ -1624,11 +1626,7 @@ def _emit_svg_op(
             # The label spot on the line: the midpoint, or ``pos`` of the way from the first
             # endpoint to the second (0-1, the same meaning as tkz's ``pos=``), then offset
             # perpendicular
-            slot_t = 0.5
-            if pos is not None:
-                slot_t = min(1.0, max(0.0, float(pos)))
-                if slot_t != pos:
-                    _warn(warnings, f"LabelSegment pos={pos} for '{seg_id}' is outside 0-1; using {slot_t}")
+            slot_t = 0.5 if pos is None else pos
             mx, my = ax + (bx - ax) * slot_t, ay + (by - ay) * slot_t
             away_from = DERIVED_REGISTRY.label_away_from(sym, seg_id)
             away = (
@@ -1667,6 +1665,12 @@ def _emit_svg_op(
                 if pid not in (a, b)
             ]
             side = _segment_label_side(mx, my, nx, ny, other_pts)
+            if direction != "auto":
+                # Prefer the normal pointing toward the requested compass direction.
+                ox, oy = _label_offset(direction, 1.0)
+                projection = nx * ox + ny * oy
+                if abs(projection) > 1e-9:
+                    side = 1 if projection > 0 else -1
             label_text = text or ""
             lx = mx + nx * _LABEL_OFFSET * side
             ly = my + ny * _LABEL_OFFSET * side

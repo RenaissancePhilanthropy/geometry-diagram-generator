@@ -1512,7 +1512,7 @@ class _Lowerer:
                 self._renders.append(IRLabelSegment(
                     seg=seg_id,
                     text=label.text,
-                    pos=_POS_TO_ANGLE[label.pos],
+                    direction=label.pos,
                 ))
             elif isinstance(label, DSLLabelPoint):
                 self._renders.append(IRLabelPoint(

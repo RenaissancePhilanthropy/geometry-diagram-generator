@@ -44,6 +44,7 @@ from .render_util import (
     fmt_num,
     grid_span,
     label_segment_arc_anchor,
+    segment_label_position,
     line_endpoints,
     line_label_endpoints,
     orient_angle,
@@ -760,13 +761,14 @@ def _emit_op(
             a, o, b = _orient_angle(angle.a, angle.o, angle.b, sym, label_which)
             out.append(f"\\tkzLabelAngle{sopts}({a},{o},{b}){{${_to_latex(text)}$}}")
 
-        case ir.LabelSegment(seg=seg_id, text=text, pos=pos, style=style):
+        case ir.LabelSegment(seg=seg_id, text=text, pos=pos, direction=direction, style=style):
             if seg_id not in stmt_by_id:
                 msg = f"Skipping render op LabelSegment for undefined object '{seg_id}'"
                 logger.warning(msg)
                 if warnings is not None:
                     warnings.append(msg)
                 return out
+            pos = segment_label_position(seg_id, pos, warnings)
             arc_anchor = label_segment_arc_anchor(seg_id, stmt_by_id, sym, pos)
             if arc_anchor is not None:
                 # Arcs/sectors (circular or elliptical) are drawn as plain
@@ -797,6 +799,8 @@ def _emit_op(
             anchor = _away_label_anchor(seg_id, a, b, sym)
             if anchor is not None:
                 opts.append(anchor)
+            elif direction != "auto":
+                opts.append(direction)
             sopts = f"[{','.join(opts)}]" if opts else ""
             out.append(f"\\tkzLabelSegment{sopts}({a},{b}){{${_to_latex(text)}$}}")
 

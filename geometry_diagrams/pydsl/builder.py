@@ -12,7 +12,7 @@ from contextlib import contextmanager
 from random import Random
 from typing import Iterator
 
-from geometry_diagrams.ir.ir import DefBase, DefStmt, DiagramIR
+from geometry_diagrams.ir.ir import DefBase, DefStmt, DiagramIR, LabelSegment
 
 DEFAULT_OP_CAP = 2000
 
@@ -87,6 +87,8 @@ class Builder:
                 f"script recorded more than {self._op_cap} ops "
                 "(this is a size cap, not a security boundary)"
             )
+        if isinstance(render_op, LabelSegment):
+            render_op.validate_position()
         self._render.append(render_op)
 
     def _add_check(self, check) -> None:

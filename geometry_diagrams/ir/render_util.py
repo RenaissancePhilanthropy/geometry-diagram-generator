@@ -597,6 +597,18 @@ def elliptical_arc_label_anchor(
     return cx, cy, px, py, r
 
 
+def segment_label_position(seg_id: str, pos: float | None, warnings: list[str] | None) -> float | None:
+    """Keep automatic placement distinct from an explicitly pinned midpoint."""
+    if pos is None or 0 <= pos <= 1:
+        return pos
+    fallback = min(1.0, max(0.0, pos)) if math.isfinite(pos) else 0.5
+    message = f"LabelSegment pos={pos} for '{seg_id}' is outside 0-1; using {fallback}"
+    logger.warning(message)
+    if warnings is not None:
+        warnings.append(message)
+    return fallback
+
+
 def label_segment_arc_anchor(
     seg_id: str,
     stmt_by_id: dict,

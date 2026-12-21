@@ -703,9 +703,12 @@ Sources:
   arrows `->` `<-` `<->`, `font-size` and `clip`), TikZ says `has keys TikZ does not recognise (the
   LaTeX build would fail)` (TikZ passes every key through as an option, so the build fails on
   `font-size` or `dash`; `render_util.TIKZ_STYLE_KEYS` lists what it accepts);
-- a `label_segment` whose `pos` is outside 0-1 (clamped). `pos` is how far from the first endpoint to
-  the second a straight segment's, ray's or line's label sits (default 0.5, the midpoint), and how
-  far along the sweep from its start an arc's or sector's sits;
+- a stored `label_segment` with `pos` outside 0–1. Both renderers clamp finite outliers to
+  the nearest endpoint and use the midpoint for nonfinite values. New scripts and structured
+  generation require a finite fraction along the segment or arc. Omitting `pos` allows automatic
+  placement near the midpoint. For straight segments, recipe compass hints such as `above`
+  become IR `direction`, independent of the fraction. SVG prefers the side facing that direction
+  when space permits. TikZ receives the corresponding node option.
 - a right-angle mark on an angle that is not drawn at 90°, or an angle label whose text states a
   different value than the drawn angle, by more than a tolerance (1° by default):
   `Right-angle mark on ∠ABC, which is drawn at 72.5°, not 90°`; `Angle label "35°" is on ∠ABC,

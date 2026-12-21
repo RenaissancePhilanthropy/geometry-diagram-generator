@@ -1417,8 +1417,9 @@ def test_polygon_from_angles_and_sides_lowers_to_n_point_fixed_and_polygon():
 # Label pos field lowering
 # ---------------------------------------------------------------------------
 
-def test_label_segment_pos_above_lowered_to_90_degrees():
-    """label_segment with pos='above' lowers to IR pos=90.0."""
+@pytest.mark.parametrize("direction", ["above", "below left", "right"])
+def test_label_segment_direction_keeps_fraction_automatic(direction):
+    """A compass direction selects the side of the segment."""
     from geometry_diagrams.recipe.dsl import LabelSegment as DSLLabelSegment
     from geometry_diagrams.ir.ir import LabelSegment as IRLabelSegment
     dsl = _dsl(
@@ -1428,13 +1429,14 @@ def test_label_segment_pos_above_lowered_to_90_degrees():
             auto_draw_all=False,
             auto_label_points=False,
             labels=[DSLLabelSegment(kind="label_segment", endpoints=["A", "B"],
-                                    text="3", pos="above")],
+                                    text="3", pos=direction)],
         ),
     )
     ir = lower_to_ir(dsl)
     seg_labels = [r for r in ir.render if isinstance(r, IRLabelSegment)]
     assert len(seg_labels) == 1
-    assert seg_labels[0].pos == 90.0
+    assert seg_labels[0].pos is None
+    assert seg_labels[0].direction == direction
 
 
 def test_label_segment_pos_auto_lowered_to_none():

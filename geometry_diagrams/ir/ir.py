@@ -1422,14 +1422,17 @@ class MarkArcs(RenderBase):
         return self
 
 
+LabelDirection = Literal[
+    "auto", "above", "below", "left", "right",
+    "above left", "above right", "below left", "below right",
+]
+
+
 class LabelPoint(RenderBase):
     kind: Literal["label_point"] = "label_point"
     p: PointId
     text: Optional[str] = None
-    pos: Literal[
-        "auto", "above", "below", "left", "right",
-        "above left", "above right", "below left", "below right"
-    ] = "auto"
+    pos: LabelDirection = "auto"
     show_coords: bool = False
 
 
@@ -1447,7 +1450,17 @@ class LabelSegment(RenderBase):
     kind: Literal["label_segment"] = "label_segment"
     seg: SegmentId
     text: str
-    pos: Optional[float] = None
+    pos: Optional[float] = Field(None, description="Fraction along the segment or arc from 0 to 1")
+    direction: LabelDirection = "auto"
+
+    def validate_position(self) -> None:
+        """Validate new authoring while keeping older stored diagrams readable."""
+        if self.pos is not None and not 0 <= self.pos <= 1:
+            raise ValueError(
+                f"LabelSegment pos={self.pos} for '{self.seg}' must be a finite fraction "
+                "from 0 to 1 along the segment or arc. Use 0.5 for the midpoint. "
+                "Angles in degrees are invalid."
+            )
 
 
 class LabelFreeText(RenderBase):

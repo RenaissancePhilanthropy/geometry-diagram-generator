@@ -97,3 +97,51 @@ def test_tikz_and_svg_agree_on_what_pos_means():
     tikz = ir_to_tikz(d, compile_defs(d))
     assert "pos=0.25" in tikz and r"\tkzLabelSegment[pos=0.25](A,B)" in tikz  # from the first point A
     assert _fraction(_svg(d)) == pytest.approx(0.25, abs=1e-3)
+
+
+@pytest.mark.parametrize("pos, expected", [(270, 1.0), (-2, 0.0), (float("nan"), 0.5), (float("inf"), 0.5)])
+@pytest.mark.parametrize("arc", [False, True])
+def test_legacy_positions_share_one_fallback_and_warning(pos, expected, arc):
+    d = _diagram(pos)
+    if arc:
+        d.define[-1:] = [
+            ir.PointFixed(id="C", x=0, y=10),
+            ir.ArcCenterStartEnd(id="s", center="A", start="B", end="C"),
+        ]
+    sym = compile_defs(d)
+    svg_warnings, tikz_warnings = [], []
+    svg = ir_to_svg(d, sym, warnings=svg_warnings)
+    tikz = ir_to_tikz(d, sym, warnings=tikz_warnings)
+    assert svg_warnings == tikz_warnings and len(svg_warnings) == 1
+    assert "outside 0-1" in svg_warnings[0]
+    d.render[-1].pos = expected
+    assert svg == ir_to_svg(d, sym)
+    assert tikz == ir_to_tikz(d, sym)
+
+
+@pytest.mark.parametrize("direction, sign", [("above", -1), ("below", 1)])
+def test_direction_is_independent_of_fraction(direction, sign):
+    d = _diagram(0.25)
+    d.render[-1].direction = direction
+    svg = _svg(d)
+    _, y0, _, y1 = map(float, BBOX.search(svg).group(1).split(","))
+    assert ((y0 + y1) / 2 - float(LINE.search(svg).group(2))) * sign > 0
+    assert _fraction(svg) == pytest.approx(0.25, abs=1e-3)
+    assert f"[pos=0.25,{direction}]" in ir_to_tikz(d, compile_defs(d))
+
+
+@pytest.mark.parametrize("pos", [-0.01, 90, float("inf"), float("nan")])
+def test_new_scripts_reject_invalid_positions(pos):
+    from geometry_diagrams.pydsl.builder import Builder
+    from geometry_diagrams.pydsl.handles import Segment
+
+    with pytest.raises(ValueError, match="finite fraction"):
+        Segment("s", Builder()).label("x", pos=pos)
+
+
+def test_structured_generation_retries_with_position_guidance():
+    import asyncio
+    from geometry_diagrams.strategies.structured import _run_pipeline_node
+
+    result = asyncio.run(_run_pipeline_node({"diagram_ir": _diagram(180), "attempt": 0}))
+    assert result["attempt"] == 1 and "finite fraction" in result["last_error"]

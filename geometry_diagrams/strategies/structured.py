@@ -22,7 +22,7 @@ from .ir_pipeline import (
     run_ir_pipeline as _run_ir_pipeline,
     warnings_from_error,
 )
-from ..ir.ir import DiagramIR
+from ..ir.ir import DiagramIR, LabelSegment
 from ..ir.renderer import Renderer, TikZRenderer
 from ..ir.errors import IRCompileError
 from ..config import validate_max_attempts
@@ -269,6 +269,9 @@ async def _run_pipeline_node(state: StructuredPipelineState) -> dict:
         # Generation-surface gate: DiagramIR's static schema cannot hide a
         # kind from the model, so this rejection is the gate for disabled groups.
         require_features(diagram_ir, state.get("features") or frozenset())
+        for op in diagram_ir.render:
+            if isinstance(op, LabelSegment):
+                op.validate_position()
         # Passed on only when set, so the call shape is unchanged without it.
 
         angle_kwargs = {"angle_policy": state["angle_policy"]} if state.get("angle_policy") else {}
