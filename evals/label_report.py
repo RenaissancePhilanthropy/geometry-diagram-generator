@@ -45,6 +45,7 @@ import json
 import math
 import random
 import re
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -283,14 +284,23 @@ def _use_code_root(code_root: str | None) -> None:
     sys.path.insert(0, root)
     import geometry_diagrams
     where = str(Path(geometry_diagrams.__file__).resolve())
-    if not where.startswith(root):
+    if not Path(where).is_relative_to(root):
         raise SystemExit(f"--code-root {root}, but geometry_diagrams was imported from {where}")
 
 
-def load_figures(results: Path, sample: int, seed: int) -> list[dict[str, Any]]:
+def result_files(results: Path, recursive: bool) -> list[Path]:
+    if results.is_file():
+        return [results]
+    return sorted(results.rglob("*.jsonl") if recursive else results.glob("*.jsonl"))
+
+
+def load_figures(results: Path, sample: int, seed: int, *, recursive: bool = False) -> list[dict[str, Any]]:
+    return _sample_files(result_files(results, recursive), sample, seed)
+
+
+def _sample_files(files: list[Path], sample: int, seed: int) -> list[dict[str, Any]]:
     """Up to ``sample`` distinct stored figures from the eval result files (JSONL, or a directory
     of them): records that carry a ``diagram_ir``, deduplicated by content, a seeded sample."""
-    files = sorted(results.glob("*.jsonl")) if results.is_dir() else [results]
     seen: dict[str, dict[str, Any]] = {}
     for f in files:
         for line in f.read_text().splitlines():
@@ -342,10 +352,14 @@ def totals(report: dict[str, Any]) -> dict[str, int]:
     return out
 
 
+def _measured_keys(report: dict) -> set[str]:
+    return {key for key, row in report["figures"].items() if "error" not in row}
+
+
 def compare(before: dict[str, Any], after: dict[str, Any], show: int = 8) -> str:
     """A text diff of two reports over the figures both rendered."""
-    common = sorted(k for k in before["figures"] if k in after["figures"]
-                    and "error" not in before["figures"][k] and "error" not in after["figures"][k])
+    old, new = _measured_keys(before), _measured_keys(after)
+    common = sorted(old & new)
     lines = [f"figures compared: {len(common)} (before: {before['code']}, after: {after['code']})"]
     movers: dict[str, list[tuple[int, str]]] = {m: [] for m in _MEASURES}
     for m in _MEASURES:
@@ -363,6 +377,13 @@ def compare(before: dict[str, Any], after: dict[str, Any], show: int = 8) -> str
         if worst and worst[0][0] > 0:
             lines.append(f"  worse on {m}: " + ", ".join(
                 f"{after['figures'][k]['scenario']}[{k[:6]}] {d:+d}" for d, k in worst if d > 0))
+    missing = old - after["figures"].keys()
+    lost = old - new - missing
+    if lost:
+        lines.append(f"new render failures ({len(lost)}): " + ", ".join(
+            f"{before['figures'][k]['scenario']}[{k[:6]}]" for k in sorted(lost)[:show]))
+    if missing:
+        lines.append(f"previously measured figures absent ({len(missing)}): " + ", ".join(sorted(missing)[:show]))
     only = len(set(before["figures"]) ^ set(after["figures"]))
     if only or before["failed"] or after["failed"]:
         lines.append(f"  not compared: {only} figure(s) in one report only; render failures before {before['failed']}, "
@@ -370,11 +391,30 @@ def compare(before: dict[str, Any], after: dict[str, Any], show: int = 8) -> str
     return "\n".join(lines)
 
 
+def _revision(code: str) -> str | None:
+    try:
+        return subprocess.check_output(
+            ["git", "-C", code, "rev-parse", "HEAD"], text=True, stderr=subprocess.DEVNULL,
+        ).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+def _write_report(report: dict, out: Path) -> None:
+    out.write_text(json.dumps(report))
+    counts = totals(report)
+    print(f"{counts['figures']}/{len(report['figures'])} figures measured, {report['failed']} failed; "
+          f"code {report['code']}; totals {counts}")
+    if not counts["figures"]:
+        raise SystemExit(f"No figures measured. See {out} for diagnostics.")
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     run = sub.add_parser("run", help="render stored figures and write a report")
     run.add_argument("--results", type=Path, default=Path("evals/results"))
+    run.add_argument("--recursive", action="store_true", help="include JSONL files in nested directories")
     run.add_argument("--sample", type=int, default=300)
     run.add_argument("--seed", type=int, default=0)
     run.add_argument("--out", type=Path, required=True)
@@ -390,21 +430,43 @@ def main(argv: list[str] | None = None) -> None:
     args = ap.parse_args(argv)
     if args.cmd == "run":
         _use_code_root(args.code_root)
-        figures = load_figures(args.results, args.sample, args.seed)
+        if args.sample < 1:
+            ap.error("--sample must be positive")
+        files = result_files(args.results, args.recursive)
+        figures = _sample_files(files, args.sample, args.seed)
         if args.shard:
-            k, n = (int(v) for v in args.shard.split("/"))
+            try:
+                k, n = map(int, args.shard.split("/"))
+                if not 0 <= k < n:
+                    raise ValueError
+            except ValueError:
+                ap.error("--shard must be K/N with 0 <= K < N")
             figures = figures[k::n]
         report = run_report(figures)
-        args.out.write_text(json.dumps(report))
-        print(f"{len(figures)} figures from {args.results}; code {report['code']}; totals {totals(report)}")
+        report["inputs"] = {
+            "files": [str(f) for f in files], "seed": args.seed, "sample": args.sample,
+            "recursive": args.recursive, "revision": _revision(report["code"]),
+        }
+        report["shard"] = args.shard
+        _write_report(report, args.out)
     elif args.cmd == "merge":
         reports = [json.loads(p.read_text()) for p in args.shards]
-        merged = {"code": reports[0]["code"], "figures": {k: v for r in reports for k, v in r["figures"].items()},
-                  "failed": sum(r["failed"] for r in reports)}
-        args.out.write_text(json.dumps(merged))
-        print(f"{len(merged['figures'])} figures; totals {totals(merged)}")
+        first = reports[0]
+        rows = {}
+        for report in reports:
+            if report["code"] != first["code"] or report.get("inputs") != first.get("inputs"):
+                ap.error("cannot merge reports from different inputs or code revisions")
+            if rows.keys() & report["figures"].keys():
+                ap.error("cannot merge overlapping shards")
+            rows.update(report["figures"])
+        merged = {"code": first["code"], "inputs": first.get("inputs"), "figures": rows,
+                  "failed": sum("error" in row for row in rows.values())}
+        _write_report(merged, args.out)
     else:
-        print(compare(json.loads(args.before.read_text()), json.loads(args.after.read_text())))
+        before, after = (json.loads(path.read_text()) for path in (args.before, args.after))
+        print(compare(before, after))
+        if not _measured_keys(before) & _measured_keys(after):
+            raise SystemExit("No successfully measured figures in common.")
 
 
 if __name__ == "__main__":

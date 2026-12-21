@@ -60,10 +60,21 @@ Scenario fields (gates, property checks, `requires_features`, `fail_on_warnings`
 | `eval_viewer.py` | Backend for browsing and re-rendering results (frontend in [`eval-viewer-ui/`](../eval-viewer-ui)) |
 | `human_study/` | Rating study for the paper; see its [README](human_study/README.md) |
 
-## Regrading
+## Regrading and label coverage
 
 Regrading reuses compiled geometry for up to 128 recently seen stored diagrams within a run.
 Each record still resolves its own names and evaluates its own checks.
+
+```bash
+python -m evals.label_report run --results evals/results --recursive --sample 300 --seed 0 --out after.json
+python -m evals.label_report compare before.json after.json
+```
+
+Directory sampling reads top-level JSONL files by default. Use `--recursive` to include nested
+runs. Reports record input paths, sample settings, figure keys and the measured checkout's HEAD
+when available. Local edits are outside that revision. A run or merge with zero successful renders
+writes diagnostics and exits unsuccessfully. Comparison lists newly failed and missing figures
+and exits unsuccessfully when there are no shared successful renders.
 
 ## Cost and concurrency
 

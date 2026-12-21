@@ -165,3 +165,46 @@ def test_code_root_must_actually_supply_geometry_diagrams(tmp_path):
     finally:
         sys.path[:] = before
     lr._use_code_root(None)  # no root: nothing to do
+
+
+def test_cli_all_failed_keeps_diagnostics_and_exits_nonzero(tmp_path, capsys):
+    source = tmp_path / "bad.jsonl"
+    source.write_text(json.dumps(_record("bad", 1, diagram_ir={"nonsense": True})))
+    out = tmp_path / "out.json"
+    with pytest.raises(SystemExit, match="No figures measured"):
+        lr.main(["run", "--results", str(source), "--out", str(out)])
+    assert "0/1 figures measured, 1 failed" in capsys.readouterr().out
+    report = json.loads(out.read_text())
+    assert report["failed"] == 1 and "error" in next(iter(report["figures"].values()))
+    with pytest.raises(SystemExit, match="No figures measured"):
+        lr.main(["merge", "--out", str(tmp_path / "merged.json"), str(out)])
+    with pytest.raises(SystemExit, match="in common"):
+        lr.main(["compare", str(out), str(out)])
+
+
+def test_recursive_sampling_and_shard_provenance(tmp_path):
+    nested = tmp_path / "nested"
+    nested.mkdir()
+    (tmp_path / "a.jsonl").write_text(json.dumps(_record("a", 1)))
+    (nested / "b.jsonl").write_text(json.dumps(_record("b", 2)))
+    assert len(lr.load_figures(tmp_path, 2, 1)) == 1
+    shards = [str(tmp_path / f"shard{k}.json") for k in range(2)]
+    for k, path in enumerate(shards):
+        lr.main(["run", "--recursive", "--results", str(tmp_path), "--shard", f"{k}/2",
+                 "--seed", "7", "--sample", "2", "--out", path])
+    out = tmp_path / "merged.json"
+    lr.main(["merge", "--out", str(out), *shards])
+    merged = json.loads(out.read_text())
+    assert len(merged["figures"]) == 2 and merged["failed"] == 0
+    assert merged["inputs"]["seed"] == 7 and "revision" in merged["inputs"]
+    assert len(merged["inputs"]["files"]) == 2
+    with pytest.raises(SystemExit):
+        lr.main(["merge", "--out", str(out), shards[0], shards[0]])
+
+
+def test_compare_identifies_lost_coverage_even_when_failure_counts_match():
+    before = _report("old", a={}, b={"error": "old"}, c={}, d={})
+    after = _report("new", a={"error": "new"}, b={}, d={})
+    text = lr.compare(before, after)
+    assert "new render failures (1): a[a]" in text
+    assert "previously measured figures absent (1): c" in text
