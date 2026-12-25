@@ -23,7 +23,7 @@ import re
 import threading
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
-from typing import Any, Callable, NamedTuple
+from typing import Any, Callable, Iterator, NamedTuple
 
 import sympy.geometry as spg
 
@@ -215,6 +215,7 @@ class _LabelPlacement:
     # hair across an axis from its point is pushed back to the point's side
     # rather than all the way across the line.
     owner_point: tuple[float, float] | None = None
+    nudged_by_tick: bool = False
     # For a straight segment's label: the SVG-px segment it labels, the unit normal it is
     # offset along and the fractions along it it may sit at (``_reattach_labels`` puts a label
     # that drifted off its segment back at one of them).
@@ -646,6 +647,10 @@ def _ir_to_svg_impl(
         # <text> path and the <g>-wrapped MathGlyph path below, since both
         # go through the same _append_label(..., extra_attrs=lp.attrs) call.
         bx0, by0, bx1, by1 = _label_bbox(lp)
+        if lp.owner_point is not None and any(
+            _bboxes_overlap((bx0, by0, bx1, by1), tick) for tick in tick_label_boxes
+        ):
+            _warn(warnings, f"Point label for '{lp.attrs['data-for']}' overlaps an axis tick label")
         lp.attrs["data-bbox"] = f"{bx0:.2f},{by0:.2f},{bx1:.2f},{by1:.2f}"
         lp.attrs["data-label-text"] = lp.text
         _append_label(
@@ -2584,6 +2589,10 @@ def _append_axes(
 
     x_tick_step, y_tick_step = canvas.tick_steps()
     TICK_PX = _TICK_PX
+    # NunitoSans line boxes in Chromium are ~15px for 11px ticks and
+    # ~19px for 14px point labels. Allow for the excess on both sides
+    # of a tick, together with the existing 2px clearance.
+    tick_half_height = _TICK_LABEL_FONT_SIZE / 2 + 3
 
     if (canvas.show_ticks or canvas.show_tick_labels) and has_x:
         for x in tick_values(xmin, xmax, x_tick_step):
@@ -2604,7 +2613,8 @@ def _append_axes(
                 }).text = label_text
                 if tick_label_boxes is not None:
                     w = max(len(label_text), 1) * _TICK_LABEL_FONT_SIZE * 0.65
-                    tick_label_boxes.append((tx - w / 2, ty, tx + w / 2, ty + _TICK_LABEL_FONT_SIZE))
+                    cy = ty + _TICK_LABEL_FONT_SIZE / 2
+                    tick_label_boxes.append((tx - w / 2, cy - tick_half_height, tx + w / 2, cy + tick_half_height))
 
     if (canvas.show_ticks or canvas.show_tick_labels) and has_y:
         for y in tick_values(ymin, ymax, y_tick_step):
@@ -2625,7 +2635,7 @@ def _append_axes(
                 }).text = label_text
                 if tick_label_boxes is not None:
                     w = max(len(label_text), 1) * _TICK_LABEL_FONT_SIZE * 0.65
-                    tick_label_boxes.append((tx - w, ty - _TICK_LABEL_FONT_SIZE / 2, tx, ty + _TICK_LABEL_FONT_SIZE / 2))
+                    tick_label_boxes.append((tx - w, ty - tick_half_height, tx, ty + tick_half_height))
 
 
 def _ensure_arrow_marker(svg: ET.Element) -> None:
@@ -3858,6 +3868,15 @@ def _nudge_labels_from_ellipses(
     _iteratively_nudge_from_obstacles(labels, drawn_ellipses, _ellipse_clearance)
 
 
+_TICK_LABEL_PADDING = 2.0
+
+
+def _near_tick(box: tuple[float, float, float, float], tick: tuple[float, float, float, float]) -> bool:
+    left, top, right, bottom = tick
+    pad = _TICK_LABEL_PADDING
+    return _bboxes_overlap(box, (left - pad, top - pad, right + pad, bottom + pad))
+
+
 def _nudge_labels_from_fixed_boxes(
     labels: list[_LabelPlacement],
     boxes: list[tuple[float, float, float, float]],
@@ -3872,17 +3891,20 @@ def _nudge_labels_from_fixed_boxes(
     lands exactly on a tick position (e.g. a segment from 0 to 400 with
     grid_step=50 has its midpoint, 200, fall exactly on the "200" tick).
     """
-    padding = 2.0
+    padding = _TICK_LABEL_PADDING
     for _ in range(4):
         moved = False
         for lp in labels:
             bb = _label_bbox(lp)
-            for bx0, by0, bx1, by1 in boxes:
-                box_pad = (bx0 - padding, by0 - padding, bx1 + padding, by1 + padding)
-                if not _bboxes_overlap(bb, box_pad):
+            for tick in boxes:
+                if not _near_tick(bb, tick):
                     continue
+                bx0, by0, bx1, by1 = tick
                 bcx, bcy = (bx0 + bx1) / 2, (by0 + by1) / 2
-                dx, dy = lp.x - bcx, lp.y - bcy
+                # The extents below are measured from the box centre. The SVG
+                # anchor can be on either edge and moves by the same delta.
+                cx, cy = _bbox_center(lp)
+                dx, dy = cx - bcx, cy - bcy
                 dist = math.hypot(dx, dy)
                 if dist < 1e-6:
                     dx, dy, dist = 0.0, -1.0, 1.0
@@ -3896,6 +3918,7 @@ def _nudge_labels_from_fixed_boxes(
                 nudge = min_dist - dist + 0.5
                 lp.x += dx * nudge
                 lp.y += dy * nudge
+                lp.nudged_by_tick = True
                 bb = _label_bbox(lp)
                 moved = True
         if not moved:
@@ -4054,13 +4077,13 @@ def _bbox_gap_to_point(box: tuple[float, float, float, float], px: float, py: fl
     return math.hypot(max(box[0] - px, 0.0, px - box[2]), max(box[1] - py, 0.0, py - box[3]))
 
 
-def _box_gap_at(lp: _LabelPlacement, x: float, y: float, anchor: str, px: float, py: float) -> float:
-    """The gap between ``lp``'s box and (px, py) were its anchor at (x, y), ``lp`` left as it was."""
+def _label_box_at(lp: _LabelPlacement, x: float, y: float, anchor: str) -> tuple[float, float, float, float]:
+    """Bounds at a candidate anchor, leaving the placement unchanged."""
     saved = (lp.x, lp.y, lp.anchor)
     lp.x, lp.y, lp.anchor = x, y, anchor
-    gap = _bbox_gap_to_point(_label_bbox(lp), px, py)
+    box = _label_bbox(lp)
     lp.x, lp.y, lp.anchor = saved
-    return gap
+    return box
 
 
 # Distances (px, anchor from the point) a re-seated point label is tried at: the usual label
@@ -4069,32 +4092,66 @@ def _box_gap_at(lp: _LabelPlacement, x: float, y: float, anchor: str, px: float,
 _POINT_LABEL_RINGS = (_LABEL_OFFSET, _LABEL_OFFSET * 1.5)
 
 
+def _point_label_slots(with_ticks: bool) -> Iterator[tuple[int, float, float, str]]:
+    for ring, dist in enumerate(_POINT_LABEL_RINGS):
+        for k in range(8):
+            angle = k * math.pi / 4
+            yield ring, dist, angle, _angle_to_anchor(angle)
+    if with_ticks:
+        # A coordinate pair may need to clear a whole row of numbers.
+        # Try above and below with either edge facing a nearby vertical
+        # axis, including steep diagonals to clear both axes' numbers.
+        ring, dist = len(_POINT_LABEL_RINGS), 2 * _LABEL_OFFSET
+        angle = math.atan2(3, 2)
+        for sign in (-1, 1):
+            for anchor in ("middle", "start", "end"):
+                yield ring, dist, sign * math.pi / 2, anchor
+            yield ring, dist, sign * angle, "start"
+            yield ring, dist, sign * (math.pi - angle), "end"
+
+
 def _reattach_point_label(lp: _LabelPlacement, obs: _LabelObstacles) -> None:
     px, py = lp.owner_point  # type: ignore[misc]
-    gap = _bbox_gap_to_point(_label_bbox(lp), px, py)
-    if _POINT_LABEL_MIN_GAP <= gap <= _POINT_LABEL_MAX_GAP:
+    box = _label_bbox(lp)
+    gap = _bbox_gap_to_point(box, px, py)
+    on_tick = any(_near_tick(box, tick) for tick in obs.boxes)
+    tick_repair = lp.nudged_by_tick or on_tick
+    neighbours = [other.owner_point for other in obs.labels
+                  if other.owner_point is not None and other.owner_point != lp.owner_point] if tick_repair else []
+    # The final tick nudge can itself push a label back onto an axis
+    # or make it look like it belongs to the next point.
+    on_line = lp.nudged_by_tick and any(_box_hits_segment(box, seg, shrink=-2) for seg in obs.segments)
+    ambiguous = any(_bbox_gap_to_point(box, *point) <= gap for point in neighbours)
+    if _POINT_LABEL_MIN_GAP <= gap <= _POINT_LABEL_MAX_GAP and not (on_tick or on_line or ambiguous):
         return
     cx, cy = _bbox_center(lp)
     current = math.atan2(-(cy - py), cx - px)  # geometry-space angle of the label from its point
     current_overlap = _label_crowding(lp, lp.x, lp.y, obs, labels_only=True)
     best = None
-    for ring, dist in enumerate(_POINT_LABEL_RINGS):
-        for k in range(8):
-            angle = k * math.pi / 4
-            ox, oy = _angle_to_offset(angle, dist)
-            anchor = _angle_to_anchor(angle)
-            x, y = px + ox, py + oy
-            # a tall glyph's box can still touch the dot at this distance: stand it off
-            clearance = _box_gap_at(lp, x, y, anchor, px, py)
-            if clearance < _POINT_LABEL_MIN_GAP + 1:
-                x += math.cos(angle) * (_POINT_LABEL_MIN_GAP + 1 - clearance)
-                y -= math.sin(angle) * (_POINT_LABEL_MIN_GAP + 1 - clearance)
-            if _box_gap_at(lp, x, y, anchor, px, py) > _POINT_LABEL_MAX_GAP:
-                continue
-            turn = abs((angle - current + math.pi) % (2 * math.pi) - math.pi)
-            key = (_label_crowding(lp, x, y, obs, anchor=anchor), ring, turn)
-            if best is None or key < best[0]:
-                best = (key, x, y, anchor)
+    for ring, dist, angle, anchor in _point_label_slots(tick_repair):
+        ox, oy = _angle_to_offset(angle, dist)
+        x, y = px + ox, py + oy
+        # a tall glyph's box can still touch the dot at this distance: stand it off
+        clearance = _bbox_gap_to_point(_label_box_at(lp, x, y, anchor), px, py)
+        if clearance < _POINT_LABEL_MIN_GAP + 1:
+            x += math.cos(angle) * (_POINT_LABEL_MIN_GAP + 1 - clearance)
+            y -= math.sin(angle) * (_POINT_LABEL_MIN_GAP + 1 - clearance)
+        candidate = _label_box_at(lp, x, y, anchor)
+        distance = _bbox_gap_to_point(candidate, px, py)
+        if distance > _POINT_LABEL_MAX_GAP or any(
+            _bbox_gap_to_point(candidate, *point) <= distance for point in neighbours
+        ):
+            continue
+        # A soft crowding score can favour covering a tick over sitting near
+        # a line. Keep the nudge pass's clearance, even on the final move.
+        if any(_near_tick(candidate, tick) for tick in obs.boxes):
+            continue
+        if tick_repair and _hard_conflicts(lp, x, y, obs, anchor=anchor):
+            continue
+        turn = abs((angle - current + math.pi) % (2 * math.pi) - math.pi)
+        key = (_label_crowding(lp, x, y, obs, anchor=anchor), ring, turn)
+        if best is None or key < best[0]:
+            best = (key, x, y, anchor)
     if best is None:
         return
     _, bx, by, banchor = best
@@ -4635,10 +4692,8 @@ def _label_clear_of_obstacles(
             return False
     bb = _label_bbox(lp)
     padding = 2.0
-    for bx0, by0, bx1, by1 in fixed_boxes:
-        box_pad = (bx0 - padding, by0 - padding, bx1 + padding, by1 + padding)
-        if _bboxes_overlap(bb, box_pad):
-            return False
+    if any(_near_tick(bb, tick) for tick in fixed_boxes):
+        return False
     for other in other_labels:
         if other is lp:
             continue
