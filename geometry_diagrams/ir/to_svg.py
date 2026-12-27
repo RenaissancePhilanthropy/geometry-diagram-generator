@@ -29,6 +29,7 @@ import sympy.geometry as spg
 
 from . import ir
 from .derived import REGISTRY as DERIVED_REGISTRY, effective_diagram, lower_render
+from ..config import PrismBaseLabelMode, validate_prism_base_label_mode
 from .font import (
     DEFAULT_FONT_FAMILY, FONT_FAMILY_RE, FONT_VARIANTS, FontConfig, default_font_config,
 )
@@ -260,6 +261,7 @@ def ir_to_svg(
     font_config: FontConfig | None = None,
     embed_fonts: bool = False,
     debug_show_implicit: bool = False,
+    prism_base_label_mode: PrismBaseLabelMode = "center",
 ) -> str:
     """Compile a DiagramIR + resolved SymTable to an SVG string (see
     ``_ir_to_svg_impl``). Label widths are measured with ``font_config``'s
@@ -280,7 +282,8 @@ def ir_to_svg(
     token = _MEASURE_FAMILY.set(font_config.family)
     try:
         return _ir_to_svg_impl(
-            diagram, sym, warnings, font_config, embed_fonts, debug_show_implicit)
+            diagram, sym, warnings, font_config, embed_fonts, debug_show_implicit,
+            validate_prism_base_label_mode(prism_base_label_mode))
     finally:
         _MEASURE_FAMILY.reset(token)
 
@@ -292,6 +295,7 @@ def _ir_to_svg_impl(
     font_config: FontConfig | None = None,
     embed_fonts: bool = False,
     debug_show_implicit: bool = False,
+    prism_base_label_mode: PrismBaseLabelMode = "center",
 ) -> str:
     """Compile a DiagramIR + resolved SymTable to an SVG string.
 
@@ -576,7 +580,11 @@ def _ir_to_svg_impl(
     # Deferred label list: labels are collected here, collision-resolved, then emitted
     pending_labels: list[_LabelPlacement] = []
 
+    base_labels = []
     for op in sorted_ops:
+        if prism_base_label_mode != "center" and isinstance(op, ir.PrismBaseLabel):
+            base_labels.append(op)
+            continue
         _emit_svg_op(
             op, svg, sym, stmt_by_id, coords, helpers, _styles,
             group_mark_symbols, pt, gxy, scale, xmin, xmax, ymin, ymax,
@@ -633,14 +641,16 @@ def _ir_to_svg_impl(
     _gravitate_to_ideal_axis(pending_labels, drawn_segments, drawn_circles, drawn_ellipses, tick_label_boxes)
     _clamp_angle_labels_to_wedge(pending_labels)
     mark_rings = {i for i, _ in drawn_angle_marks}
-    _reattach_labels(
-        pending_labels,
-        _LabelObstacles(
-            drawn_segments, drawn_circles, drawn_ellipses, tick_label_boxes, pending_labels,
-            frozenset(mark_rings), tuple(c for _, chords in drawn_angle_marks for c in chords),
-            canvas_size=(svg_w, svg_h), tick_strokes=tuple(tick_strokes),
-        ),
+    obstacles = _LabelObstacles(
+        drawn_segments, drawn_circles, drawn_ellipses, tick_label_boxes, pending_labels,
+        frozenset(mark_rings), tuple(c for _, chords in drawn_angle_marks for c in chords),
+        canvas_size=(svg_w, svg_h), tick_strokes=tuple(tick_strokes),
     )
+    _reattach_labels(pending_labels, obstacles)
+    if base_labels:
+        filled = {op.obj for op in sorted_ops if isinstance(op, ir.Fill) and op.opacity > 0}
+        for base in base_labels:
+            _place_prism_base_label(svg, base, pt, prism_base_label_mode, filled, obstacles, warnings)
     for lp in pending_labels:
         # Stamp the final (post-nudge, post-collision-resolution) bbox and
         # source text onto the emitted element itself, as data-* attributes.
@@ -699,10 +709,15 @@ def _grow_viewbox_to_fit_labels(
     # Read the stamped data-bbox of every emitted label element: this is
     # exactly what find_out_of_bounds_labels checks, and it also covers labels
     # emitted outside pending_labels (arc text's per-glyph wrapper <g>).
-    boxes = [
-        tuple(float(v) for v in el.get("data-bbox").split(","))
-        for el in svg.iter() if el.get("data-bbox") is not None
-    ]
+    boxes = []
+    for el in svg.iter():
+        bbox = el.get("data-bbox")
+        if bbox is None:
+            continue
+        left, top, right, bottom = map(float, bbox.split(","))
+        # Leave room for ascenders around external prism labels.
+        pad = 6 if el.get("data-base-placement") else 0
+        boxes.append((left - pad, top - pad, right + pad, bottom + pad))
     if not boxes:
         return
     left = max(0.0, -min(b[0] for b in boxes))
@@ -4282,6 +4297,116 @@ def _padded_text_box(box: tuple[float, float, float, float]) -> tuple[float, flo
     # 14px measures 19px in Chromium), plus a small gutter.
     left, top, right, bottom = box
     return left - 2, top - 6, right + 2, bottom + 6
+
+
+def _place_prism_base_label(
+    svg: ET.Element, op: ir.PrismBaseLabel,
+    pt: Callable[[str], tuple[float, float]], mode: PrismBaseLabelMode,
+    filled: set[str], obstacles: _LabelObstacles, warnings: list[str] | None,
+) -> None:
+    """Fit a generated base label after dimensions settle. Never move other text."""
+    a, b, c = map(pt, op.corners)
+    mx, my = (b[0] + c[0]) / 2, (b[1] + c[1]) / 2
+    bottom = max(a[1], b[1], c[1], b[1] + c[1] - a[1])
+    lp = _make_label_placement(mx, my, op.text, "black", "middle",
+                               {"data-role": "label-free-text", "data-for": op.centroid_of})
+    # Project the text rectangle onto both edge normals. Opposite sides
+    # of a parallelogram have the same unnormalised separation (area).
+    u, v = [(x - a[0], y - a[1]) for x, y in (b, c)]
+    area = abs(u[0] * v[1] - u[1] * v[0])
+    height = lp.height_est + (0 if lp.math_glyph else 5)
+    fits = all(abs(dy) * lp.width_est + abs(dx) * height <= area for dx, dy in (u, v))
+    # External text may extend the viewBox just like other labels.
+    obs = replace(obstacles, canvas_size=None,
+                  segments=[*obstacles.segments, *obstacles.tick_strokes])
+    if (filled.isdisjoint(op.covering_faces) and fits
+            and _segment_slot_clear(lp, mx, my, obs)):
+        obs.labels.append(lp)
+        return
+
+    route = None
+    if mode == "leader":
+        route = _base_leader_route(lp, a, b, c, bottom, height, obs)
+    if route:
+        x, y, ex, ey = route
+        lp.x, lp.y = ex, ey + 4 + height / 2
+        attrs = {"data-for": op.centroid_of, "data-role": "base-leader"}
+        ET.SubElement(svg, "line", attrs, x1=fmt_num(x), y1=fmt_num(y),
+                      x2=fmt_num(ex), y2=fmt_num(ey), stroke="#405C72", **{"stroke-width": "1"})
+        ET.SubElement(svg, "circle", {"data-role": "base-tip", "data-for": op.centroid_of},
+                      cx=fmt_num(x), cy=fmt_num(y), r="1.7", fill="#405C72")
+        obstacles.segments.append(route)
+    else:
+        # Search locally below the prism. A blocked leader uses this path too.
+        start = bottom + 10 + height / 2
+        positions = [start + offset for offset in range(0, 121, 4)]
+        for y in positions:
+            lp.y = y
+            if _segment_slot_clear(lp, mx, lp.y, obs):
+                break
+        else:
+            # If a stroke blocks the entire column, protect text first.
+            lp.y = min(positions, key=lambda y: (
+                _label_crowding(lp, mx, y, obs, labels_only=True),
+                _hard_conflicts(lp, mx, y, obs),
+                _label_crowding(lp, mx, y, obs),
+            ))
+            _warn(warnings, f"No clear caption below '{op.centroid_of}'")
+    lp.attrs["data-base-placement"] = "leader" if route else "caption"
+    obs.labels.append(lp)
+
+
+def _base_leader_route(
+    lp: _LabelPlacement, a: tuple[float, float], b: tuple[float, float],
+    c: tuple[float, float], bottom: float, height: float, obs: _LabelObstacles,
+) -> tuple[float, float, float, float] | None:
+    """Try short outward leaders from the two visible lower edges only."""
+    boxes = [_padded_text_box(_label_bbox(other)) for other in obs.labels] + obs.boxes
+    candidates = []
+    for end in (b, c):
+        edge = (*a, *end)
+        reverse = (*end, *a)
+        if edge not in obs.segments and reverse not in obs.segments:
+            continue
+        ux, uy = end[0] - a[0], end[1] - a[1]
+        length = math.hypot(ux, uy)
+        inside = ux * (lp.y - a[1]) - uy * (lp.x - a[0])
+        for i in range(1, 10):
+            t = i / 10
+            if min(t, 1 - t) * length < 2:
+                continue
+            x, y = a[0] + t * ux, a[1] + t * uy
+            for dx in range(-24, 25, 6):
+                for dy in range(16, 53, 6):
+                    ex, ey = x + dx, y + dy
+                    if ey < bottom:
+                        continue
+                    normal = ux * dy - uy * dx
+                    distance = math.hypot(dx, dy)
+                    if inside * normal >= 0 or abs(normal) < .4 * length * distance:
+                        continue
+                    cost = distance + abs(ex - lp.x) * .34 + abs(t - .5) * 14
+                    candidates.append((cost, (x, y, ex, ey), edge, reverse))
+
+    for _, route, edge, reverse in sorted(candidates):
+        x, y, ex, ey = route
+        if any(_box_hits_segment(box, route, shrink=-2) for box in boxes):
+            continue
+        if not _segment_slot_clear(lp, ex, ey + 4 + height / 2, obs):
+            continue
+        # Check a narrow corridor around the leader, excluding its own edge.
+        other = replace(obs, segments=[s for s in obs.segments if s not in (edge, reverse)])
+        probe = replace(lp, width_est=4, height_est=4)
+        steps = math.ceil(math.dist((x, y), (ex, ey)) / 2)
+        for i in range(steps + 1):
+            px, py = x + (ex - x) * i / steps, y + (ey - y) * i / steps
+            if _hard_conflicts(probe, px, py, other) or any(
+                _ellipse_clearance(px, py, probe, ellipse) for ellipse in other.ellipses
+            ):
+                break
+        else:
+            return route
+    return None
 
 
 def _segment_slot_clear(lp: _LabelPlacement, x: float, y: float, obs: _LabelObstacles) -> bool:

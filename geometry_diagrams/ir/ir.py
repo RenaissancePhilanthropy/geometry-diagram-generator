@@ -1483,6 +1483,15 @@ class LabelFreeText(RenderBase):
         return self
 
 
+class PrismBaseLabel(LabelFreeText):
+    """Render-only label. The first corner joins the two visible base edges.
+
+    Kept out of the authored RenderOp union. TikZ handles it as free text.
+    """
+    corners: tuple[str, str, str]
+    covering_faces: tuple[str, str]
+
+
 class LabelAlongArc(RenderBase):
     """Text laid out along an arc, one rotated glyph at a time.
 

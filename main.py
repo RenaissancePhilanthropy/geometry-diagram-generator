@@ -51,6 +51,7 @@ def _make_renderer():
             font_config=font_config,
             embed_fonts=cfg.embed_fonts,
             debug_show_implicit=cfg.debug_show_implicit,
+            prism_base_label_mode=cfg.prism_base_label_mode,
         )
     elif renderer_name == "tikz":
         from geometry_diagrams.ir.renderer import TikZRenderer

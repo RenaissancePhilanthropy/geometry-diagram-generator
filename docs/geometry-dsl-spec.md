@@ -203,9 +203,25 @@ outside the drawn figure in every view and side:
 `side: "right"`; every edge touching the hidden corner is hidden.) Each dimension label is an ordinary `label_segment` op on
 the prism's own edge id, with the field's text, so it is placed by the
 dimension-label rule above (away from the prism's center, outside the
-silhouette). `base_area_label` is a `label_free_text` centered on the bottom
-face's centroid; for a solid prism the base is hidden, so the text then reads
-over the front face: use it with a wireframe or shaded-base prism.
+silhouette). By default, `base_area_label` starts at the bottom face's centroid.
+On a solid prism, the text can appear over a visible face.
+
+For SVG, set `GeometryConfig(prism_base_label_mode="leader")`, pass
+`prism_base_label_mode` to render or edit calls, or set
+`DIAGRAM_PRISM_BASE_LABEL_MODE`. The setting applies to all prisms in a
+render. It leaves authored free text and TikZ output alone.
+
+* `center` (default) keeps the existing free-text placement and nudging.
+* `caption` keeps the text centered if it fits the projected base and clears
+  other marks. Otherwise it places the text below the prism.
+* `leader` uses the same fit test, then tries a short line from a drawn lower
+  edge to the external text. It falls back to a caption if no route clears.
+
+Both optional modes place dimensions first and treat a positive-opacity fill
+on the front or visible side face as covering the base. A caption searches up
+to 120 SVG units below its initial position. If every position is obstructed,
+the renderer warns and prioritizes keeping text clear of other text. A caption
+may still overlap a stroke or another label.
 
 The labels are lowered by the registry hook `lower_labels` (see
 `ir/derived.py`): **once per drawn prism**, appended after the other render
@@ -230,7 +246,7 @@ fires whether or not the prism is drawn. `base_area_label` is not checked.
 *Known limits.* In TikZ a dimension label (a `label_segment`) renders in math
 mode (italic, spaces collapse: `"6 units"` reads `6units`), while
 `base_area_label` is plain `\node` text, where `^` (e.g. `"cm^2"`) is a LaTeX
-error; the SVG renderer has neither problem. The base-area text can cross edges or
+error; the SVG renderer has neither problem. In `center` mode the base-area text can cross edges or
 another label on extreme shapes (e.g. a 20x1x1 box at `depth_angle` 80, or a
 1x1x20 box at `depth_scale` 1.5) or sit partly outside a narrow base.
 
@@ -647,6 +663,7 @@ Marks and fills, identified by `data-role`:
 | `mark-segment` | `data-segment`, optional `data-group`, optional `data-ticks` | tick or slash marks on one segment; `data-ticks` is present only when the count was given explicitly |
 | `mark-arc` | `data-arc`, optional `data-group`, optional `data-ticks` | tick marks on one arc or sector |
 | `brace` | (none) | |
+| `base-leader`, `base-tip` | `data-for` | line and endpoint dot for a prism bottom face id |
 
 Labels (on a `<text>` element, or a `<g>` of glyph paths when the text needs
 math layout; the same attributes either way):
@@ -657,7 +674,7 @@ math layout; the same attributes either way):
 | `label-angle` | `a,o,b` | |
 | `label-segment` | the segment, line, ray or arc id | |
 | `label-along-arc` | the arc id | |
-| `label-free-text` | (absent) | |
+| `label-free-text` | bottom face id for prism base labels in the two optional modes, otherwise absent | External base labels carry `data-base-placement="leader"` or `"caption"` |
 | `label-brace` | (absent) | |
 
 Every label element also carries `data-label-text`, the text as authored

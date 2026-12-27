@@ -577,7 +577,13 @@ def lower_labels(stmt: ir.RectangularPrism, obj: Any) -> list[Any]:
                 p, q = edges_by_field[field]
                 ops.append(ir.LabelSegment(seg=edge_id(stmt.id, p, q), text=text))
     if stmt.base_area_label is not None:
-        ops.append(ir.LabelFreeText(text=stmt.base_area_label, centroid_of=face_id(stmt.id, "bottom")))
+        near = 1 - obj.projection.hidden_corner[0]
+        names = obj.corner_ids
+        ops.append(ir.PrismBaseLabel(
+            text=stmt.base_area_label, centroid_of=face_id(stmt.id, "bottom"),
+            corners=(names[near, 0, 0], names[1 - near, 0, 0], names[near, 0, 1]),
+            covering_faces=(face_id(stmt.id, "front"), face_id(stmt.id, "right" if near else "left")),
+        ))
     return ops
 
 

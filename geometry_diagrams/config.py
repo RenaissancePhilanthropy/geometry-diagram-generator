@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 import os
 from dataclasses import dataclass, field
-from typing import Any, Literal, Optional
+from typing import Any, Literal, Optional, cast, get_args
 
 from .features import parse_features
 
@@ -14,6 +14,16 @@ _DEFAULT_SELECTOR_MODEL = "anthropic:claude-haiku-4-5-20251001"
 EDIT_GENERATION_MODES: tuple[str, ...] = (
     "full_rewrite", "patch", "search_replace", "hashline", "line_number",
 )
+
+PrismBaseLabelMode = Literal["center", "leader", "caption"]
+
+
+def validate_prism_base_label_mode(mode: str) -> PrismBaseLabelMode:
+    modes = get_args(PrismBaseLabelMode)
+    if mode not in modes:
+        raise ValueError(f"prism_base_label_mode must be one of {', '.join(modes)}, got {mode!r}")
+    return cast(PrismBaseLabelMode, mode)
+
 
 _TRUE_STRINGS = frozenset({"1", "true", "yes", "on"})
 
@@ -146,6 +156,8 @@ class GeometryConfig:
     # On a python_full edit the request is the edit request plus the labels the stored figure
     # already shows, so numbers already on the figure count as stated.
     answer_check: str = "warn"
+    # SVG only. Leader and caption keep a fitting label inside a visible base.
+    prism_base_label_mode: PrismBaseLabelMode = "center"
 
     def angle_policy(self):
         """The ir.angle_audit.AnglePolicy for these fields, or None when they are all the
@@ -178,6 +190,9 @@ class GeometryConfig:
             renderer_url=os.environ.get("TIKZ_RENDERER_URL") or None,
             font_family=os.environ.get("DIAGRAM_FONT_FAMILY", "NunitoSans"),
             embed_fonts=env_bool("DIAGRAM_EMBED_FONTS"),
+            prism_base_label_mode=validate_prism_base_label_mode(
+                os.environ.get("DIAGRAM_PRISM_BASE_LABEL_MODE", "center").strip().lower()
+            ),
             debug_show_implicit=env_bool("DIAGRAM_DEBUG_SHOW_IMPLICIT"),
             edit_generation_mode=edit_mode,  # type: ignore[arg-type]
             hash_algorithm=os.environ.get("GEOMETRY_HASH_ALGORITHM", "blake2s"),  # type: ignore[arg-type]
@@ -207,6 +222,7 @@ def resolve_config(
     selector_model: Optional[str] = None,
     renderer_url: Optional[str] = None,
     font_family: Optional[str] = None,
+    prism_base_label_mode: Optional[PrismBaseLabelMode] = None,
     edit_generation_mode: Optional[str] = None,
     hash_algorithm: Optional[str] = None,
     sandbox_timeout_seconds: Optional[float] = None,
@@ -234,6 +250,9 @@ def resolve_config(
         selector_model=selector_model or cfg.selector_model,
         renderer_url=renderer_url if renderer_url is not None else cfg.renderer_url,
         font_family=font_family or cfg.font_family,
+        prism_base_label_mode=validate_prism_base_label_mode(
+            cfg.prism_base_label_mode if prism_base_label_mode is None else prism_base_label_mode
+        ),
         embed_fonts=cfg.embed_fonts,
         debug_show_implicit=cfg.debug_show_implicit,
         edit_generation_mode=edit_generation_mode or cfg.edit_generation_mode,  # type: ignore[arg-type]
