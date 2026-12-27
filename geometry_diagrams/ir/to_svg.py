@@ -4093,6 +4093,9 @@ def _pick_segment_label_slot(
 # (or whose projection falls well past either end) no longer reads as that segment's.
 _POINT_LABEL_MIN_GAP = _POINT_RADIUS + 1.5
 _POINT_LABEL_MAX_GAP = 20.0
+# A name nearly midway between dots is ambiguous even if slightly
+# closer to its owner. Prefer a lead of half the usual label offset.
+_POINT_LABEL_LEAD = _LABEL_OFFSET / 2
 # Between the max gap and this, a label comes back unless the spot beside its point would put it
 # on top of other labels where it now is not: a label a little far from its point in clear space
 # (an annotation text on a point) reads better than one beside it covering its neighbours' text.
@@ -4221,6 +4224,7 @@ def _point_slot_blocked(lp: _LabelPlacement, box: tuple[float, float, float, flo
 
 def _clear_point_slots(
     lp: _LabelPlacement, obs: _LabelObstacles, neighbours: list[tuple[float, float]],
+    *, require_lead: bool = False,
 ) -> list[_PointSlot]:
     """Rank feasible positions against everything outside the group."""
     assert lp.owner_point is not None
@@ -4245,7 +4249,13 @@ def _clear_point_slots(
             continue
         if any(_ellipse_clearance((candidate[0] + candidate[2]) / 2, y, lp, e) for e in obs.ellipses):
             continue
-        key = (tied, ring, math.hypot(x - lp.x, y - lp.y))
+        ambiguous = nearest - distance < _POINT_LABEL_LEAD
+        if require_lead and ambiguous:
+            continue
+        # Align the name with its dot when choosing among clear alternatives.
+        # A diagonal can still look midway between two closely spaced dots.
+        diagonal = abs(ox) > 1e-6 and abs(oy) > 1e-6
+        key = (ambiguous, tied, ring, diagonal, math.hypot(x - lp.x, y - lp.y))
         choices.append((key, _PointSlot(x, y, anchor, candidate)))
     return [slot for _, slot in sorted(choices)]
 
@@ -4265,11 +4275,14 @@ def _repair_point_cluster(
     box = _label_bbox(lp)
     gap = _bbox_gap_to_point(box, *owner)
     others = [o for o in points if o.owner_point is not None and o.owner_point != owner]
-    if not (_point_slot_blocked(lp, box, obs) or gap > _POINT_LABEL_MAX_GAP
-            or any(_bbox_gap_to_point(box, *p) <= gap for p in anchors if p != owner)):
+    nearest = min((_bbox_gap_to_point(box, *p) for p in anchors if p != owner), default=math.inf)
+    # If the current placement is merely ambiguous, keep it unless we
+    # can get a clear lead without displacing any other label.
+    optional = gap < nearest and gap <= _POINT_LABEL_MAX_GAP and not _point_slot_blocked(lp, box, obs)
+    if optional and nearest - gap >= _POINT_LABEL_LEAD:
         return
 
-    nearby = sorted(others, key=lambda o: math.dist(owner, o.owner_point))
+    nearby = [] if optional else sorted(others, key=lambda o: math.dist(owner, o.owner_point))
     group = []
     for member in [lp, *nearby[:2]]:
         if math.dist(owner, member.owner_point) > 3 * _POINT_LABEL_MAX_GAP:
@@ -4279,7 +4292,7 @@ def _repair_point_cluster(
         choices = []
         for label in group:
             neighbours = [p for p in anchors if p != label.owner_point]
-            choices.append(_clear_point_slots(label, external, neighbours))
+            choices.append(_clear_point_slots(label, external, neighbours, require_lead=optional))
         for slots in itertools.product(*choices):
             if any(_bboxes_overlap(_padded_text_box(a.box), b.box) for a, b in itertools.combinations(slots, 2)):
                 continue

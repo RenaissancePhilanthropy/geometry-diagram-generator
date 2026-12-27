@@ -98,7 +98,13 @@ def test_unlabeled_dot_cannot_steal_a_point_name(pos, dx, dy, spacing):
     gap = to_svg._bbox_gap_to_point(visible, 250, 250)
     other = to_svg._bbox_gap_to_point(visible, 250 + dx * spacing, 250 - dy * spacing)
     assert 2.49 <= gap <= 20.01
-    assert other >= gap - .01
+    # A technically closer dot can still be ambiguous. In this open
+    # layout every orientation has room for at least a 6 px advantage.
+    assert other >= gap + 5.99
+    if spacing in (28, 36) and dx:
+        assert (left + right) / 2 == pytest.approx(250, abs=.01)
+    if spacing == 28 and dy:
+        assert (top + bottom) / 2 == pytest.approx(250, abs=.01)
     # An undrawn construction point has no ink. The far controls must
     # retain the requested position with or without that dot.
     d.render[0].points = ["A"]
@@ -107,3 +113,19 @@ def test_unlabeled_dot_cannot_steal_a_point_name(pos, dx, dy, spacing):
         assert box == alone
     d.render[0].points = ["B", "A"]
     assert render() == box
+
+
+def test_keep_clear_position_when_the_dots_are_less_than_six_pixels_apart():
+    # No box can have a distance advantage larger than the dot spacing.
+    # A already sits outside the pair, so leave the requested side alone.
+    d = _diagram(5.5, ["left", "right"])
+    d.render.pop()  # B is drawn without a name.
+    sym = compile_defs(d)
+
+    def placement():
+        root = ET.fromstring(to_svg.ir_to_svg(d, sym))
+        return root.find(".//*[@data-for='A']").get("data-bbox")
+
+    both = placement()
+    d.render[0].points = ["A"]
+    assert placement() == both

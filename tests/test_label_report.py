@@ -239,3 +239,16 @@ def test_comparison_does_not_invent_zero_for_an_older_report():
     text = lr.compare(old, _report("new", a={"label_on_line": 3}))
     assert "label_on_line: unavailable" in text
     assert "worse on label_on_line" not in text
+
+
+@pytest.mark.parametrize("x,ambiguous,nearer", [
+    (121, 0, 1), (122, 1, 0), (126, 1, 0), (128, 0, 0),
+])
+def test_a_small_ownership_margin_is_distinct_from_the_wrong_dot(x, ambiguous, nearer):
+    dot = f'<circle data-type="point" data-ir-id="B" cx="{x}" cy="100" r="2.5" />'
+    row = _measure(dot, _label("label-point", "O", (106, 95, 116, 105)))
+    assert row["point_ambiguous"] == ambiguous
+    assert row["point_nearer_dot"] == nearer
+    if ambiguous:
+        assert row["labels"][0]["competing_dot"] == "B"
+        assert row["labels"][0]["lead"] == x - 122

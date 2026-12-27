@@ -20,7 +20,10 @@ Measures per figure:
 
 - ``point_on_dot``: a point label whose box is closer to its point than the dot plus a hair;
 - ``point_nearer_dot``: a point label closer to another drawn dot than to its owner
-  (ties within SVG rounding tolerance ignored, an ambiguity signal for review);
+  (ties within SVG rounding tolerance ignored);
+- ``point_ambiguous``: a tie or a lead of less than 6 px over another drawn dot,
+  counted separately from ``point_nearer_dot``. Review these visually since a
+  wide coordinate label can be centered on its owner and span other points;
 - ``label_on_other_dot``: a label box intersecting a drawn dot other than its own,
   counted once per label regardless of the number of dots;
 - ``label_on_line``: a label crossed by a straight stroke, including polygon edges,
@@ -59,6 +62,7 @@ from typing import Any
 
 POINT_MIN_GAP = 4.0       # px, box to point: closer covers the dot (radius 2.5)
 POINT_MAX_GAP = 20.0
+POINT_LABEL_LEAD = 6.0
 SEGMENT_MAX_DRIFT = 20.0
 SEGMENT_T_RANGE = (-0.15, 1.15)
 ANGLE_MAX_GAP = 45.0      # px, box to vertex: the label stand-off is at most ~30 px from the vertex
@@ -66,7 +70,7 @@ ARC_MAX_GAP = 20.0        # px, box to the arc's curve
 _RADIUS_TOL = 1.5         # px: a segment is a radius when it joins a circle's centre to a point this near the ring
 _MEASURES = ("point_on_dot", "point_far", "segment_far", "angle_far", "angle_on_line", "angle_on_mark",
              "arc_far", "arc_on_curve", "radius_far", "radius_on_circle", "label_overlaps",
-             "point_nearer_dot", "label_on_other_dot", "label_on_line")
+             "point_nearer_dot", "point_ambiguous", "label_on_other_dot", "label_on_line")
 
 
 def _local(tag: str) -> str:
@@ -247,9 +251,14 @@ def measure_svg(svg: str) -> dict[str, Any]:
             gap = _gap_to_point(bb, *owner)
             if gaps:
                 nearest = min(gaps, key=gaps.get)
-                if gaps[nearest] + 0.02 < gap:
+                lead = gaps[nearest] - gap
+                if lead < -0.02:
                     entry["nearer_dot"] = nearest
                     measured["point_nearer_dot"] += 1
+                elif lead < POINT_LABEL_LEAD - 0.02:
+                    entry["competing_dot"] = nearest
+                    entry["lead"] = round(lead, 2)
+                    measured["point_ambiguous"] += 1
             entry["gap"] = round(gap, 1)
             measured["point_on_dot"] += gap < POINT_MIN_GAP
             measured["point_far"] += gap > POINT_MAX_GAP
