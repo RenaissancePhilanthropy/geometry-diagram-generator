@@ -218,6 +218,7 @@ class _LabelPlacement:
     # rather than all the way across the line.
     owner_point: tuple[float, float] | None = None
     nudged_by_tick: bool = False
+    leader: tuple[float, float, float, float] | None = None
     # For a straight segment's label: the SVG-px segment it labels, the unit normal it is
     # offset along and the fractions along it it may sit at (``_reattach_labels`` puts a label
     # that drifted off its segment back at one of them).
@@ -650,6 +651,15 @@ def _ir_to_svg_impl(
         canvas_size=(svg_w, svg_h), tick_strokes=tuple(tick_strokes), drawn_points=tuple(sorted(drawn_points)),
     )
     _reattach_labels(pending_labels, obstacles)
+    # Reserve every leader as a stroke before the next layout decision.
+    # Emit them last so the first data-for match is still the label.
+    for lp in pending_labels:
+        if lp.wedge_half is not None:
+            _guide_acute_angle(lp, obstacles)
+        elif lp.attach_segment:
+            _separate_parallel_dimension(lp, obstacles)
+    for lp in pending_labels:
+        _guide_close_point(lp, obstacles)
     if base_labels:
         filled = {op.obj for op in sorted_ops if isinstance(op, ir.Fill) and op.opacity > 0}
         for base in base_labels:
@@ -677,6 +687,10 @@ def _ir_to_svg_impl(
             font_family=font_config.family,
             math_glyph=lp.math_glyph,
         )
+
+    for lp in pending_labels:
+        if lp.leader:
+            _draw_leader(svg, lp)
 
     _grow_viewbox_to_fit_labels(svg, background, svg_w, svg_h)
 
@@ -4105,6 +4119,8 @@ _POINT_LABEL_LEAD = _LABEL_OFFSET / 2
 _POINT_LABEL_HARD_GAP = 40.0
 _SEGMENT_LABEL_MAX_DRIFT = 20.0
 _ANGLE_LABEL_MAX_GAP = 45.0
+_ANGLE_GUIDE_MAX_RADIUS = 210  # bounded extension for narrow wedges
+_PARALLEL_LABEL_LEAD = 6.0
 _RADIUS_TOL = 1.5
 _SEGMENT_LABEL_T_RANGE = (-0.15, 1.15)
 
@@ -4259,6 +4275,61 @@ def _clear_point_slots(
         key = (ambiguous, tied, ring, diagonal, math.hypot(x - lp.x, y - lp.y))
         choices.append((key, _PointSlot(x, y, anchor, candidate)))
     return [slot for _, slot in sorted(choices)]
+
+
+def _slide_point_label(
+    lp: _LabelPlacement, obs: _LabelObstacles, anchors: set[tuple[float, float]],
+) -> bool:
+    """Ease an axial label around an approaching dot, without edit history.
+
+    On a row of dots, slide above the owner, then past it as space runs
+    out. On a column, slide to the left. Use the same position on the
+    reverse edit. Obstacles or competing owners defer to the slot search.
+    """
+    assert lp.owner_point
+    px, py = lp.owner_point
+    dx, dy = lp.x - px, lp.y - py
+    if math.isclose(abs(dx), _LABEL_OFFSET) and abs(dy) < 1e-6:
+        horizontal, sign = True, math.copysign(1, dx)
+        half, rise = lp.width_est / 2, lp.height_est / 2 + 5
+    elif math.isclose(abs(dy), _LABEL_OFFSET) and abs(dx) < 1e-6 and lp.anchor == "middle":
+        horizontal, sign = False, math.copysign(1, dy)
+        half = lp.height_est / 2 + (0 if lp.math_glyph else 2.5)
+        rise = lp.width_est / 2 + 5
+    else:
+        return False
+    along, across = (px, py) if horizontal else (py, px)
+    distance = math.inf
+    for dot in obs.drawn_points:
+        u, v = dot if horizontal else dot[::-1]
+        gap = sign * (u - along)
+        if gap > 0 and abs(v - across) <= _POINT_RADIUS:
+            distance = min(distance, gap)
+
+    # Keep the leading end clear of the competing dot. First center the
+    # name on the owner. Once two offsets and the ownership margin fit
+    # (plus a pixel for rounding), slide back along the requested axis,
+    # then reduce the perpendicular lift by 2 px per pixel of separation.
+    reach = half + _LABEL_OFFSET if horizontal else _LABEL_OFFSET
+    start = half + 2 * _LABEL_OFFSET + _POINT_LABEL_LEAD + 1
+    if distance >= start + reach + rise / 2 or distance < _POINT_LABEL_LEAD:
+        return False
+    advance = min(0.0, distance - half - _LABEL_OFFSET) + min(reach, max(0.0, distance - start))
+    lift = rise - 2 * max(0.0, distance - start - reach)
+    u, v = along + sign * advance, across - lift
+    x, y = (u, v) if horizontal else (v, u)
+    box = _label_box_at(lp, x, y, "middle")
+    own = _bbox_gap_to_point(box, px, py)
+    if not _POINT_LABEL_MIN_GAP <= own <= _POINT_LABEL_MAX_GAP:
+        return False
+    if any(_bbox_gap_to_point(box, *p) < own + _POINT_LABEL_LEAD for p in anchors if p != lp.owner_point):
+        return False
+    if (_point_slot_blocked(lp, box, obs) or _hard_conflicts(lp, x, y, obs, anchor="middle")
+            or any(_near_tick(box, b) for b in obs.boxes)
+            or any(_ellipse_clearance(x, y, lp, e) for e in obs.ellipses)):
+        return False
+    lp.x, lp.y, lp.anchor = x, y, "middle"
+    return True
 
 
 def _repair_point_cluster(
@@ -4488,6 +4559,53 @@ def _unblocked_segment_slot(
     return None
 
 
+def _separate_parallel_dimension(lp: _LabelPlacement, obs: _LabelObstacles) -> None:
+    """Prefer a clear association with the owning edge over a near tie."""
+    if not (lp.attach_segment and lp.attach_normal and lp.attach_slots):
+        return
+    ax, ay, bx, by = lp.attach_segment
+    nx, ny = lp.attach_normal
+    # Compare finite parallel strokes only. Collinear pieces of the same
+    # edge and short chords approximating curves are not competing edges.
+    parallels = []
+    for seg in obs.segments:
+        x1, y1, x2, y2 = seg
+        if (abs((x2 - x1) * nx + (y2 - y1) * ny) < 1e-6
+                and abs((x1 - ax) * nx + (y1 - ay) * ny) > 1
+                and math.hypot(x2 - x1, y2 - y1) >= _LABEL_OFFSET):
+            parallels.append(seg)
+    if not parallels:
+        return
+
+    def ambiguous(x: float, y: float) -> bool:
+        own = _point_to_segment_distance(x, y, ax, ay, bx, by)[0]
+        return any(_point_to_segment_distance(x, y, *s)[0] < own + _PARALLEL_LABEL_LEAD - 1e-6 for s in parallels)
+
+    if not ambiguous(lp.x, lp.y) or _is_radius(lp.attach_segment, obs):
+        return
+    side = 1 if (lp.x - ax) * nx + (lp.y - ay) * ny >= 0 else -1
+    # Try the current side first, including a slightly tighter stand-off.
+    # A numeric position has just one legal fraction on either side.
+    minimum = abs(nx) * lp.width_est / 2 + abs(ny) * (lp.height_est / 2 + 2.5) + 1.5
+    if minimum > _SEGMENT_LABEL_MAX_DRIFT:
+        return
+    offsets = (_LABEL_OFFSET, minimum) if minimum < _LABEL_OFFSET else (minimum,)
+    for sign in (side, -side):
+        for offset in offsets:
+            for t in lp.attach_slots:
+                x = ax + (bx - ax) * t + sign * nx * offset
+                y = ay + (by - ay) * t + sign * ny * offset
+                if ambiguous(x, y) or not _segment_slot_clear(lp, x, y, obs):
+                    continue
+                box = _label_box_at(lp, x, y, lp.anchor)
+                if any(_bbox_gap_to_point(box, *dot) < _POINT_RADIUS + 3 for dot in obs.drawn_points):
+                    continue
+                if any(_box_hits_segment(box, s, shrink=-2) for s in obs.tick_strokes):
+                    continue
+                lp.x, lp.y = x, y
+                return
+
+
 def _reattach_segment_label(lp: _LabelPlacement, obs: _LabelObstacles) -> None:
     ax, ay, bx, by = lp.attach_segment  # type: ignore[misc]
     length = math.hypot(bx - ax, by - ay)
@@ -4649,6 +4767,144 @@ def _hard_conflicts(
     return n
 
 
+def _leader_clear(
+    route: tuple[float, float, float, float], lp: _LabelPlacement, obs: _LabelObstacles,
+) -> bool:
+    """Check a narrow corridor along a leader, including its endpoints."""
+    x, y, ex, ey = route
+    if any(_box_hits_segment(_padded_text_box(_label_bbox(other)), route, shrink=0)
+           for other in obs.labels if other is not lp):
+        return False
+    if any(_point_to_segment_distance(*dot, *route)[0] < _POINT_RADIUS + 1 for dot in obs.drawn_points):
+        return False
+    probe = _LabelPlacement(x, y, "", lp.color, "middle", width_est=4, height_est=4)
+    steps = max(1, math.ceil(math.hypot(ex - x, ey - y) / 2))
+    for i in range(steps + 1):
+        px, py = x + (ex - x) * i / steps, y + (ey - y) * i / steps
+        if _hard_conflicts(probe, px, py, obs) or any(
+            _ellipse_clearance(px, py, probe, ellipse) for ellipse in obs.ellipses
+        ):
+            return False
+    return True
+
+
+def _draw_leader(svg: ET.Element, lp: _LabelPlacement) -> None:
+    assert lp.leader
+    x, y, ex, ey = lp.leader
+    role = "point-leader" if lp.owner_point else "angle-leader"
+    ET.SubElement(svg, "line", {
+        "data-role": role, "data-for": lp.attrs["data-for"],
+        "x1": fmt_num(x), "y1": fmt_num(y), "x2": fmt_num(ex), "y2": fmt_num(ey),
+        "stroke": "#405C72", "stroke-width": "1",
+        "stroke-dasharray": "3 2" if role == "angle-leader" else "none",
+    })
+
+
+def _guide_close_point(lp: _LabelPlacement, obs: _LabelObstacles) -> None:
+    """Link a still ambiguous point name to the exposed side of its dot."""
+    owner = lp.owner_point
+    if not owner or owner not in obs.drawn_points:
+        return
+    # Coordinates printed to two decimals can coincide even when the
+    # construction produced slightly different floating-point values.
+    dots = [p for p in obs.drawn_points if math.dist(p, owner) > .01]
+    box = _label_bbox(lp)
+    gap = _bbox_gap_to_point(box, *owner)
+    if not any(_bbox_gap_to_point(box, *p) < gap + _POINT_LABEL_LEAD - 1e-6 for p in dots):
+        return
+
+    px, py = owner
+    cx, cy = _bbox_center(lp)
+    external = replace(obs, labels=[o for o in obs.labels if o is not lp],
+                       segments=[*obs.segments, *obs.tick_strokes])
+    # Try the current box first. Additional slots leave enough space
+    # between the dot and the nearest edge of the text for a short line.
+    candidates = [(cx, cy)]
+    for radius in (14, 19):
+        for i in range(16):
+            dx, dy = _angle_to_offset(i * math.pi / 8, 1)
+            x = px + radius * dx + (math.copysign(lp.width_est / 2, dx) if abs(dx) > .01 else 0)
+            y = py + radius * dy + (math.copysign(lp.height_est / 2, dy) if abs(dy) > .01 else 0)
+            candidates.append((x, y))
+    centered = replace(lp, anchor="middle")
+    for x, y in sorted(candidates, key=lambda p: math.dist(p, (cx, cy))):
+        box = _label_box_at(lp, x, y, "middle")
+        distance = _bbox_gap_to_point(box, px, py)
+        if not 11 <= distance <= _POINT_LABEL_MAX_GAP:
+            continue
+        if any(_bbox_gap_to_point(box, *p) < distance - 1e-6 for p in dots):
+            continue
+        if not _segment_slot_clear(centered, x, y, external):
+            continue
+        # The nearest point on the box determines the leader direction.
+        dx = (min(max(px, box[0]), box[2]) - px) / distance
+        dy = (min(max(py, box[1]), box[3]) - py) / distance
+        # A line must exit toward the exposed side, even if dots overlap.
+        if any((qx - px) * dx + (qy - py) * dy > 1e-6 for qx, qy in dots
+               if math.hypot(qx - px, qy - py) < 2 * _POINT_RADIUS):
+            continue
+        end = distance - 3
+        # A little extra inset can clear the fan of incident strokes.
+        for start in (_POINT_RADIUS + 1.5, _POINT_RADIUS + 4):
+            route = (px + start * dx, py + start * dy, px + end * dx, py + end * dy)
+            if end - start >= 4 and _leader_clear(route, lp, external):
+                lp.x, lp.y, lp.anchor = x, y, "middle"
+                lp.leader = route
+                obs.segments.append(route)
+                return
+
+
+def _guide_acute_angle(lp: _LabelPlacement, obs: _LabelObstacles) -> None:
+    """Use the bisector beyond the local search only if the path back is clear."""
+    if lp.wedge_half is None or not 0 < lp.wedge_half < math.pi / 4:
+        return
+    assert lp.pin_point and lp.ideal_dir
+    vx, vy = lp.pin_point
+    dx, dy = lp.ideal_dir
+    box = _label_bbox(lp)
+    gap = _bbox_gap_to_point(box, vx, vy)
+    if gap <= _ANGLE_LABEL_MAX_GAP and not _hard_conflicts(lp, lp.x, lp.y, obs):
+        return
+
+    # A thin wedge may only have room beyond the ends of its finite
+    # arms. Keep the center in the wedge and stop at the first clear box.
+    others = replace(obs, labels=[o for o in obs.labels if o is not lp],
+                     segments=[*obs.segments, *obs.tick_strokes])
+    # The guide can run close to the arms in a thin wedge, never across
+    # an unrelated stroke. Start just beyond the angle mark.
+    corridor = replace(others, segments=[s for s in others.segments if not _is_bounding_ray(lp, s)])
+    extent = min(lp.width_est / (2 * abs(dx)) if dx else math.inf,
+                 (lp.height_est / 2 + 3) / abs(dy) if dy else math.inf)
+    for radius in range(36, _ANGLE_GUIDE_MAX_RADIUS + 1, 2):
+        x, y = vx + dx * radius, vy + dy * radius
+        if not _segment_slot_clear(lp, x, y, others):
+            continue
+        box = _label_box_at(lp, x, y, "middle")
+        if any(_box_hits_segment(box, seg, shrink=-2) for seg in others.segments):
+            continue
+        if any(_bbox_gap_to_point(box, *dot) < _POINT_RADIUS + 3 for dot in obs.drawn_points):
+            continue
+        end = radius - extent - 4
+        if end > _ANGLE_LABEL_MAX_GAP:
+            # Clear any concentric marks actually crossing the bisector.
+            start = _ANGLE_ARC_R + 5
+            for chord in obs.mark_chords:
+                r = math.hypot(chord[0] - vx, chord[1] - vy)
+                if r <= _ANGLE_ARC_R + 15 and _point_to_segment_distance(
+                    vx + r * dx, vy + r * dy, *chord
+                )[0] < 1:
+                    start = max(start, r + 5)
+            if start >= end:
+                return
+            route = (vx + dx * start, vy + dy * start, vx + dx * end, vy + dy * end)
+            if not _leader_clear(route, lp, corridor):
+                return
+            lp.leader = route
+            obs.segments.append(route)
+        lp.x, lp.y = x, y
+        return
+
+
 def _reattach_angle_label(lp: _LabelPlacement, obs: _LabelObstacles) -> None:
     """An angle label farther than ``_ANGLE_LABEL_MAX_GAP`` from its vertex, or sitting on a
     drawn line, an angle mark's arc, a ring or another label, goes to the spot inside its
@@ -4748,7 +5004,8 @@ def _reattach_labels(labels: list[_LabelPlacement], obs: _LabelObstacles) -> Non
     anchors = set(obs.drawn_points)
     anchors.update(lp.owner_point for lp in points if lp.owner_point is not None)
     for lp in points:
-        _repair_point_cluster(lp, obs, points, anchors)
+        if not _slide_point_label(lp, obs, anchors):
+            _repair_point_cluster(lp, obs, points, anchors)
 
 
 def _segment_label_side(

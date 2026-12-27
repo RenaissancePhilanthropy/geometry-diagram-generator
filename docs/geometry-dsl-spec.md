@@ -663,7 +663,21 @@ Marks and fills, identified by `data-role`:
 | `mark-segment` | `data-segment`, optional `data-group`, optional `data-ticks` | tick or slash marks on one segment; `data-ticks` is present only when the count was given explicitly |
 | `mark-arc` | `data-arc`, optional `data-group`, optional `data-ticks` | tick marks on one arc or sector |
 | `brace` | (none) | |
+| `angle-leader` | `data-for` | dashed guide on the bisector of a narrow angle, with the angle label’s `a,o,b` ids |
+| `point-leader` | `data-for` | short solid guide to a nearby dot, with the point label’s id |
 | `base-leader`, `base-tip` | `data-for` | line and endpoint dot for a prism bottom face id |
+
+These guides are SVG annotations. They introduce no geometry or queryable
+segments. A narrow angle can place its text beyond the ends of short arms
+along the same bisector. A point name can use a leader if it remains
+ambiguous after ordinary placement. The renderer omits a guide if its path
+is blocked. Use the label role when selecting text by `data-for`.
+
+For nearby parallel strokes the renderer prefers a label at least 6 SVG
+units closer to its own edge. It may switch sides when the preferred side
+is ambiguous, keeping an explicit fraction fixed. Point names can slide
+around other dots on the same row or column as spacing changes. This
+uses only the current drawing, so edits and fresh renders agree.
 
 Labels (on a `<text>` element, or a `<g>` of glyph paths when the text needs
 math layout; the same attributes either way):
