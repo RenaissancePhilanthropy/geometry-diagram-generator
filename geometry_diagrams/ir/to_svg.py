@@ -22,7 +22,7 @@ import math
 import re
 import threading
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Iterator, NamedTuple
 
 import sympy.geometry as spg
@@ -471,6 +471,10 @@ def _ir_to_svg_impl(
     # (tick labels are drawn immediately below, not through pending_labels).
     tick_label_boxes: list[tuple[float, float, float, float]] = []
 
+    # Tick marks are short strokes. Only the final point placement needs
+    # them, so they do not affect the axis-side rule or line nudges.
+    tick_strokes: list[tuple[float, float, float, float]] = []
+
     # Optional grid
     if canvas is not None and canvas.grid:
         _append_grid(svg, canvas, xmin, xmax, ymin, ymax, gxy)
@@ -481,7 +485,7 @@ def _ir_to_svg_impl(
                      font_family=font_config.family,
                      drawn_segments=drawn_segments,
                      axis_segments=axis_segments,
-                     tick_label_boxes=tick_label_boxes)
+                     tick_label_boxes=tick_label_boxes, tick_strokes=tick_strokes)
 
     # --- Render ops (z-sorted) ---
     _Z_ORDER = {
@@ -603,7 +607,7 @@ def _ir_to_svg_impl(
         for obj_id in sorted(mark_referenced_ids - drawn_obj_ids):
             _emit_implicit_shape(obj_id, svg, sym, stmt_by_id, pt, gxy, scale, warnings=warnings)
 
-    # Deduplicate coincident point labels (keep first occurrence at each position)
+    # Deduplicate labels only when the points themselves coincide.
     _dedup_coincident_labels(pending_labels)
 
     # Nudge labels away from drawn lines/segments/circles/ellipses and fixed
@@ -634,7 +638,7 @@ def _ir_to_svg_impl(
         _LabelObstacles(
             drawn_segments, drawn_circles, drawn_ellipses, tick_label_boxes, pending_labels,
             frozenset(mark_rings), tuple(c for _, chords in drawn_angle_marks for c in chords),
-            canvas_size=(svg_w, svg_h),
+            canvas_size=(svg_w, svg_h), tick_strokes=tuple(tick_strokes),
         ),
     )
     for lp in pending_labels:
@@ -2543,6 +2547,7 @@ def _append_axes(
     drawn_segments: list[tuple[float, float, float, float]] | None = None,
     axis_segments: list[tuple[float, float, float, float]] | None = None,
     tick_label_boxes: list[tuple[float, float, float, float]] | None = None,
+    tick_strokes: list[tuple[float, float, float, float]] | None = None,
 ) -> None:
     has_x = ymin <= 0 <= ymax
     has_y = xmin <= 0 <= xmax
@@ -2599,6 +2604,8 @@ def _append_axes(
         for x in tick_values(xmin, xmax, x_tick_step):
             px, py = gxy(x, 0)
             if canvas.show_ticks:
+                if tick_strokes is not None:
+                    tick_strokes.append((px, py - TICK_PX, px, py + TICK_PX))
                 ET.SubElement(svg, "line", {
                     "x1": f"{px:.2f}", "y1": f"{py - TICK_PX:.2f}",
                     "x2": f"{px:.2f}", "y2": f"{py + TICK_PX:.2f}",
@@ -2621,6 +2628,8 @@ def _append_axes(
         for y in tick_values(ymin, ymax, y_tick_step):
             px, py = gxy(0, y)
             if canvas.show_ticks:
+                if tick_strokes is not None:
+                    tick_strokes.append((px - TICK_PX, py, px + TICK_PX, py))
                 ET.SubElement(svg, "line", {
                     "x1": f"{px - TICK_PX:.2f}", "y1": f"{py:.2f}",
                     "x2": f"{px + TICK_PX:.2f}", "y2": f"{py:.2f}",
@@ -3963,6 +3972,7 @@ class _LabelObstacles:
     # sits beside); other labels are scored against the over-approximating ring as before.
     mark_chords: tuple = ()
     canvas_size: tuple[float, float] | None = None
+    tick_strokes: tuple[tuple[float, float, float, float], ...] = ()
 
 
 def _label_crowding(
@@ -4165,6 +4175,96 @@ def _reattach_point_label(lp: _LabelPlacement, obs: _LabelObstacles) -> None:
     lp.x, lp.y, lp.anchor = bx, by, banchor
 
 
+class _PointSlot(NamedTuple):
+    x: float
+    y: float
+    anchor: str
+    box: tuple[float, float, float, float]
+
+
+def _point_slot_blocked(lp: _LabelPlacement, box: tuple[float, float, float, float], obs: _LabelObstacles) -> bool:
+    """Allow for the extra height of plain text when checking nearby strokes and labels."""
+    left, top, right, bottom = box
+    extra = 0 if lp.math_glyph else 2.5
+    visible = (left, top - extra, right, bottom + extra)
+    if lp.owner_point is not None and _bbox_gap_to_point(visible, *lp.owner_point) < _POINT_RADIUS:
+        return True
+    if any(_box_hits_segment(visible, seg, shrink=0) for seg in (*obs.segments, *obs.tick_strokes)):
+        return True
+    padded = _padded_text_box(box)
+    return any(_bboxes_overlap(padded, _label_bbox(other))
+               for other in obs.labels if other is not lp)
+
+
+def _clear_point_slots(
+    lp: _LabelPlacement, obs: _LabelObstacles, neighbours: list[tuple[float, float]],
+) -> list[_PointSlot]:
+    """Rank feasible positions against everything outside the group."""
+    assert lp.owner_point is not None
+    px, py = lp.owner_point
+    choices = []
+    for ring, dist, angle, anchor in _point_label_slots(with_ticks=True):
+        ox, oy = _angle_to_offset(angle, dist)
+        x, y = px + ox, py + oy
+        candidate = _label_box_at(lp, x, y, anchor)
+        distance = _bbox_gap_to_point(candidate, px, py)
+        if not _POINT_LABEL_MIN_GAP <= distance <= _POINT_LABEL_MAX_GAP:
+            continue
+        nearest = min((_bbox_gap_to_point(candidate, *point) for point in neighbours), default=math.inf)
+        # A wide coordinate pair can span several points on the same line.
+        # Allow a tie only directly above/below its owner, as a last choice.
+        tied = nearest <= distance + 1e-6
+        if tied and (nearest < distance - 1e-6 or anchor != "middle" or abs(x - px) > 1e-6):
+            continue
+        if any(_near_tick(candidate, tick) for tick in obs.boxes) or _point_slot_blocked(lp, candidate, obs):
+            continue
+        if _hard_conflicts(lp, x, y, obs, anchor=anchor):
+            continue
+        if any(_ellipse_clearance((candidate[0] + candidate[2]) / 2, y, lp, e) for e in obs.ellipses):
+            continue
+        key = (tied, ring, math.hypot(x - lp.x, y - lp.y))
+        choices.append((key, _PointSlot(x, y, anchor, candidate)))
+    return [slot for _, slot in sorted(choices)]
+
+
+def _repair_point_cluster(
+    lp: _LabelPlacement, obs: _LabelObstacles, points: list[_LabelPlacement],
+) -> None:
+    """Resolve blocked or misleading labels without disturbing clear neighbours.
+
+    Try one label first. If two facing labels have swapped sides, neither
+    may be able to move alone. Include up to two nearby owners and commit
+    only a complete, nonoverlapping assignment. No further nudges follow.
+    """
+    owner = lp.owner_point
+    assert owner is not None
+    box = _label_bbox(lp)
+    gap = _bbox_gap_to_point(box, *owner)
+    others = [o for o in points if o.owner_point is not None and o.owner_point != owner]
+    if not (_point_slot_blocked(lp, box, obs) or gap > _POINT_LABEL_MAX_GAP
+            or any(_bbox_gap_to_point(box, *o.owner_point) <= gap for o in others)):
+        return
+
+    nearby = sorted(others, key=lambda o: math.dist(owner, o.owner_point))
+    group = []
+    for member in [lp, *nearby[:2]]:
+        if math.dist(owner, member.owner_point) > 3 * _POINT_LABEL_MAX_GAP:
+            break
+        group.append(member)
+        external = replace(obs, labels=[o for o in obs.labels if all(o is not g for g in group)])
+        choices = []
+        for label in group:
+            neighbours = [o.owner_point for o in points
+                          if o.owner_point is not None and o.owner_point != label.owner_point]
+            choices.append(_clear_point_slots(label, external, neighbours))
+        for slots in itertools.product(*choices):
+            if any(_bboxes_overlap(_padded_text_box(a.box), b.box) for a, b in itertools.combinations(slots, 2)):
+                continue
+            for label, slot in zip(group, slots):
+                label.x, label.y, label.anchor = slot.x, slot.y, slot.anchor
+            return
+
+
 def _is_radius(seg: tuple[float, float, float, float], obs: _LabelObstacles) -> bool:
     """Does ``seg`` join a drawn circle's centre to a point on its ring?"""
     ax, ay, bx, by = seg
@@ -4177,7 +4277,7 @@ def _is_radius(seg: tuple[float, float, float, float], obs: _LabelObstacles) -> 
     return False
 
 
-def _segment_text_box(box: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
+def _padded_text_box(box: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
     # Allow for two line boxes taller than the estimated em (NunitoSans
     # 14px measures 19px in Chromium), plus a small gutter.
     left, top, right, bottom = box
@@ -4192,7 +4292,7 @@ def _segment_slot_clear(lp: _LabelPlacement, x: float, y: float, obs: _LabelObst
         w, h = obs.canvas_size
         if left < 2 or top < 3 or right > w - 2 or bottom > h - 3:
             return False
-    padded = _segment_text_box(box)
+    padded = _padded_text_box(box)
     if any(_bboxes_overlap(padded, _label_bbox(other)) for other in obs.labels if other is not lp):
         return False
     if any(_near_tick(box, tick) for tick in obs.boxes):
@@ -4261,7 +4361,7 @@ def _reattach_segment_label(lp: _LabelPlacement, obs: _LabelObstacles) -> None:
     if not detached and here == 0:
         # Nominal boxes can be disjoint while the visible lines of text
         # overlap. Only reconsider an attached label beside a free note.
-        padded = _segment_text_box(_label_bbox(lp))
+        padded = _padded_text_box(_label_bbox(lp))
         if not radius and any(other.attrs.get("data-role") == "label-free-text"
                               and _bboxes_overlap(padded, _label_bbox(other)) for other in obs.labels):
             spot = _unblocked_segment_slot(lp, obs, length, side_now, detached=False)
@@ -4496,6 +4596,9 @@ def _reattach_labels(labels: list[_LabelPlacement], obs: _LabelObstacles) -> Non
             _reattach_angle_label(lp, obs)
         elif lp.attach_arc is not None and lp.attach_arc_slots:
             _reattach_arc_label(lp, obs)
+    points = [lp for lp in labels if lp.owner_point is not None]
+    for lp in points:
+        _repair_point_cluster(lp, obs, points)
 
 
 def _segment_label_side(
@@ -4684,19 +4787,18 @@ def _bboxes_overlap(a: tuple[float, float, float, float], b: tuple[float, float,
 
 
 def _dedup_coincident_labels(labels: list[_LabelPlacement]) -> None:
-    """Remove later point labels whose position is within 2px of an earlier one."""
-    seen_positions: list[tuple[float, float]] = []
+    """Two facing labels can share an anchor while labelling distinct points."""
+    seen_positions: dict[tuple[float, float], list[tuple[float, float]]] = {}
     to_remove: list[int] = []
     for i, lp in enumerate(labels):
-        if lp.attrs.get("data-role") != "label-point":
+        if lp.owner_point is None:
             continue
         pos = (lp.x, lp.y)
-        for sp in seen_positions:
-            if math.hypot(pos[0] - sp[0], pos[1] - sp[1]) < 2.0:
-                to_remove.append(i)
-                break
+        anchors = seen_positions.setdefault(lp.owner_point, [])
+        if any(math.dist(pos, anchor) < 2.0 for anchor in anchors):
+            to_remove.append(i)
         else:
-            seen_positions.append(pos)
+            anchors.append(pos)
     for i in reversed(to_remove):
         del labels[i]
 
