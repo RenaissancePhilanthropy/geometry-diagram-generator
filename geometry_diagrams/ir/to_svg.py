@@ -634,6 +634,7 @@ def _ir_to_svg_impl(
         _LabelObstacles(
             drawn_segments, drawn_circles, drawn_ellipses, tick_label_boxes, pending_labels,
             frozenset(mark_rings), tuple(c for _, chords in drawn_angle_marks for c in chords),
+            canvas_size=(svg_w, svg_h),
         ),
     )
     for lp in pending_labels:
@@ -3961,6 +3962,7 @@ class _LabelObstacles:
     # scored by ``_label_crowding`` for an angle label (whose own mark and neighbours' marks it
     # sits beside); other labels are scored against the over-approximating ring as before.
     mark_chords: tuple = ()
+    canvas_size: tuple[float, float] | None = None
 
 
 def _label_crowding(
@@ -4175,6 +4177,70 @@ def _is_radius(seg: tuple[float, float, float, float], obs: _LabelObstacles) -> 
     return False
 
 
+def _segment_text_box(box: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
+    # Allow for two line boxes taller than the estimated em (NunitoSans
+    # 14px measures 19px in Chromium), plus a small gutter.
+    left, top, right, bottom = box
+    return left - 2, top - 6, right + 2, bottom + 6
+
+
+def _segment_slot_clear(lp: _LabelPlacement, x: float, y: float, obs: _LabelObstacles) -> bool:
+    """Check the actual box, including the owning stroke and the final note positions."""
+    box = _label_box_at(lp, x, y, lp.anchor)
+    left, top, right, bottom = box
+    if obs.canvas_size is not None:
+        w, h = obs.canvas_size
+        if left < 2 or top < 3 or right > w - 2 or bottom > h - 3:
+            return False
+    padded = _segment_text_box(box)
+    if any(_bboxes_overlap(padded, _label_bbox(other)) for other in obs.labels if other is not lp):
+        return False
+    if any(_near_tick(box, tick) for tick in obs.boxes):
+        return False
+    if any(_ellipse_clearance(x, y, lp, ellipse) for ellipse in obs.ellipses):
+        return False
+    if any(_box_hits_segment((left, top - 3, right, bottom + 3), seg, shrink=0)
+           for seg in obs.segments):
+        return False
+    return _hard_conflicts(lp, x, y, obs) == 0
+
+
+def _unblocked_segment_slot(
+    lp: _LabelPlacement, obs: _LabelObstacles, length: float, side: float, *, detached: bool,
+) -> tuple[float, float] | None:
+    """Local alternatives when the soft crowding winner would cover something."""
+    assert lp.attach_segment and lp.attach_normal and lp.attach_slots
+    ax, ay, bx, by = lp.attach_segment
+    nx, ny = lp.attach_normal
+    slots = lp.attach_slots
+    # A short edge can have all its central slots covered by one note.
+    # Extend the search by at most 20px along the edge, never past an end,
+    # off an explicit fraction, or toward a diameter's radius midpoints.
+    if detached and len(slots) > 1 and not any(
+        full and abs(2 * r - length) < _RADIUS_TOL
+        and math.hypot(cx - (ax + bx) / 2, cy - (ay + by) / 2) < _RADIUS_TOL
+        for cx, cy, r, full in obs.circles
+    ):
+        lo, hi = min(slots), max(slots)
+        slots += tuple(
+            t for step in range(4, 21, 4)
+            for t in (lo - step / length, hi + step / length)
+            if 0 <= t <= 1
+        )
+    # If the note spans the edge, allow one extra line of text on the
+    # original side. A pinned fraction can only move along the normal.
+    offsets = (_LABEL_OFFSET, _LABEL_OFFSET - 1, _SEGMENT_LABEL_MAX_DRIFT)
+    if detached:
+        offsets += (3 * _LABEL_OFFSET, 2 * _SEGMENT_LABEL_MAX_DRIFT)
+    for offset in offsets:
+        for t in slots:
+            x = ax + (bx - ax) * t + nx * offset * side
+            y = ay + (by - ay) * t + ny * offset * side
+            if _segment_slot_clear(lp, x, y, obs):
+                return x, y
+    return None
+
+
 def _reattach_segment_label(lp: _LabelPlacement, obs: _LabelObstacles) -> None:
     ax, ay, bx, by = lp.attach_segment  # type: ignore[misc]
     length = math.hypot(bx - ax, by - ay)
@@ -4189,11 +4255,19 @@ def _reattach_segment_label(lp: _LabelPlacement, obs: _LabelObstacles) -> None:
     # or label): the radii of one circle crowd its centre, where the nudge passes detach labels.
     radius = _is_radius(lp.attach_segment, obs)  # type: ignore[arg-type]
     here = _hard_conflicts(lp, lp.x, lp.y, obs, skip_segment=lp.attach_segment) if radius else 0
-    if not detached and here == 0:
-        return
     nx, ny = lp.attach_normal  # type: ignore[misc]
     # which way the label's side of the segment is along the normal
     side_now = 1.0 if (cx - ax) * nx + (cy - ay) * ny >= 0 else -1.0
+    if not detached and here == 0:
+        # Nominal boxes can be disjoint while the visible lines of text
+        # overlap. Only reconsider an attached label beside a free note.
+        padded = _segment_text_box(_label_bbox(lp))
+        if not radius and any(other.attrs.get("data-role") == "label-free-text"
+                              and _bboxes_overlap(padded, _label_bbox(other)) for other in obs.labels):
+            spot = _unblocked_segment_slot(lp, obs, length, side_now, detached=False)
+            if spot is not None:
+                lp.x, lp.y = spot
+        return
     best = None
     for order, (t_slot, sgn) in enumerate((t_, s_) for t_ in lp.attach_slots for s_ in (side_now, -side_now)):  # type: ignore[union-attr]
         x = ax + (bx - ax) * t_slot + nx * _LABEL_OFFSET * sgn
@@ -4202,8 +4276,26 @@ def _reattach_segment_label(lp: _LabelPlacement, obs: _LabelObstacles) -> None:
         key = (hard, _label_crowding(lp, x, y, obs, skip_segment=lp.attach_segment), order)
         if best is None or key < best[0]:
             best = (key, x, y)
-    if best is not None and (detached or best[0][0] < here):
-        lp.x, lp.y = best[1], best[2]
+    if best is None or not (detached or best[0][0] < here):
+        return
+    _, x, y = best
+    if not radius and not _segment_slot_clear(lp, x, y, obs):
+        # Near misses at the ends of many strokes can outweigh a real text
+        # overlap in the soft score. Never undo an already readable layout.
+        alternative = _unblocked_segment_slot(lp, obs, length, side_now, detached=True)
+        if alternative is not None:
+            x, y = alternative
+        else:
+            # If every slot is blocked, prefer a readable detached label.
+            # Only accept a compromise that removes a real conflict without
+            # increasing the overlap with text.
+            if _hard_conflicts(lp, x, y, obs) >= _hard_conflicts(lp, lp.x, lp.y, obs):
+                return
+            if _label_crowding(lp, x, y, obs, labels_only=True) > _label_crowding(
+                lp, lp.x, lp.y, obs, labels_only=True
+            ):
+                return
+    lp.x, lp.y = x, y
 
 
 # Fractions along an arc's sweep a re-seated arc label may sit at, the middle first.
