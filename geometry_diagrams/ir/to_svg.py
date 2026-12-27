@@ -580,6 +580,7 @@ def _ir_to_svg_impl(
     # Deferred label list: labels are collected here, collision-resolved, then emitted
     pending_labels: list[_LabelPlacement] = []
 
+    drawn_points: set[tuple[float, float]] = set()
     base_labels = []
     for op in sorted_ops:
         if prism_base_label_mode != "center" and isinstance(op, ir.PrismBaseLabel):
@@ -597,6 +598,7 @@ def _ir_to_svg_impl(
             pending_labels=pending_labels,
             seen_ra_triples=_seen_ra_triples,
             seen_angle_triples=_seen_angle_triples,
+            drawn_points=drawn_points,
             drawn_segments=drawn_segments,
             drawn_circles=drawn_circles,
             drawn_ellipses=drawn_ellipses,
@@ -644,7 +646,7 @@ def _ir_to_svg_impl(
     obstacles = _LabelObstacles(
         drawn_segments, drawn_circles, drawn_ellipses, tick_label_boxes, pending_labels,
         frozenset(mark_rings), tuple(c for _, chords in drawn_angle_marks for c in chords),
-        canvas_size=(svg_w, svg_h), tick_strokes=tuple(tick_strokes),
+        canvas_size=(svg_w, svg_h), tick_strokes=tuple(tick_strokes), drawn_points=tuple(sorted(drawn_points)),
     )
     _reattach_labels(pending_labels, obstacles)
     if base_labels:
@@ -879,6 +881,7 @@ def _emit_svg_op(
     drawn_ellipses: list[_DrawnEllipse] | None = None,
     drawn_angle_marks: list[tuple[int, list[tuple[float, float, float, float]]]] | None = None,
     font_family: str = "serif",
+    drawn_points: set[tuple[float, float]] | None = None,
 ) -> None:
     match op:
         case ir.Draw(obj=obj_id, add=add, style=style):
@@ -1200,6 +1203,8 @@ def _emit_svg_op(
                     _warn(warnings, f"Skipping DrawPoints for undefined point '{pid}'")
                     continue
                 px, py = pt(pid)
+                if drawn_points is not None:
+                    drawn_points.add((px, py))
                 ET.SubElement(svg, "circle", {
                     "data-ir-id": pid,
                     "data-type": "point",
@@ -3988,6 +3993,7 @@ class _LabelObstacles:
     mark_chords: tuple = ()
     canvas_size: tuple[float, float] | None = None
     tick_strokes: tuple[tuple[float, float, float, float], ...] = ()
+    drawn_points: tuple[tuple[float, float], ...] = ()
 
 
 def _label_crowding(
@@ -4202,6 +4208,8 @@ def _point_slot_blocked(lp: _LabelPlacement, box: tuple[float, float, float, flo
     left, top, right, bottom = box
     extra = 0 if lp.math_glyph else 2.5
     visible = (left, top - extra, right, bottom + extra)
+    if any(_bbox_gap_to_point(visible, *dot) < _POINT_RADIUS for dot in obs.drawn_points):
+        return True
     if lp.owner_point is not None and _bbox_gap_to_point(visible, *lp.owner_point) < _POINT_RADIUS:
         return True
     if any(_box_hits_segment(visible, seg, shrink=0) for seg in (*obs.segments, *obs.tick_strokes)):
@@ -4244,6 +4252,7 @@ def _clear_point_slots(
 
 def _repair_point_cluster(
     lp: _LabelPlacement, obs: _LabelObstacles, points: list[_LabelPlacement],
+    anchors: set[tuple[float, float]],
 ) -> None:
     """Resolve blocked or misleading labels without disturbing clear neighbours.
 
@@ -4257,7 +4266,7 @@ def _repair_point_cluster(
     gap = _bbox_gap_to_point(box, *owner)
     others = [o for o in points if o.owner_point is not None and o.owner_point != owner]
     if not (_point_slot_blocked(lp, box, obs) or gap > _POINT_LABEL_MAX_GAP
-            or any(_bbox_gap_to_point(box, *o.owner_point) <= gap for o in others)):
+            or any(_bbox_gap_to_point(box, *p) <= gap for p in anchors if p != owner)):
         return
 
     nearby = sorted(others, key=lambda o: math.dist(owner, o.owner_point))
@@ -4269,8 +4278,7 @@ def _repair_point_cluster(
         external = replace(obs, labels=[o for o in obs.labels if all(o is not g for g in group)])
         choices = []
         for label in group:
-            neighbours = [o.owner_point for o in points
-                          if o.owner_point is not None and o.owner_point != label.owner_point]
+            neighbours = [p for p in anchors if p != label.owner_point]
             choices.append(_clear_point_slots(label, external, neighbours))
         for slots in itertools.product(*choices):
             if any(_bboxes_overlap(_padded_text_box(a.box), b.box) for a, b in itertools.combinations(slots, 2)):
@@ -4722,8 +4730,11 @@ def _reattach_labels(labels: list[_LabelPlacement], obs: _LabelObstacles) -> Non
         elif lp.attach_arc is not None and lp.attach_arc_slots:
             _reattach_arc_label(lp, obs)
     points = [lp for lp in labels if lp.owner_point is not None]
+    # Unlabeled dots compete for ownership too, but have no text to move.
+    anchors = set(obs.drawn_points)
+    anchors.update(lp.owner_point for lp in points if lp.owner_point is not None)
     for lp in points:
-        _repair_point_cluster(lp, obs, points)
+        _repair_point_cluster(lp, obs, points, anchors)
 
 
 def _segment_label_side(

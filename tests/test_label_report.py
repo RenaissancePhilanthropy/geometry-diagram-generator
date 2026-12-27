@@ -208,3 +208,34 @@ def test_compare_identifies_lost_coverage_even_when_failure_counts_match():
     text = lr.compare(before, after)
     assert "new render failures (1): a[a]" in text
     assert "previously measured figures absent (1): c" in text
+
+
+def test_competing_dots_are_visible_only_and_coincident_owners_do_not_compete():
+    # A is located by the segment. Only O has a drawn dot.
+    nearer = _measure(_label("label-point", "A", (90, 96, 95, 104)))
+    assert nearer["point_nearer_dot"] == 1 and nearer["label_on_other_dot"] == 0
+    assert nearer["labels"][0]["nearer_dot"] == "O"
+    assert _measure(_label("label-point", "O", (0, 190, 10, 210)))["point_nearer_dot"] == 0
+    dot = '<circle data-type="point" data-ir-id="{}" cx="{}" cy="100" r="3" />'
+    hit = _measure(dot.format("alias", 100), dot.format("B", 108), dot.format("C", 112),
+                   _label("label-point", "O", (98, 95, 110, 105)))
+    assert hit["label_on_other_dot"] == 1
+    assert hit["labels"][0]["covered_dots"] == ["B", "C"]
+    assert hit["point_nearer_dot"] == 0
+
+
+def test_stroke_and_dot_metrics_include_notes_and_count_once_per_label():
+    result = _measure('<polygon points="95,90 105,90 105,110 95,110"/>',
+                      _label("label-free-text", "", (92, 97, 108, 103)),
+                      _label("label-segment", "s", (80, 195, 120, 205)))
+    assert result["label_on_line"] == 2
+    assert result["label_on_other_dot"] == 1
+    assert result["label_overlaps"] == result["segment_far"] == 0
+
+
+def test_comparison_does_not_invent_zero_for_an_older_report():
+    old = _report("old", a={})
+    del old["figures"]["a"]["label_on_line"]
+    text = lr.compare(old, _report("new", a={"label_on_line": 3}))
+    assert "label_on_line: unavailable" in text
+    assert "worse on label_on_line" not in text

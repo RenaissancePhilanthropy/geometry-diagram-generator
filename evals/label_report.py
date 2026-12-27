@@ -19,6 +19,12 @@ point with no incident drawn line, an arc).
 Measures per figure:
 
 - ``point_on_dot``: a point label whose box is closer to its point than the dot plus a hair;
+- ``point_nearer_dot``: a point label closer to another drawn dot than to its owner
+  (ties within SVG rounding tolerance ignored, an ambiguity signal for review);
+- ``label_on_other_dot``: a label box intersecting a drawn dot other than its own,
+  counted once per label regardless of the number of dots;
+- ``label_on_line``: a label crossed by a straight stroke, including polygon edges,
+  counted once per label (includes ``angle_on_line``);
 - ``point_far``: a point label whose box is more than ``POINT_MAX_GAP`` px from its point;
 - ``segment_far``: a straight segment's label whose centre is more than ``SEGMENT_MAX_DRIFT`` px
   from the segment's line, or whose projection falls well past either end;
@@ -59,7 +65,8 @@ ANGLE_MAX_GAP = 45.0      # px, box to vertex: the label stand-off is at most ~3
 ARC_MAX_GAP = 20.0        # px, box to the arc's curve
 _RADIUS_TOL = 1.5         # px: a segment is a radius when it joins a circle's centre to a point this near the ring
 _MEASURES = ("point_on_dot", "point_far", "segment_far", "angle_far", "angle_on_line", "angle_on_mark",
-             "arc_far", "arc_on_curve", "radius_far", "radius_on_circle", "label_overlaps")
+             "arc_far", "arc_on_curve", "radius_far", "radius_on_circle", "label_overlaps",
+             "point_nearer_dot", "label_on_other_dot", "label_on_line")
 
 
 def _local(tag: str) -> str:
@@ -171,6 +178,7 @@ def measure_svg(svg: str) -> dict[str, Any]:
     """The label measurements of one rendered SVG (see the module docstring)."""
     root = ET.fromstring(svg)
     points: dict[str, tuple[float, float]] = {}
+    dots: dict[str, float] = {}  # Only explicitly drawn points have a dot radius.
     lines: dict[str, tuple[float, float, float, float]] = {}
     labels: list[dict[str, Any]] = []
     seg_ends: dict[str, tuple[str, str]] = {}
@@ -187,6 +195,7 @@ def measure_svg(svg: str) -> dict[str, Any]:
                            "bbox": (x0, y0, x1, y1)})
         elif tag == "circle" and a.get("data-type") == "point":
             points[a["data-ir-id"]] = (float(a["cx"]), float(a["cy"]))
+            dots[a["data-ir-id"]] = float(a.get("r", 0))
         elif tag == "circle" and "data-center" in a:
             points.setdefault(a["data-center"], (float(a["cx"]), float(a["cy"])))
         elif tag == "line" and a.get("data-type") == "segment" and "data-endpoints" in a:
@@ -222,8 +231,25 @@ def measure_svg(svg: str) -> dict[str, Any]:
         entry = {"role": lab["role"], "for": lab["for"], "text": lab["text"]}
         bb = lab["bbox"]
         cx, cy = (bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2
-        if lab["role"] == "label-point" and lab["for"] in points:
-            gap = _gap_to_point(bb, *points[lab["for"]])
+        if any(_box_hits_segment(bb, s) for s in pix_lines):
+            entry["on_line"] = True
+            measured["label_on_line"] += 1
+        owner = points.get(lab["for"]) if lab["role"] == "label-point" else None
+        # A segment endpoint or circle center can locate the owner without
+        # putting any ink there. Only actual dots can compete with that owner.
+        gaps = {pid: _gap_to_point(bb, *points[pid]) for pid, radius in dots.items()
+                if radius > 0 and points[pid] != owner}
+        hits = sorted(pid for pid, distance in gaps.items() if distance < dots[pid])
+        if hits:
+            entry["covered_dots"] = hits
+            measured["label_on_other_dot"] += 1
+        if owner is not None:
+            gap = _gap_to_point(bb, *owner)
+            if gaps:
+                nearest = min(gaps, key=gaps.get)
+                if gaps[nearest] + 0.02 < gap:
+                    entry["nearer_dot"] = nearest
+                    measured["point_nearer_dot"] += 1
             entry["gap"] = round(gap, 1)
             measured["point_on_dot"] += gap < POINT_MIN_GAP
             measured["point_far"] += gap > POINT_MAX_GAP
@@ -254,7 +280,7 @@ def measure_svg(svg: str) -> dict[str, Any]:
                 gap = _gap_to_point(bb, vx, vy)
                 entry["gap"] = round(gap, 1)
                 measured["angle_far"] += gap > ANGLE_MAX_GAP
-                measured["angle_on_line"] += any(_box_hits_segment(bb, s) for s in pix_lines)
+                measured["angle_on_line"] += entry.get("on_line", False)
                 on_mark = False
                 for ang, d in angle_marks:
                     ap = ang.split(",")
@@ -363,6 +389,9 @@ def compare(before: dict[str, Any], after: dict[str, Any], show: int = 8) -> str
     lines = [f"figures compared: {len(common)} (before: {before['code']}, after: {after['code']})"]
     movers: dict[str, list[tuple[int, str]]] = {m: [] for m in _MEASURES}
     for m in _MEASURES:
+        if any(m not in report["figures"][k] for report in (before, after) for k in common):
+            lines.append(f"  {m}: unavailable in one or both reports")
+            continue
         b = sum(before["figures"][k].get(m, 0) for k in common)
         a = sum(after["figures"][k].get(m, 0) for k in common)
         better = sum(1 for k in common if after["figures"][k].get(m, 0) < before["figures"][k].get(m, 0))

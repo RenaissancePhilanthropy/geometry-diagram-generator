@@ -70,3 +70,40 @@ def test_middle_coordinate_can_span_neighbours_if_centred_on_its_owner():
 
 def test_three_names_do_not_swap_across_a_short_segment():
     _check(_diagram(9, ["above", "left", "left"], line=True))
+
+
+@pytest.mark.parametrize("pos,dx,dy", [
+    ("right", 1, 0), ("left", -1, 0), ("above", 0, 1), ("below", 0, -1),
+])
+@pytest.mark.parametrize("spacing", [8, 12, 16, 20, 24, 28, 36, 60])
+def test_unlabeled_dot_cannot_steal_a_point_name(pos, dx, dy, spacing):
+    """Sweep past the inner edge, through the text, and beyond the outer edge."""
+    d = ir.DiagramIR(
+        canvas=ir.Canvas(xmin=-5, xmax=5, ymin=-5, ymax=5, axes=False),
+        define=[ir.PointFixed(id="A", x=0, y=0),
+                ir.PointFixed(id="B", x=dx * spacing / 46, y=dy * spacing / 46)],
+        render=[ir.DrawPoints(points=["A", "B"]), ir.LabelPoint(p="A", pos=pos)],
+    )
+    sym = compile_defs(d)
+
+    def render():
+        root = ET.fromstring(to_svg.ir_to_svg(d, sym))
+        label, = root.findall(".//*[@data-role='label-point']")
+        assert label.get("data-for") == "A"
+        return tuple(map(float, label.get("data-bbox").split(",")))
+
+    box = render()
+    left, top, right, bottom = box
+    visible = (left, top - 2.5, right, bottom + 2.5)
+    gap = to_svg._bbox_gap_to_point(visible, 250, 250)
+    other = to_svg._bbox_gap_to_point(visible, 250 + dx * spacing, 250 - dy * spacing)
+    assert 2.49 <= gap <= 20.01
+    assert other >= gap - .01
+    # An undrawn construction point has no ink. The far controls must
+    # retain the requested position with or without that dot.
+    d.render[0].points = ["A"]
+    alone = render()
+    if spacing == 60:
+        assert box == alone
+    d.render[0].points = ["B", "A"]
+    assert render() == box
