@@ -15,6 +15,7 @@ from .render_util import (
     COLOR_STYLE_KEYS,
     away_normal,
     bare_color_key,
+    default_point_label,
     ordered_polygon_paints,
     parallel_chevron_flips,
     tikz_color,
@@ -734,7 +735,7 @@ def _emit_op(
                 if warnings is not None:
                     warnings.append(msg)
                 return out
-            label = text if text is not None else p
+            label = text if text is not None else default_point_label(p, prime="'", double_prime="''")
             if show_coords and isinstance(sym.get(p), spg.Point):
                 pt_obj = sym[p]
                 _cx: Any = pt_obj.x

@@ -40,6 +40,7 @@ from .render_util import (
     away_label_center,
     away_normal,
     bare_color_key,
+    default_point_label,
     chevron_mark_strokes,
     ordered_polygon_paints,
     parallel_chevron_flips,
@@ -1528,7 +1529,7 @@ def _emit_svg_op(
             if p not in sym:
                 _warn(warnings, f"Skipping LabelPoint for undefined '{p}'")
                 return
-            label = text if text is not None else p
+            label = text if text is not None else default_point_label(p)
             if show_coords and p in coords:
                 gx_val, gy_val = coords[p]
                 label = label + _fmt_coord_pair(gx_val, gy_val)

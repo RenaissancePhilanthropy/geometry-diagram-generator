@@ -27,6 +27,15 @@ from .to_sympy import (
 logger = logging.getLogger(__name__)
 
 
+def default_point_label(pid: str, *, prime: str = "′", double_prime: str = "″") -> str:
+    """Format only conventional single-letter prime IDs for display."""
+    match = re.fullmatch(r"([A-Za-z])_(prime|double_prime)", pid)
+    if not match:
+        return pid
+    letter, suffix = match.groups()
+    return letter + (prime if suffix == "prime" else double_prime)
+
+
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
