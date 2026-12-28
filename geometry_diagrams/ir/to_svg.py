@@ -4772,13 +4772,18 @@ def _leader_clear(
 ) -> bool:
     """Check a narrow corridor along a leader, including its endpoints."""
     x, y, ex, ey = route
+    # Both endpoints lie on the same ray within the label search radius.
+    # Reject invalid geometry before a bad projection can explode the sample count.
+    length = math.hypot(ex - x, ey - y)
+    if not length <= max(_ANGLE_GUIDE_MAX_RADIUS, _POINT_LABEL_MAX_GAP):
+        return False
     if any(_box_hits_segment(_padded_text_box(_label_bbox(other)), route, shrink=0)
            for other in obs.labels if other is not lp):
         return False
     if any(_point_to_segment_distance(*dot, *route)[0] < _POINT_RADIUS + 1 for dot in obs.drawn_points):
         return False
     probe = _LabelPlacement(x, y, "", lp.color, "middle", width_est=4, height_est=4)
-    steps = max(1, math.ceil(math.hypot(ex - x, ey - y) / 2))
+    steps = max(1, math.ceil(length / 2))
     for i in range(steps + 1):
         px, py = x + (ex - x) * i / steps, y + (ey - y) * i / steps
         if _hard_conflicts(probe, px, py, obs) or any(
