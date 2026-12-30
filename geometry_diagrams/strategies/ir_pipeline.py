@@ -167,12 +167,10 @@ async def run_ir_pipeline(
             warnings,
         )
 
-    angle_failures = await asyncio.to_thread(check_render_angles, diagram_ir, sym)
+    angle_failures = await asyncio.to_thread(check_render_angles, diagram_ir, sym, require_drawn_arms=True)
     if angle_failures:
         triples = ", ".join(str(t) for t in angle_failures)
-        raise PipelineError(
-            f"Invalid angle triples (not three distinct points): {triples}", warnings
-        )
+        raise PipelineError(f"Invalid angle triples: {triples}", warnings)
 
     render_result = await asyncio.to_thread(
         renderer.render, diagram_ir, sym, warnings=warnings

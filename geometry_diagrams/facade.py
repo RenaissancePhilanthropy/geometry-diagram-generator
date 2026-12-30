@@ -652,7 +652,7 @@ def verify_geometry_diagram(
         diagram, sym, AnglePolicy(tolerance_deg=angle_tolerance_deg, fail_tolerance_deg=max(5.0, angle_tolerance_deg)),
         "warn" if request else "off", request,
     )
-    invalid_triples = check_render_angles(diagram, sym)
+    invalid_triples = check_render_angles(diagram, sym, require_drawn_arms=True)
     checks = [
         {"kind": r.check.kind, "level": r.check.level, "passed": r.passed, "message": r.message}
         for r in diagnostics.check_results

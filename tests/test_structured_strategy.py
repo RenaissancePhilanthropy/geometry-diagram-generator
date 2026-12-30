@@ -237,7 +237,7 @@ async def test_run_ir_pipeline_resolves_angle_pairs():
     _run_ir_pipeline with it resolved into real MarkAngles — not left pending
     and silently unrendered."""
     from geometry_diagrams.ir.ir import (
-        DiagramIR, PointFixed, LineThrough, PointIntersection,
+        DiagramIR, Draw, PointFixed, LineThrough, PointIntersection,
         PendingAnglePair, MarkAngles,
     )
     from geometry_diagrams.strategies.structured import _run_ir_pipeline
@@ -253,6 +253,7 @@ async def test_run_ir_pipeline_resolves_angle_pairs():
             PointIntersection(id="G", obj1="L1", obj2="Trans"),
             PointIntersection(id="H", obj1="L2", obj2="Trans"),
         ],
+        render=[Draw(obj=name) for name in ("L1", "L2", "Trans")],
         pending_angle_pairs=[
             PendingAnglePair(v1="G", v2="H", relation="alternate_interior",
                               ray_ref_v1="A", ray_ref_v2="D", group="2"),
@@ -275,7 +276,7 @@ async def test_run_ir_pipeline_resolves_angle_pairs_corresponding():
     synthesized point could never validate against the Trans line it was
     constructed on."""
     from geometry_diagrams.ir.ir import (
-        DiagramIR, PointFixed, LineThrough, PointIntersection,
+        DiagramIR, Draw, PointFixed, LineThrough, PointIntersection,
         PendingAnglePair, MarkAngles,
     )
     from geometry_diagrams.strategies.structured import _run_ir_pipeline
@@ -291,6 +292,7 @@ async def test_run_ir_pipeline_resolves_angle_pairs_corresponding():
             PointIntersection(id="G", obj1="L1", obj2="Trans"),
             PointIntersection(id="H", obj1="L2", obj2="Trans"),
         ],
+        render=[Draw(obj=name) for name in ("L1", "L2", "Trans")],
         pending_angle_pairs=[
             PendingAnglePair(v1="G", v2="H", relation="corresponding",
                               ray_ref_v1="B", ray_ref_v2="D", group="1"),

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import math
+from collections.abc import Iterator
 from typing import Any
 
 import sympy.geometry as spg
@@ -10,7 +11,7 @@ from pydantic import BaseModel
 from . import ir
 from .curve_measures import CurveMeasureError, curve_length, radii_equal
 from .conic_kernel import EllipseFrame
-from .derived import REGISTRY as DERIVED_REGISTRY, effective_defs
+from .derived import REGISTRY as DERIVED_REGISTRY, effective_defs, effective_diagram, lower_render
 from .to_sympy import (
     Arc,
     EllipticalArc,
@@ -888,33 +889,103 @@ def _length_of(obj: Any, obj_id: str) -> float:
 def check_render_angles(
     diagram: ir.DiagramIR,
     sym: SymTable | None = None,
+    *,
+    require_drawn_arms: bool = False,
 ) -> list[str]:
-    """Validate that angle triples in render ops use points connected through
-    the diagram's linear definitions.
+    """Check mark arms against drawn strokes when requested with compiled geometry.
 
-    For mark_angles / mark_right_angles / label_angle, the triple {a, o, b}
-    must have both `a` and `b` on a line/segment/ray that passes through `o`.
-    Returns a list of error strings (empty = all valid).
-
-    When *sym* is provided, also accepts pairs where a point geometrically lies
-    on a drawn line/segment/ray (e.g. a point placed on a parallel line without
-    being a structural defining point).
+    Standalone labels and definition-only checks accept implicit construction
+    lines too. Avoid building the expensive structural pairs unless needed.
     """
-    if not any(isinstance(op, (ir.MarkAngles, ir.MarkRightAngles, ir.LabelAngle)) for op in diagram.render):
-        # Nothing to validate. Building the pairs tests every point against
-        # every linear object (exact SymPy containment), which is costly for
-        # diagrams with many polygons (a block stack's column top faces).
-        return []
-    pairs = _build_linear_pairs(diagram, sym)
+    marks = [
+        (op.kind, angle)
+        for op in diagram.render if isinstance(op, (ir.MarkAngles, ir.MarkRightAngles))
+        for angle in op.angles
+    ]
+    structural = [(op.kind, op.angle) for op in diagram.render if isinstance(op, ir.LabelAngle)]
     errors: list[str] = []
-    for op in diagram.render:
-        match op:
-            case ir.MarkAngles(angles=angles) | ir.MarkRightAngles(angles=angles):
-                for angle in angles:
-                    _validate_triple(angle, op.kind, pairs, errors)
-            case ir.LabelAngle(angle=angle):
-                _validate_triple(angle, "label_angle", pairs, errors)
+    if marks and require_drawn_arms and sym is not None:
+        strokes = list(_drawn_strokes(diagram, sym))
+        tol = ANGLE_ARM_REL_TOL * _figure_extent(sym)
+        names = {op.p: op.text for op in diagram.render if isinstance(op, ir.LabelPoint) and op.text}
+        for kind, angle in marks:
+            for arm in (angle.a, angle.b):
+                if not _arm_drawn(strokes, sym.get(angle.o), sym.get(arm), tol):
+                    vertex, end = names.get(angle.o, angle.o), names.get(arm, arm)
+                    errors.append(
+                        f"{kind}: missing drawn arm from {vertex!r} toward {end!r}. "
+                        f"Draw the segment from {vertex!r} to {end!r} or a line covering it."
+                    )
+    else:
+        structural.extend(marks)
+    if structural:
+        pairs = _build_linear_pairs(diagram, sym)
+        for kind, angle in structural:
+            _validate_triple(angle, kind, pairs, errors)
     return errors
+
+
+_LinearFrame = tuple[str, float, float, float, float]
+
+
+def _drawn_strokes(diagram: ir.DiagramIR, sym: SymTable) -> Iterator[_LinearFrame]:
+    """Straight parts of the same lowered drawing both renderers consume."""
+    view = lower_render(effective_diagram(diagram), sym)
+    for op in view.render:
+        if isinstance(op, ir.OrderedPolygon):
+            points = [sym[p] for p in op.points]
+            points.append(points[0])
+        elif isinstance(op, ir.Draw):
+            obj = sym.get(op.obj)
+            if isinstance(obj, (spg.Line, spg.Ray, spg.Segment)):
+                frame = _linear_frame(obj)
+                if frame:
+                    if view.styles.get(op.style, {}).get("clip") == "own_extent":
+                        frame = ("segment", *frame[1:])
+                    yield frame
+                continue
+            if isinstance(obj, spg.Polygon):
+                points = [*obj.vertices, obj.vertices[0]]
+            elif isinstance(obj, list):  # Open polyline
+                points = obj
+            elif isinstance(obj, (Sector, EllipticalSector)):
+                points = [obj.start, obj.center, obj.end]
+            else:
+                continue
+        else:
+            continue
+        for p, q in zip(points, points[1:]):
+            start, end = (float(p.x), float(p.y)), (float(q.x), float(q.y))
+            if start != end:
+                yield ("segment", *start, *end)
+
+
+def _arm_drawn(strokes: list[_LinearFrame], vertex: Any, arm: Any, tol: float) -> bool:
+    """The stroke must reach the vertex and continue in the marked direction.
+
+    A helper point can lie beyond the end of a visible edge. Conversely a
+    collinear segment ending at the vertex from the wrong side is no arm.
+    """
+    if not isinstance(vertex, spg.Point2D) or not isinstance(arm, spg.Point2D):
+        return False
+    vx, vy = float(vertex.x), float(vertex.y)
+    dx, dy = float(arm.x) - vx, float(arm.y) - vy
+    length = math.hypot(dx, dy)
+    if length == 0:
+        return False
+    for frame in strokes:
+        kind, x, y, u, v = frame
+        if not _near_linear(frame, vertex, tol):
+            continue
+        if abs(dx * (v - y) - dy * (u - x)) > tol * math.hypot(u - x, v - y):
+            continue
+        if kind == "line" or (kind == "ray" and dx * (u - x) + dy * (v - y) > 0):
+            return True
+        # Finite edge, or a ray pointing back toward the vertex. At least
+        # one endpoint must project onto the positive side of the arm.
+        if max(dx * (x - vx) + dy * (y - vy), dx * (u - vx) + dy * (v - vy)) > tol * length:
+            return True
+    return False
 
 
 def _build_linear_pairs(
@@ -1096,7 +1167,7 @@ def _figure_extent(sym: SymTable) -> float:
     return math.hypot(max(xs) - min(xs), max(ys) - min(ys)) or 1.0 if xs else 1.0
 
 
-def _linear_frame(obj: Any) -> "tuple[str, float, float, float, float] | None":
+def _linear_frame(obj: Any) -> _LinearFrame | None:
     """(kind, x1, y1, x2, y2) of a line/segment/ray as floats, or None when it has no numeric
     form (symbolic) or is degenerate."""
     try:
@@ -1110,7 +1181,7 @@ def _linear_frame(obj: Any) -> "tuple[str, float, float, float, float] | None":
     return kind, x1, y1, x2, y2
 
 
-def _near_linear(frame: "tuple[str, float, float, float, float] | None", pt: Any, tol: float) -> bool:
+def _near_linear(frame: _LinearFrame | None, pt: Any, tol: float) -> bool:
     """Is ``pt`` within ``tol`` of the line (a segment or ray: of the part of it that is drawn)?"""
     if frame is None:
         return False
