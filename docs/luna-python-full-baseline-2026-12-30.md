@@ -17,8 +17,24 @@ First attempt means a passing gate with zero retries. Of 19 runs that retried, 1
 - **Check subsegment usage.** Five attempts tried to use a triangle’s side method with a nonvertex, four on the geometric-mean altitude problem and one on a midsegment problem. A foot D on AB calls for `segment(A, D)`. A useful first experiment is targeted feedback on this error, followed by replay against the saved scripts.
 - **Prefer constructed points.** One triangle-proportionality script placed D and E by eye. DE was parallel to BC but both endpoints missed the sides. One cyclic quadrilateral used approximate coordinates off the circle. Another made P and O coincide and only O appeared in the SVG. A parallel-line diagram assigned identical coordinates to C and D.
 - **Angle-arm validation caught nine attempts across six runs.** Three runs recovered. Two failures ended on missing arms and one ended on an assertion. The older generalization baseline passed 119/120. Applying just the new arm check to the saved final diagrams flags 13 more, ten Simson lines and three tangent-secant diagrams. The resulting 106/120 (88.3%) is close to this run’s 32/36 (88.9%). This retrospective check does not simulate retries. The repeat count and concurrency also changed.
-- **Check assertions near zero.** Three broken-plate attempts reported a length displayed as 0.0000 differing from an expected 0.0000. The relative comparison against zero rejects any nonzero residual. Capture the unrounded residual before deciding how to change tolerance or diagnostics.
+- **Zero-distance assertions.** Three broken-plate attempts rejected numerical noise at the origin. The replay below separates the comparison issue from the generated assertions.
 - **Preserve label identity.** A same-side interior angle diagram used free text for E and F. Both were visible, but the verifier could not resolve them as points.
+
+## Broken-plate investigation
+
+In `geo-m2-t3-l2-gs-broken-plate-chord-1`, the perpendicular bisectors should meet at the circle center. The endpoints were constructed from floating-point angles. Replacing only the failing assertion with a binding for its segment and recompiling the IR gave these distances.
+
+| Repeat | Attempt | Center to intersection | Relative tolerance |
+|---:|---:|---:|---:|
+| 2 | 2 | 4.83181332e-14 | 0.005 |
+| 2 | 3 | 8.44155203e-15 | 0.000001 |
+| 3 | 1 | 3.99109042e-15 | 0.005 |
+
+[`DistanceEquals`](../geometry_diagrams/ir/checks.py) formats both values to four decimals. It compares the difference to the larger magnitude multiplied by the tolerance. Against zero, any positive distance has relative error 1. Exact coincidence fails even earlier because [segment compilation](../geometry_diagrams/ir/to_sympy.py) requires different endpoints.
+
+The last two scripts first asserted that these same points were distinct. That check scales by the largest absolute coordinate of the pair. For a displacement of 1e-15 along y, a control at (0, 0) passed distinctness and the same control at (1, 0) failed it. The verdict depends on the choice of origin.
+
+In diagnostic copies, replacing the zero-distance test with `assert_on(center, bisector.line)` for both bisectors and removing the two contradictory distinctness calls made all three scripts pass `verify_geometry_diagram`. The intersection construction remained in place. Original scores are unchanged. A general coincidence check should compare points directly, use a translation-independent scale and agree with the distinctness check.
 
 ## Visual review
 
