@@ -1508,7 +1508,7 @@ def test_triangle_collinear_raises():
 
 
 def test_polygon_collinear_raises():
-    with pytest.raises(IRCompileError, match="degenerate polygon"):
+    with pytest.raises(IRCompileError, match=r"degenerate polygon.*vertex 2 at \(1, 0\)"):
         _compile(
             PointFixed(id="A", x=0, y=0),
             PointFixed(id="B", x=1, y=0),

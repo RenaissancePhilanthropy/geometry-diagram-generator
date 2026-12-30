@@ -955,7 +955,16 @@ async def _generate_script_node(
 
     prompt = state["prompt"]
     if attempt > 0 and last_error:
-        prompt = f"{prompt}\n\nPrevious attempt failed: {last_error}\nPlease produce a corrected script."
+        # A diagnostic often refers to a variable, label or construction from
+        # the previous script. Include just that attempt, never a partial script.
+        previous = metadata.attempt_traces[-1].script if metadata.attempt_traces else None
+        if previous and len(previous) <= 8192:
+            prompt += f"\n\nPrevious failed script (reference only):\n```python\n{previous}\n```"
+        prompt += (
+            f"\n\nPrevious attempt failed: {last_error}\n"
+            "Please produce a corrected script. Preserve working geometry where possible. "
+            "Fix the construction or incorrect assumption behind a failed assertion."
+        )
         warn_text = format_warnings_for_retry(state.get("warnings") or [])
         if warn_text:
             prompt = f"{prompt}\n\n{warn_text}"

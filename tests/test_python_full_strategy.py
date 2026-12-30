@@ -147,6 +147,31 @@ draw_points(O, P, T)
 
 
 @pytest.mark.asyncio
+async def test_retry_includes_only_latest_failed_script():
+    llm = _make_mock_llm([_make_script_response(s) for s in (TYPO_SCRIPT, NO_DRAW_SCRIPT, VALID_SCRIPT)])
+    with patch("geometry_diagrams.strategies.python_full.get_chat_model", return_value=llm):
+        await PythonFullStrategy().run("a triangle", renderer=SVGRenderer())
+    calls = llm.with_structured_output.return_value.ainvoke.call_args_list
+    first, second, third = [call.args[0][-1].content for call in calls]
+    assert "Previous failed script" not in first
+    assert TYPO_SCRIPT.strip() in second
+    assert TYPO_SCRIPT.strip() not in third
+    assert NO_DRAW_SCRIPT.strip() in third
+    assert "nothing was drawn" in third
+
+
+@pytest.mark.asyncio
+async def test_retry_omits_oversize_script_instead_of_sending_a_fragment():
+    script = "# long_reference" + "x" * 8192 + NO_DRAW_SCRIPT
+    llm = _make_mock_llm([_make_script_response(script), _make_script_response(VALID_SCRIPT)])
+    with patch("geometry_diagrams.strategies.python_full.get_chat_model", return_value=llm):
+        await PythonFullStrategy().run("a triangle", renderer=SVGRenderer())
+    retry = llm.with_structured_output.return_value.ainvoke.call_args_list[-1].args[0][-1].content
+    assert "nothing was drawn" in retry
+    assert "long_reference" not in retry and "Previous failed script" not in retry
+
+
+@pytest.mark.asyncio
 async def test_generate_script_node_forces_function_calling_for_qwen37flash_only():
     """Regression test for openrouter:qwen/qwen3.7-flash: letting
     with_structured_output guess its method silently picked json_mode for a

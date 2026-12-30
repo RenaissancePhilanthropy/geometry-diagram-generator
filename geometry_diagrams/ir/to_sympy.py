@@ -1277,9 +1277,21 @@ def _compile_one(
             pts = [ref(pid) for pid in point_ids]
             result = spg.Polygon(*pts)
             if not isinstance(result, spg.Polygon) or len(result.vertices) != len(pts):
+                # Surface the local failure, including the last-first edge.
+                # Opaque ids alone don't identify the corner in a Python script.
+                detail = ""
+                for i, pt in enumerate(pts):
+                    before, after = pts[i - 1], pts[(i + 1) % len(pts)]
+                    if spg.Point.is_collinear(before, pt, after):
+                        detail = (
+                            f". Check vertex {i + 1} at ({pt.x}, {pt.y}) and its neighbors "
+                            f"({before.x}, {before.y}), ({after.x}, {after.y}). "
+                            "Use distinct corners in perimeter order with a turn at each corner."
+                        )
+                        break
                 raise IRCompileError(
                     did,
-                    f"polygon: vertices {point_ids!r} are collinear or coincident — degenerate polygon"
+                    f"polygon: vertices {point_ids!r} are collinear or coincident — degenerate polygon{detail}"
                 )
             return result
 

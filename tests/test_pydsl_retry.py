@@ -159,3 +159,16 @@ def test_public_api_function_names_auto_discovers_all_31_assert_predicates():
     assert len(asserts_module.__all__) == 31
     for name in asserts_module.__all__:
         assert name in PUBLIC_API_FUNCTION_NAMES, f"{name} missing from PUBLIC_API_FUNCTION_NAMES"
+
+
+def test_retry_hints_for_construction_and_syntax_failures():
+    assert "column zero" in build_retry_message("IndentationError: unexpected indent", " x = 1")
+    msg = "assert_distinct_points(D, alt.foot) failed: Points A and B coincide (distance=0)"
+    assert "assert_coincident_points" in build_retry_message(msg, "")
+    assert "parallel_through" in build_retry_message("Objects A and B are not parallel", "")
+    assert "secant" in build_retry_message("the line misses the circle", "")
+    msg = "Line L not tangent to circle C"
+    assert "external_tangent_points" in build_retry_message(msg, "a=circle(p,1)\nb=circle(q,2)")
+    assert build_retry_message(msg, "a=circle(p,1)") == msg
+    msg = "The variable `tri` is not defined."
+    assert "Define tri" in build_retry_message(msg, "# figure.ntri = triangle(a,b,c)\ntri.side(a,b)")

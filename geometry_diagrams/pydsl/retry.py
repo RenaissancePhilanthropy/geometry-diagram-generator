@@ -111,9 +111,34 @@ def build_retry_message(
     enable_cookbook: bool = False,
 ) -> str:
     message = str(exc_or_message)
+    if "IndentationError: unexpected indent" in message:
+        return f"{message} Start top-level statements at column zero. Keep indentation inside blocks."
+    if "assert_distinct_points(" in message and " coincide (distance=" in message:
+        return (
+            f"{message}. If these are two constructions of the same point, use "
+            "assert_coincident_points(p, q). If they must differ, fix the construction."
+        )
+    if "are not parallel" in message:
+        return f"{message}. Construct the second line with parallel_through(point, first_line)."
+    if "the line misses the circle" in message:
+        return (
+            f"{message}. For a secant, pass a line through a point strictly inside the circle. "
+            "Use distinct near= hints for the two intersections."
+        )
+    if "not tangent to" in message and len(re.findall(r"\bcircle\s*\(", script)) >= 2:
+        return (
+            f"{message}. For a common external tangent use "
+            "A, B = external_tangent_points(c1, c2) and line_through(A, B)."
+        )
     if classify_failure(exc_or_message) in ("hallucinated_api", "dangerous_call"):
         bad_name = _extract_bad_name(message)
         if bad_name:
+            # A method receiver is a missing handle, not a misspelled tool.
+            if re.search(rf"\b{re.escape(bad_name)}\s*\.", script):
+                return (
+                    f"{message} Define {bad_name} on its own line before using its methods. "
+                    "An assignment inside a comment does not run."
+                )
             suggestion = suggest_name(bad_name, _candidate_pool(features, enable_cookbook))
             if suggestion:
                 message = f"{message} — did you mean '{suggestion}'?"
