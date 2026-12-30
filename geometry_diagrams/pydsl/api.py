@@ -1047,6 +1047,27 @@ def intersection(
     return Point(id=pid, _builder=builder)
 
 
+def external_tangent_points(c1: Circle, c2: Circle, side: str = "left") -> tuple[Point, Point]:
+    """A, B = external_tangent_points(c1, c2) gives contacts for a common external tangent. Draw segment(A, B) or line_through(A, B). Side is left/right from center 1 toward center 2."""
+    if side not in ("left", "right"):
+        raise ValueError("external_tangent_points() side must be 'left' or 'right'")
+    if not isinstance(c1, Circle) or not isinstance(c2, Circle):
+        raise ValueError("external_tangent_points() requires two circles")
+    builder = get_builder()
+    builder._advance_sym()
+    r1, r2 = (float(builder._sym[c.id].radius) for c in (c1, c2))
+    dx = c2.center.x - c1.center.x
+    dy = c2.center.y - c1.center.y
+    d = math.hypot(dx, dy)
+    if d <= abs(r1 - r2):
+        raise ValueError("No unique external tangent on this side with two distinct contact points")
+    # Both radii point along the same unit normal n. The contact segment
+    # is perpendicular to n iff (center2 - center1) dot n = r1 - r2.
+    offset = math.acos((r1 - r2) / d)
+    theta = math.atan2(dy, dx) + (offset if side == "left" else -offset)
+    return point_on(c1, theta), point_on(c2, theta)
+
+
 def tangent_line(
     circle: "Circle | Ellipse | Arc | Sector",
     at: "Point | None" = None,
