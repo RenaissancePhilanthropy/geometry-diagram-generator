@@ -38,6 +38,27 @@ In diagnostic copies, replacing the zero-distance test with `assert_on(center, b
 
 After adding `assert_coincident_points`, all three scripts passed verification with that assertion in place of the zero-distance test, preserving each tolerance and removing the two contradictory calls. Rechecking all 32 stored distinctness assertions across 21 rendered diagrams from the expanded Luna and 10/3/1 baselines found no regressions. These were local replays. Whether Luna chooses the new assertion on its own remains untested.
 
+## Generation reliability follow-up
+
+The 33 failed **attempts** above include intermediate attempts on runs that eventually passed. Each saved script was replayed through the Python sandbox and SVG pipeline. Three ran unchanged. The remaining 30 ran after local edits to the scripts. This exercise checks which constructions the pipeline accepts. It does not measure whether Luna will generate those edits, whether the diagrams pass the independent scenario gates, or whether their layouts are clear.
+
+| Original failure | Attempts | What changed |
+|---|---:|---|
+| Missing drawn arms | 9 | Three copies drew the radius, five extended a triangle side to a perpendicular foot, and one replaced the center with a different direction point because the chord midpoint was already the center. The prompt now covers radii and extensions. Missing strokes still fail. |
+| Triangle subsegments | 5 | All five calls now work. Two scripts rendered unchanged. Three then needed `stack_lines` in free space because `equation_steps` requires its own canvas. |
+| Zero-distance checks | 3 | Used the point assertion described above. |
+| Unintended distinctness assertions | 3 | Two altitude feet and one intersection were intended to match known points. Used `assert_coincident_points`. Both altitude examples also needed `stack_lines`. |
+| Tangency assertions | 3 | Used `A, B = external_tangent_points(c1, c2)` for the contact points. The side is left or right looking from the first center toward the second. |
+| No intersection | 3 | Both pairs of parallel chords produced coincident bisectors. The compiler now explains why there is no unique crossing. The edited copies changed a chord endpoint. One also had contradictory assertions. The third case used a secant that missed the circle. |
+| Angle labels | 2 | The validator now accepts the original script whose direction point lay beyond a visible segment. The other script needed points on the actual transversal. |
+| Parallelism | 1 | Two named points had identical coordinates. Correcting the chord endpoint restored parallelism. |
+| Degenerate polygon | 1 | Moved a collinear corner. The error now gives the corner index and coordinates of the offending triple. |
+| Undefined name, indentation, duplicate canvas | 3 | Restored a triangle assignment swallowed by a comment, fixed indentation and tangent contacts, or used `stack_lines`, respectively. |
+
+On a retry, the generator now receives the most recent failed script when it fits within 8,192 characters, alongside the error and any warnings. Longer scripts are omitted in full. This increases retry input tokens and leaves first attempts unaffected by the retry context. The first-attempt prompt also changed independently through the API reference and construction advice.
+
+The local review gallery at `evals/results/luna-expanded-20261230/reliability/index.html` pairs each original failure with the replay SVG, script and diff. No model calls were made. Baseline scores remain unchanged.
+
 ## Visual review
 
 Reviewed all 17 rendered failures and the passing SVG flagged for overlapping label boxes. Five label-box intersections appeared across four SVGs, with none outside their viewBox. The passing exterior-angle example (repeat 3 of `geo-m2-t2-l6-a64-exterior-angle-secant-tangent-1`) also has extended lines running through adjacent circles. A panel-aware visual check would catch an issue the current gates miss. The remaining passing SVGs did not receive individual visual review.
