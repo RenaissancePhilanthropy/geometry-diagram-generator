@@ -313,10 +313,25 @@ class Triangle:
         return _polygon_perimeter([(v.x, v.y) for v in self.vertices])
 
     def side(self, p: Point, q: Point) -> "Segment":
-        vertex_ids = {v.id for v in self.vertices}
-        for name, pt in (("p", p), ("q", q)):
-            if pt.id not in vertex_ids:
-                raise ValueError(f"{pt.id!r} is not a vertex of triangle {self.id!r} ({name})")
+        """A whole side or a subsegment with both endpoints on the same side."""
+        if p.id == q.id:
+            raise ValueError("Triangle.side() needs two distinct points")
+        if not {p.id, q.id} <= {v.id for v in self.vertices}:
+            from geometry_diagrams.ir.checks import _linear_contains
+
+            # Resolve constructed points (e.g. altitude feet) only on this path.
+            self._builder._advance_sym()
+            sym = self._builder._sym
+            if sym[p.id] == sym[q.id]:
+                raise ValueError("Triangle.side() needs two distinct points")
+            if not any(
+                all(_linear_contains(edge, sym[pt.id], 1e-9) for pt in (p, q))
+                for edge in sym[self.id].sides
+            ):
+                raise ValueError(
+                    "An endpoint is not a vertex and the points do not share a triangle side. "
+                    "Use segment(p, q) for a separate segment."
+                )
         return self._builder._get_or_create_segment(p.id, q.id)
 
     def angle_at(self, v: Point) -> "AngleRef":

@@ -58,13 +58,12 @@ def test_equation_steps_sets_canvas_sized_to_number_of_lines():
 
 
 def test_equation_steps_does_not_call_canvas_twice():
-    # equation_steps() calls canvas() itself; a script that already called
-    # canvas() must get the existing "only one call allowed" error rather
-    # than silently overwriting it or crashing some other way.
-    with new_builder_context():
+    # Fail before recording any labels and suggest the canvas-safe API.
+    with new_builder_context() as builder:
         canvas(x_range=(-5, 5), y_range=(-5, 5))
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="stack_lines"):
             equation_steps(["a", "b"])
+        assert builder.build().render == []
 
 
 def test_equation_steps_rejects_empty_lines():

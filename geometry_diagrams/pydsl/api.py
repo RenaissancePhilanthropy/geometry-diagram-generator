@@ -2095,7 +2095,9 @@ def equation_steps(
     x: float = 0.0,
     y_step: float = 1.2,
 ) -> None:
-    """Stack a sequence of equation/algebra steps vertically as free-standing
+    """Creates its own canvas for equations alone. With an existing canvas use stack_lines(lines, x=..., y=...).
+
+    Stack a sequence of equation/algebra steps vertically as free-standing
     text, one line per row, top to bottom (e.g. for a worked-solution
     diagram: "3x + 5 = 20", "3x = 15", "x = 5"). Each line may use the same
     LaTeX subset as other labels — fractions, sub/superscripts, arrows
@@ -2109,6 +2111,11 @@ def equation_steps(
     A thin wrapper around stack_lines(): if you need stacked text alongside
     other geometry in a larger diagram (which must own its own single
     canvas() call), use stack_lines() directly instead."""
+    if get_builder()._canvas is not None:
+        raise ValueError(
+            "equation_steps() creates its own canvas, but canvas() was already called. "
+            "Use stack_lines(lines, x=..., y=..., y_step=...) in free space on the existing canvas."
+        )
     half_width, y_min, y_max = stack_lines(lines, x=x, y_step=y_step)
     canvas(
         x_range=(x - half_width, x + half_width),

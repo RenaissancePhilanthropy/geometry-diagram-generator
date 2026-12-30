@@ -53,6 +53,27 @@ def test_side_raises_for_non_vertex_point():
             t.side(a, outside)
 
 
+def test_side_accepts_subsegments_and_reuses_handles():
+    from geometry_diagrams.pydsl.api import altitude, segment
+
+    with new_builder_context():
+        a, b, c = point(0, 0), point(13, 0), point(4, 6)
+        t = triangle(a, b, c)
+        d = altitude(t, c).foot
+        assert t.side(a, d) == segment(d, a)
+        assert t.side(d, b) == segment(d, b)
+        m, n = a + (c - a) * 0.25, a + (c - a) * 0.75
+        assert t.side(m, n) == segment(m, n)
+
+
+@pytest.mark.parametrize("xy", [(2, 0), (0.5, 0.1), (0.5, 0.5), (0, 0)])
+def test_side_rejects_extensions_interior_chords_and_zero_length(xy):
+    with new_builder_context():
+        a, b, c = point(0, 0), point(1, 0), point(0, 1)
+        with pytest.raises(ValueError):
+            triangle(a, b, c).side(a, point(*xy))
+
+
 def test_triangle_area_for_concrete_vertices():
     with new_builder_context():
         # 3-4-5 right triangle: area = (1/2) * 3 * 4 = 6.0
