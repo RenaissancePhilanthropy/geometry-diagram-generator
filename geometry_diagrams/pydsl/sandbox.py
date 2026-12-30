@@ -164,6 +164,7 @@ class ScriptResult:
     error_type: "str | None"  # see classify_failure's return values, plus "timeout" and "sandbox_setup_error"
     retry_message: "str | None" = None
     variable_ids: dict = field(default_factory=dict)
+    repaired_script: str | None = None
 
 
 def _pump_stdout(stdout, q: "queue.Queue") -> None:
@@ -450,6 +451,7 @@ def run_script(
         return ScriptResult(
             diagram_ir=DiagramIR.model_validate(payload["diagram_ir"]),
             variable_ids=payload["variable_ids"],
+            repaired_script=payload.get("repaired_script"),
             error=None,
             error_type=None,
         )

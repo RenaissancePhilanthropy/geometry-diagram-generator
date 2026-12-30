@@ -1129,6 +1129,10 @@ async def _run_script_node(state: PythonFullPipelineState) -> dict:
         run_script, script, timeout_seconds=timeout_seconds, enable_cookbook=enable_cookbook,
         features=features,
     )
+    if result.repaired_script is not None:
+        script = result.repaired_script
+        if metadata is not None:
+            metadata.attempt_traces[-1].script = script
 
     if result.error is not None:
         # retry_message is None for ExecutionTimeoutError (sandbox.py's timeout branch never
@@ -1844,6 +1848,10 @@ class PythonFullStrategy(SubstanceStrategy):
                 f"previous_script did not run: {reason}{_disabled_feature_hint(previous_script, self.features, reason)}"
             ) from exc
         run_config = self._build_run_config(config, callbacks) or None
+        # Use the manifest's repaired names, but preserve the caller's exact
+        # line numbering when the only difference is stored-script normalization.
+        if baseline.script.strip("\n") != previous_script.strip("\n"):
+            previous_script = baseline.script
         top = {"script": previous_script, "manifest": baseline.entity_manifest, "result": baseline}
         result, _ = await self._apply_edit(
             request, top,

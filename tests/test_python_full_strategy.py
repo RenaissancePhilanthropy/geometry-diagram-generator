@@ -103,6 +103,50 @@ def _make_mock_llm(side_effects: list):
 
 
 @pytest.mark.asyncio
+async def test_reserved_tangent_name_repaired_in_one_attempt_and_editable():
+    from geometry_diagrams.facade import query_geometry_diagram
+
+    # A saved Luna tangent-to-circle failure. tan is an executor math tool.
+    script = """canvas(x_range=(-3, 5), y_range=(-3, 4), aspect=1)
+O = point(0, 0)
+P = point(4, 0)
+T = point(1, math.sqrt(3))
+circ = circle(O, 2)
+tan = line_through(P, T)
+assert_tangent(tan, circ)
+O.label("O", pos="below left")
+P.label("P", pos="right")
+T.label("T", pos="above")
+draw(circ)
+draw(tan)
+draw_points(O, P, T)
+"""
+    mock_llm = _make_mock_llm([_make_script_response(script)])
+    strategy = PythonFullStrategy()
+    with patch("geometry_diagrams.strategies.python_full.get_chat_model", return_value=mock_llm):
+        result = await strategy.run("draw a tangent", renderer=SVGRenderer(), max_attempts=1)
+    assert result.retries == 0
+    assert "tan_obj = line_through(P, T)" in result.script
+    assert "assert_tangent(tan_obj, circ)" in result.script
+    assert "tan_obj" in result.variable_ids and "tan" not in result.variable_ids
+    assert result.python_full_metadata.attempt_traces[0].script == result.script
+    assert "tan_obj" in {item["name"] for item in result.entity_manifest["named"]}
+    objects = json.loads(query_geometry_diagram(
+        None, "list_objects", diagram_ir=result.diagram_ir.model_dump(), variable_ids=result.variable_ids,
+    ))
+    assert objects["tan_obj"] == "Line"
+
+    async def edit(prompt, model, **kwargs):
+        assert "draw(tan_obj)" in prompt
+        return [{"old_string": "draw(tan_obj)", "new_string": "draw(tan_obj, thick=True)"}], 0, 0, None
+
+    with patch("geometry_diagrams.strategies.python_full.generate_search_replace", new=edit):
+        edited = await strategy.edit("thicken the tangent", result.script, renderer=SVGRenderer())
+    assert "draw(tan_obj, thick=True)" in edited.script
+    assert edited.variable_ids["tan_obj"] == result.variable_ids["tan_obj"]
+
+
+@pytest.mark.asyncio
 async def test_generate_script_node_forces_function_calling_for_qwen37flash_only():
     """Regression test for openrouter:qwen/qwen3.7-flash: letting
     with_structured_output guess its method silently picked json_mode for a

@@ -587,6 +587,16 @@ assert_distinct_points(a, b)
     assert "did you mean" not in (result.retry_message or "")
 
 
+@pytest.mark.parametrize("enabled", [False, True])
+def test_automatic_rename_uses_only_active_sandbox_tools(enabled):
+    script = "prism = point(0, 0)\nbar = point(1, 0)\nsegment = segment(prism, bar)\ndraw(segment)"
+    result = run_script(script, features={"solids"} if enabled else set(), enable_cookbook=enabled)
+    assert result.error is None
+    a, b = ("prism_obj", "bar_obj") if enabled else ("prism", "bar")
+    assert set(result.variable_ids) == {a, b, "segment_obj"}
+    assert f"segment_obj = segment({a}, {b})" in result.repaired_script
+
+
 def test_variable_ids_maps_assigned_names_to_internal_ids():
     script = """
 a = point(0, 0)

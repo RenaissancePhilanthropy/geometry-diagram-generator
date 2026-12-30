@@ -39,6 +39,7 @@ import resource
 import sys
 
 from geometry_diagrams.pydsl.builder import Builder, _current_builder
+from geometry_diagrams.pydsl.reserved_names import rename_reserved_names
 from geometry_diagrams.pydsl.retry import build_retry_message, classify_failure
 
 
@@ -192,6 +193,10 @@ def main() -> None:
         # object, a harmless no-op) for a model that ignores the prompt and
         # imports it anyway.
         executor.send_variables({"math": math})
+        # send_tools merges the enabled DSL functions with executor built-ins
+        # (including tan). Use exactly the names protected by assignment.
+        original_script = script
+        script = rename_reserved_names(script, executor.static_tools)
         executor(script)
         diagram_ir = builder.build()
         # Names bound to a container (a tuple from regular_sectors(), a list
@@ -203,7 +208,11 @@ def main() -> None:
             for name, value in executor.state.items()
             if hasattr(value, "id") and isinstance(getattr(value, "id", None), str)
         }
-        _send("ok", {"diagram_ir": diagram_ir.model_dump(), "variable_ids": variable_ids})
+        _send("ok", {
+            "diagram_ir": diagram_ir.model_dump(),
+            "variable_ids": variable_ids,
+            "repaired_script": script if script != original_script else None,
+        })
     except ExecutionTimeoutError as exc:
         _send("error", [str(exc), "timeout", None])
     except Exception as exc:  # noqa: BLE001 — must report every failure kind to the parent
