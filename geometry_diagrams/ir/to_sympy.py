@@ -602,6 +602,14 @@ def _intersection_points(obj1: Any, obj2: Any, did: str, id1: str, id2: str) -> 
     # are identical (e.g. two equal circles → Circle, not []).
     candidates = raw if isinstance(raw, list) else []
     points = [c for c in candidates if isinstance(c, spg.Point)]
+    if not points and isinstance(obj1, spg.Line) and isinstance(obj2, spg.Line):
+        overlap = all(_on_object(obj1, p) for p in obj2.points)
+        reason = "coincident within tolerance" if overlap else "parallel"
+        raise IntersectionError(
+            did,
+            f"no intersection points between {id1!r} and {id2!r}: the lines are {reason}, "
+            "so there is no unique crossing."
+        )
     return _tangent_candidates(obj1, obj2, points, did, id1, id2)
 
 

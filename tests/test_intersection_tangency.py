@@ -35,6 +35,17 @@ def _compile(*stmts):
     return compile_defs(DiagramIR(define=list(stmts)))
 
 
+@pytest.mark.parametrize(("y", "reason"), [(0, "coincident"), (2, "parallel")])
+def test_line_intersection_explains_missing_unique_point(y, reason):
+    with pytest.raises(IntersectionError, match=reason):
+        _compile(
+            PointFixed(id="A", x=0, y=0), PointFixed(id="B", x=2, y=0),
+            PointFixed(id="C", x=1, y=y), PointFixed(id="D", x=3, y=y),
+            LineThrough(id="L", p="A", q="B"), LineThrough(id="M", p="C", q="D"),
+            PointIntersection(id="P", obj1="L", obj2="M"),
+        )
+
+
 def _xy(point):
     return float(point.x.evalf()), float(point.y.evalf())
 

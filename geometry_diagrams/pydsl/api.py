@@ -990,7 +990,9 @@ def foot_of_perpendicular(point: Point, line) -> Point:
 
 
 def perpendicular_bisector(p: Point, q: Point) -> PerpendicularBisectorLine:
-    """The perpendicular bisector of segment p-q. Does not draw the
+    """Perpendicular bisector of p-q. To find a circle center, bisect two nonparallel, nondiameter chords.
+
+    Does not draw the
     segment p-q itself — draw() it separately if you want it visible."""
     builder = get_builder()
     base_id = builder._fresh_hidden_id("bisector_base")
