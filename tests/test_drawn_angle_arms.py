@@ -72,3 +72,20 @@ def test_standalone_angle_label_keeps_structural_check():
     d = _diagram()
     d.render[-1] = ir.LabelAngle(angle=ir.AngleSpec(a="P", o="T", b="O"), text="x")
     assert verify_geometry_diagram(d.model_dump())["ok"]
+
+
+@pytest.mark.parametrize("endpoint,ok", [("M", True), ("U", False)])
+def test_angle_label_accepts_direction_beyond_drawn_segment(endpoint, ok):
+    d = _diagram()
+    d.define = d.define[:6] + [ir.Segment(id="a", a="T", b="P"), ir.Segment(id="b", a="T", b=endpoint)]
+    d.render = [ir.Draw(obj="a"), ir.Draw(obj="b"),
+                ir.LabelAngle(angle=ir.AngleSpec(a="P", o="T", b="O"), text="x")]
+    assert verify_geometry_diagram(d.model_dump())["ok"] is ok
+
+
+def test_zero_arm_reports_missing_direction():
+    d = _diagram()
+    d.define.append(ir.PointFixed(id="Z", x=0, y=2))
+    d.render[-1] = ir.MarkRightAngles(angles=[ir.AngleSpec(a="P", o="T", b="Z")])
+    errors = verify_geometry_diagram(d.model_dump())["invalid_angle_triples"]
+    assert len(errors) == 1 and "coincide" in errors[0]

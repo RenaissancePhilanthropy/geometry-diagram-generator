@@ -134,3 +134,10 @@ def test_cookbook_section_documents_the_chart_axes_true_value_label_convention()
     text = build_python_full_instructions(include_cookbook=True)
     assert "PLACEMENT ONLY" in text
     assert "TRUE, unmapped data value" in text
+
+
+def test_prompt_guides_angle_support_and_point_identity():
+    text = build_python_full_instructions()
+    assert "Draw both arms" in text and "draw(segment(O, T))" in text
+    assert "draw the extension" in text
+    assert "assert_coincident_points" in text

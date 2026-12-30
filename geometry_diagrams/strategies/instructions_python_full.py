@@ -228,6 +228,10 @@ works if you prefer to write it explicitly, but it isn't required.
   To mark a reflex angle (the side over 180 degrees), use `mark_angle(ref, reflex=True)`, not a hand-drawn arc.
   `mark_right_angle(ref)` (from `t.angle_at(v)`) marks a right angle with the small square
   symbol, distinct from `mark_angle()`'s arc.
+- Draw both arms of each angle mark from the vertex in the marked directions.
+  At a tangency T draw the radius with `draw(segment(O, T))`. If a perpendicular
+  foot lies beyond a side, draw the extension from the nearest endpoint to the foot.
+  For angle labels use existing points on the intended rays, or `point_on(line, t)`.
   `fill(obj, color=..., opacity=..., holes=[shape1, shape2])` can now punch transparent
   holes in a filled shape (rings, annuli) — each hole must be a shape with an interior
   (triangle, polygon, circle, ellipse, sector).
@@ -330,6 +334,9 @@ works if you prefer to write it explicitly, but it isn't required.
   building it. Each one raises immediately with the actual computed values if the
   invariant doesn't hold, so a wrong `pick`/ratio/axis surfaces before rendering instead
   of silently producing a wrong-looking diagram.
+- For two constructions of the same point (such as an altitude foot and its
+  given position), use `assert_coincident_points`. Reserve `assert_distinct_points`
+  for positions that must differ.
 - The script is plain top-level statements — no function defs required, no return value.
 """
     base += _grouped_fragments(features)

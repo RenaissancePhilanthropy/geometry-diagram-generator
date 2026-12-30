@@ -932,7 +932,7 @@ def check_render_angles(
     ]
     structural = [(op.kind, op.angle) for op in diagram.render if isinstance(op, ir.LabelAngle)]
     errors: list[str] = []
-    if marks and require_drawn_arms and sym is not None:
+    if (marks or structural) and require_drawn_arms and sym is not None:
         strokes = list(_drawn_strokes(diagram, sym))
         tol = ANGLE_ARM_REL_TOL * _figure_extent(sym)
         names = {op.p: op.text for op in diagram.render if isinstance(op, ir.LabelPoint) and op.text}
@@ -940,16 +940,33 @@ def check_render_angles(
             for arm in (angle.a, angle.b):
                 if not _arm_drawn(strokes, sym.get(angle.o), sym.get(arm), tol):
                     vertex, end = names.get(angle.o, angle.o), names.get(arm, arm)
+                    if sym.get(angle.o) is not None and sym.get(angle.o) == sym.get(arm):
+                        errors.append(
+                            f"{kind}: {vertex!r} and {end!r} coincide. Choose a different point "
+                            "along the intended arm to define its direction."
+                        )
+                        continue
                     errors.append(
                         f"{kind}: missing drawn arm from {vertex!r} toward {end!r}. "
                         f"Draw the segment from {vertex!r} to {end!r} or a line covering it."
                     )
-    else:
-        structural.extend(marks)
+        # Like a mark, a label can use a direction point beyond the end
+        # of a visible segment. Keep the implicit-line fallback for labels.
+        implicit = None
+        for kind, angle in structural:
+            for arm in (angle.a, angle.b):
+                if _arm_drawn(strokes, sym.get(angle.o), sym.get(arm), tol):
+                    continue
+                if implicit is None:
+                    implicit = _build_linear_pairs(diagram, sym)
+                _validate_arm(arm, angle.o, kind, implicit, errors)
+        return errors
+    structural.extend(marks)
     if structural:
         pairs = _build_linear_pairs(diagram, sym)
         for kind, angle in structural:
-            _validate_triple(angle, kind, pairs, errors)
+            for arm in (angle.a, angle.b):
+                _validate_arm(arm, angle.o, kind, pairs, errors)
     return errors
 
 
@@ -1230,22 +1247,23 @@ def _near_linear(frame: _LinearFrame | None, pt: Any, tol: float) -> bool:
     return True
 
 
-def _validate_triple(
-    angle: ir.AnglePoints,
+def _validate_arm(
+    arm: str,
+    o: str,
     kind: str,
     pairs: set[frozenset],
     errors: list[str],
 ) -> None:
-    a, o, b = angle.a, angle.o, angle.b
-    hint = f" (to mark an angle at {o}, draw a segment from {o} to each leg point)"
-    if frozenset([a, o]) not in pairs:
-        errors.append(
-            f"{kind}: point {a!r} does not lie on any line/segment/ray through vertex {o!r}{hint}"
-        )
-    if frozenset([b, o]) not in pairs:
-        errors.append(
-            f"{kind}: point {b!r} does not lie on any line/segment/ray through vertex {o!r}{hint}"
-        )
+    if frozenset([arm, o]) in pairs:
+        return
+    hint = (
+        " (choose a point on each intended arm, e.g. an existing endpoint on the correct side)"
+        if kind == "label_angle"
+        else f" (to mark an angle at {o}, draw a segment from {o} to each leg point)"
+    )
+    errors.append(
+        f"{kind}: point {arm!r} does not lie on any line/segment/ray through vertex {o!r}{hint}"
+    )
 
 
 def _angle_at(a: spg.Point2D, vertex: spg.Point2D, b: spg.Point2D) -> float:
