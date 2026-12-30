@@ -831,6 +831,7 @@ After execution, the system checks:
    | Kind | Fields |
    |------|--------|
    | `distinct_points` | `a`, `b` |
+   | `coincident_points` | `a`, `b` |
    | `distinct_objects` | `a`, `b` |
    | `non_collinear` | `a`, `b`, `c` |
    | `collinear` | `points` (list) |
@@ -893,8 +894,17 @@ overrides it) for floating point comparisons.
    figures whose expected values are below 1 now get a stricter (truly
    relative) verdict; figures at or above 1 are unchanged. A zero expected (or
    measured) value has no scale, so the comparison is exact-only: a tiny
-   nonzero value never matches an expected 0. Use a different check
-   (e.g. `distinct_points`, `min_distance`) for a "zero length" claim.
+   nonzero value never matches an expected 0.
+
+   **Point coincidence.** Use `coincident_points` (Python
+   `assert_coincident_points(p, q)`) to check whether two constructions
+   produce the same point. A segment requires distinct endpoints.
+   `coincident_points` passes when the separation is at most
+   `tol * max(extent, 1e-10)`, and `distinct_points` passes above that limit.
+   The extent is the bounding-box diagonal of all compiled points. The floor
+   handles a pair separated only by roundoff. Use `tol=0` for exact equality.
+   In Python, place these assertions after the constructions so the immediate
+   check and final verification see the same extent.
 
    **Relative curve and tangency tolerances.** `contains` on a circle, ellipse,
    arc or sector accepts a point within `tol * radius` of the curve (the smaller

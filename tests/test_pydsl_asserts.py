@@ -16,7 +16,7 @@ from geometry_diagrams.pydsl.api import (
 )
 from geometry_diagrams.pydsl.asserts import (
     assert_angle_equal, assert_angle_value, assert_ccw, assert_centroid,
-    assert_circles_tangent, assert_collinear, assert_congruent_arcs,
+    assert_circles_tangent, assert_coincident_points, assert_collinear, assert_congruent_arcs,
     assert_congruent_triangles, assert_convex, assert_distance,
     assert_distinct_objects, assert_distinct_points, assert_equal_length,
     assert_equal_radius, assert_in_canvas, assert_labels_in_canvas,
@@ -32,6 +32,34 @@ from geometry_diagrams.pydsl.builder import GeometricAssertionError, new_builder
 # ---------------------------------------------------------------------------
 # assert_distinct_points
 # ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("x", [0, 1, 1000])
+def test_coincidence_at_roundoff_scale(x):
+    with new_builder_context():
+        p, q = point(x, 0), point(x, 1e-15)
+        assert_coincident_points(p, q)
+        with pytest.raises(GeometricAssertionError, match="coincide"):
+            assert_distinct_points(p, q)
+        with pytest.raises(GeometricAssertionError, match="do not coincide"):
+            assert_coincident_points(p, q, tol=0)
+
+
+def test_zero_distance_failure_shows_residual_and_suggests_point_check():
+    with new_builder_context():
+        p, q = point(0, 0), point(0, 4.83e-14)
+        with pytest.raises(GeometricAssertionError, match="e-14.*assert_coincident_points"):
+            assert_distance(segment(p, q), 0)
+
+
+def test_strict_distance_failure_distinguishes_lengths_that_round_to_one():
+    with new_builder_context():
+        p, q = point(0, 0), point(1, 0)
+        with pytest.raises(GeometricAssertionError) as error:
+            assert_distance(segment(p, q), 1.000001, tol=0)
+        actual, expected = str(error.value).split(" length ")[1].split(" ≠ expected ")
+        assert float(actual) == 1
+        assert float(expected) == 1.000001
+
 
 def test_assert_distinct_points_pass():
     with new_builder_context():

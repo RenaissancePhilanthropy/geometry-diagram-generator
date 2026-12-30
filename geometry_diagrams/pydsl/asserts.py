@@ -29,6 +29,7 @@ from geometry_diagrams.pydsl.builder import Builder, GeometricAssertionError, ge
 from geometry_diagrams.pydsl.handles import AngleRef, Point, Polygon, Triangle
 
 __all__ = [
+    "assert_coincident_points",
     "assert_distinct_points",
     "assert_distinct_objects",
     "assert_not_collinear",
@@ -109,6 +110,13 @@ def _run_assertion(builder: Builder, check: "ir.CheckBase", point_ids: list[str]
 # ---------------------------------------------------------------------------
 # Mirror predicates
 # ---------------------------------------------------------------------------
+
+def assert_coincident_points(p: Point, q: Point, *, tol: float | None = None) -> None:
+    """Check that p and q coincide within tol times the figure extent. Use this instead of assert_distance(segment(p, q), 0)."""
+    builder = get_builder()
+    check = ir.CoincidentPoints(a=p.id, b=q.id, tol=tol)
+    _run_assertion(builder, check, [p.id, q.id])
+
 
 def assert_distinct_points(p: Point, q: Point, *, tol: float | None = None) -> None:
     """Assert that points p and q are not coincident."""

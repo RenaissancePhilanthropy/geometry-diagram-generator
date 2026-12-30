@@ -372,6 +372,10 @@ def _build_check_from_call(
         p, q = ref(args[0]), ref(args[1])
         if p and q:
             return ir.DistinctPoints(a=p, b=q)
+    elif fn == "assert_coincident_points" and len(args) == 2:
+        p, q = ref(args[0]), ref(args[1])
+        if p and q:
+            return ir.CoincidentPoints(a=p, b=q)
     elif fn == "assert_distinct_objects" and len(args) == 2:
         a, b = ref(args[0]), ref(args[1])
         if a and b:

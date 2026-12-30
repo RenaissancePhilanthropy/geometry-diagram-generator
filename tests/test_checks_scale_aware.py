@@ -54,6 +54,16 @@ def test_equal_length(s):
 
 
 @pytest.mark.parametrize("s", SCALES)
+@pytest.mark.parametrize("offset", [0, 1000])
+def test_coincidence_and_distinctness_are_complements(s, offset):
+    sym = _sym({"A": (offset, 0), "B": (offset, 0.001 * s), "C": (offset, s)})
+    for tol, expected in [(None, True), (0.001, True), (1e-6, False)]:
+        args = {"a": "A", "b": "B", "tol": tol}
+        assert _run(sym, {"kind": "coincident_points", **args}) is expected
+        assert _run(sym, {"kind": "distinct_points", **args}) is not expected
+
+
+@pytest.mark.parametrize("s", SCALES)
 def test_distinct_points(s):
     sym = _sym({"A": (3 * s, 4 * s), "B": (3 * s, 4 * s * 1.0000001), "C": (3 * s * 1.2, 4 * s)})
     assert not _run(sym, {"kind": "distinct_points", "a": "A", "b": "B"})

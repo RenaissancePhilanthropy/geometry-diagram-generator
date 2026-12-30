@@ -40,9 +40,9 @@ def test_stub_does_not_include_private_helpers():
     assert "_builder" not in stub
 
 
-def test_stub_auto_discovers_all_30_assert_predicates_with_no_stub_code_change():
+def test_stub_auto_discovers_all_31_assert_predicates_with_no_stub_code_change():
     """stub.py's generate_stub() iterates pydsl.__all__ generically — it has
-    no special-casing for assert_* at all. This test proves the 30-function
+    no special-casing for assert_* at all. This test proves the 31-function
     assert_* surface added across tickets 01-04, pydsl-authoring-quality's
     ticket 01 (assert_labels_in_canvas) and curve-family-parity's five
     curved-family predicates is picked up automatically (signature +
@@ -50,7 +50,7 @@ def test_stub_auto_discovers_all_30_assert_predicates_with_no_stub_code_change()
     from geometry_diagrams.pydsl import asserts as asserts_module
     import geometry_diagrams.pydsl as pydsl_module
 
-    assert len(asserts_module.__all__) == 30
+    assert len(asserts_module.__all__) == 31
     stub = generate_stub()
     for name in asserts_module.__all__:
         assert name in pydsl_module.__all__, f"{name} missing from pydsl.__all__"

@@ -30,11 +30,13 @@ In `geo-m2-t3-l2-gs-broken-plate-chord-1`, the perpendicular bisectors should me
 | 2 | 3 | 8.44155203e-15 | 0.000001 |
 | 3 | 1 | 3.99109042e-15 | 0.005 |
 
-[`DistanceEquals`](../geometry_diagrams/ir/checks.py) formats both values to four decimals. It compares the difference to the larger magnitude multiplied by the tolerance. Against zero, any positive distance has relative error 1. Exact coincidence fails even earlier because [segment compilation](../geometry_diagrams/ir/to_sympy.py) requires different endpoints.
+[`DistanceEquals`](../geometry_diagrams/ir/checks.py) originally formatted both values to four decimals. It compares the difference to the larger magnitude multiplied by the tolerance. Against zero, any positive distance has relative error 1. Exact coincidence fails even earlier because [segment compilation](../geometry_diagrams/ir/to_sympy.py) requires different endpoints.
 
-The last two scripts first asserted that these same points were distinct. That check scales by the largest absolute coordinate of the pair. For a displacement of 1e-15 along y, a control at (0, 0) passed distinctness and the same control at (1, 0) failed it. The verdict depends on the choice of origin.
+The last two scripts first asserted that these same points were distinct. That check originally scaled by the largest absolute coordinate of the pair. For a displacement of 1e-15 along y, a control at (0, 0) passed distinctness and the same control at (1, 0) failed it. The verdict depended on the choice of origin.
 
-In diagnostic copies, replacing the zero-distance test with `assert_on(center, bisector.line)` for both bisectors and removing the two contradictory distinctness calls made all three scripts pass `verify_geometry_diagram`. The intersection construction remained in place. Original scores are unchanged. A general coincidence check should compare points directly, use a translation-independent scale and agree with the distinctness check.
+In diagnostic copies, replacing the zero-distance test with `assert_on(center, bisector.line)` for both bisectors and removing the two contradictory distinctness calls made all three scripts pass `verify_geometry_diagram`. The intersection construction remained in place. Original scores are unchanged.
+
+After adding `assert_coincident_points`, all three scripts passed verification with that assertion in place of the zero-distance test, preserving each tolerance and removing the two contradictory calls. Rechecking all 32 stored distinctness assertions across 21 rendered diagrams from the expanded Luna and 10/3/1 baselines found no regressions. These were local replays. Whether Luna chooses the new assertion on its own remains untested.
 
 ## Visual review
 

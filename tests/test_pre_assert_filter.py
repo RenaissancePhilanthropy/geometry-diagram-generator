@@ -50,9 +50,9 @@ from geometry_diagrams.ir.pre_assert_filter import (
 # Stage 1: API-name validation
 # ---------------------------------------------------------------------------
 
-def test_real_assert_names_has_30_entries():
+def test_real_assert_names_has_31_entries():
     """Sanity check against the shipped assert_* feature's actual vocabulary."""
-    assert len(REAL_ASSERT_NAMES) == 30
+    assert len(REAL_ASSERT_NAMES) == 31
     assert "assert_collinear" in REAL_ASSERT_NAMES
     assert "assert_angle_equal" in REAL_ASSERT_NAMES
     # curve-family-parity's five curved-family predicates, picked up by the

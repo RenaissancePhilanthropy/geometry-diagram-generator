@@ -392,7 +392,7 @@ def direct_ids_referenced(check: ir.Check) -> list[str]:
     for request-relevance coverage. `_find_uncovered_leaf` resolves each one
     further through `defs`."""
     match check:
-        case ir.DistinctPoints(a=a, b=b) | ir.MinDistance(a=a, b=b):
+        case ir.DistinctPoints(a=a, b=b) | ir.CoincidentPoints(a=a, b=b) | ir.MinDistance(a=a, b=b):
             return [a, b]
         case ir.DistinctObjects(a=a, b=b):
             return [a, b]

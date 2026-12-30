@@ -94,12 +94,19 @@ def _check_one(
     t = check.tol if check.tol is not None else default_tol
     try:
         match check:
-            case ir.DistinctPoints(a=a, b=b):
+            case ir.DistinctPoints(a=a, b=b) | ir.CoincidentPoints(a=a, b=b):
+                if not isinstance(sym[a], spg.Point2D) or not isinstance(sym[b], spg.Point2D):
+                    raise TypeError(f"{check.kind} requires two points")
                 d = float(sym[a].distance(sym[b]).evalf())
-                # Relative to the points' own coordinate magnitude, so the
-                # verdict does not depend on the diagram's scale.
-                ok = d > t * max(abs(v) for v in (*_xy(sym[a]), *_xy(sym[b])))
-                msg = "" if ok else f"Points {a!r} and {b!r} coincide (distance={d:.2e})"
+                # A pair alone can span only roundoff. Floor the scale, not
+                # the threshold, so tol=0 still requires exact coincidence.
+                limit = t * max(_figure_extent(sym), 1e-10)
+                coincident = d <= limit
+                ok = coincident == isinstance(check, ir.CoincidentPoints)
+                relation = "coincide" if coincident else "do not coincide"
+                msg = "" if ok else (
+                    f"Points {a!r} and {b!r} {relation} (distance={d:.2e}, limit={limit:.2e})"
+                )
 
             case ir.DistinctObjects(a=a, b=b):
                 ok = not _to_bool(sym[a] == sym[b])
@@ -175,13 +182,21 @@ def _check_one(
                 if ok:
                     msg = ""
                 else:
-                    pairs = ", ".join(f"{s}={l:.4f}" for s, l in zip(segs, lengths))
+                    pairs = ", ".join(f"{s}={l}" for s, l in zip(segs, _format_lengths(*lengths)))
                     msg = f"Lengths not equal: {pairs}"
 
             case ir.DistanceEquals(seg=seg, expected=expected):
                 length = _length_of(sym[seg], seg)
                 ok = _rel_close(length, expected, t)
-                msg = "" if ok else f"{seg!r} length {length:.4f} ≠ expected {expected:.4f}"
+                msg = ""
+                if not ok:
+                    actual, target = _format_lengths(length, expected)
+                    msg = f"{seg!r} length {actual} ≠ expected {target}"
+                    if expected == 0 and isinstance(sym[seg], spg.Segment):
+                        msg += (
+                            ". Check the endpoints directly with coincident_points "
+                            "(Python: assert_coincident_points(p, q))."
+                        )
 
             case ir.RatioEqual(s1=s1, s2=s2, s3=s3, s4=s4):
                 l1 = _length_of(sym[s1], s1)
@@ -504,6 +519,19 @@ def _check_one(
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+def _format_lengths(*values: float) -> list[str]:
+    """Keep four decimals unless they hide a nonzero length or a difference."""
+    labels = [f"{v:.4f}" for v in values]
+    distinct = len(set(values))
+    hides_nonzero = any(v != 0 and float(label) == 0 for v, label in zip(values, labels))
+    if len(set(labels)) == distinct and not hides_nonzero:
+        return labels
+    labels = [f"{v:.4e}" if v else "0" for v in values]
+    if len(set(labels)) < distinct:
+        return [f"{v:.16e}" if v else "0" for v in values]
+    return labels
+
 
 def _rel_close(a: float, b: float, tol: float) -> bool:
     """``a`` and ``b`` agree to within ``tol`` of the larger magnitude (equal

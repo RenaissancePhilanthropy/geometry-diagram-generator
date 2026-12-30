@@ -875,6 +875,12 @@ class DistinctPoints(CheckBase):
     b: PointId
 
 
+class CoincidentPoints(CheckBase):
+    kind: Literal["coincident_points"] = "coincident_points"
+    a: PointId
+    b: PointId
+
+
 class DistinctObjects(CheckBase):
     kind: Literal["distinct_objects"] = "distinct_objects"
     a: ObjId
@@ -1317,7 +1323,7 @@ class ImageOf(CheckBase):
 # completeness test in tests/test_check_kind_gating.py enumerates the union).
 Check = Annotated[
     Union[
-        DistinctPoints, DistinctObjects,
+        DistinctPoints, CoincidentPoints, DistinctObjects,
         NonCollinear, Collinear,
         Contains, NotContains,
         Parallel, NotParallel, Perpendicular,

@@ -557,6 +557,15 @@ t.side(a, outside)
     assert "did you mean" not in result.retry_message
 
 
+def test_coincidence_survives_sandbox_and_ir_round_trip():
+    from geometry_diagrams.ir import ir
+
+    result = run_script("p = point(0, 0)\nq = point(0, 0)\nassert_coincident_points(p, q)")
+    assert result.error is None
+    diagram = ir.DiagramIR.model_validate_json(result.diagram_ir.model_dump_json())
+    assert isinstance(diagram.checks[0], ir.CoincidentPoints)
+
+
 def test_geometric_assertion_error_survives_the_sandbox_boundary_correctly_classified():
     """A failing assert_* call must cross the real LocalPythonExecutor
     sandbox boundary (script -> subprocess -> InterpreterError-wrapped
