@@ -84,3 +84,34 @@ def test_half_ellipse_endpoints_follow_panel():
     end = root.find("path").get("d").split()[-2:]
     assert end == root.findall("polygon")[1].get("points").split()[-1].split(",")
     assert float(end[1]) + 20 < float(root.get("height"))
+
+
+def test_first_two_panels_share_a_row_and_last_is_centered():
+    root = ET.fromstring('''<svg width="500" height="120" viewBox="0 0 500 120">
+      <rect/><polygon points="20,10 80,10 80,90"/>
+      <text x="50" y="20" data-bbox="45,15,55,25">A</text>
+      <polygon points="220,10 280,10 280,90"/>
+      <text x="250" y="20" data-bbox="245,15,255,25">B</text>
+      <polygon points="420,10 480,10 480,90"/>
+      <text x="450" y="20" data-bbox="445,15,455,25">C</text>
+    </svg>''')
+    fit_display(root, root.find("rect"), 200)
+    a, b, c = root.findall("text")
+    assert float(a.get("y")) == float(b.get("y")) < float(c.get("y"))
+    assert float(a.get("x")) < float(b.get("x"))
+    assert float(c.get("x")) == float(root.get("width")) / 2
+
+
+def test_unsupported_shape_prevents_partial_wrap():
+    root = ET.fromstring('''<svg width="500" height="100" viewBox="0 0 500 100">
+      <rect/><polygon points="20,10 80,10 80,90"/>
+      <text x="50" y="20" data-bbox="45,15,55,25">A</text>
+      <polygon points="420,10 480,10 480,90"/>
+      <text x="450" y="20" data-bbox="445,15,455,25">B</text>
+      <g transform="translate(240 30)"><path d="M 0 0 L 40 10"/></g>
+    </svg>''')
+    before = list(map(ET.tostring, root))
+    fit_display(root, root.find("rect"), 200)
+    assert float(root.get("width")) == 200
+    assert float(root.get("height")) == 40
+    assert list(map(ET.tostring, root)) == before
