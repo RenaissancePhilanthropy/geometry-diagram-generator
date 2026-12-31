@@ -315,3 +315,21 @@ def test_regrade_reuses_geometry_but_never_verdicts(monkeypatch):
         assert len(calls) == 3  # the size-one cache evicted the original
     _regrade_record(_record(), scenario)
     assert len(calls) == 4  # no cache retained across runs
+
+
+@pytest.mark.parametrize("svg, missing", [
+    ('<svg><text data-label-text="h"/></svg>', ["A"]),
+    ('<svg data-contract="1"/>', ["A", "h"]),
+    ("<svg/>", []),
+    ("<svg", []),
+    (None, []),
+])
+def test_regrade_prefers_visible_labels_and_falls_back_to_ir(tmp_path, svg, missing):
+    path = tmp_path / "figure.svg"
+    if svg is not None:
+        path.write_text(svg)
+    rec = _record(svg_path=str(path))
+    rec["diagram_ir"]["render"].append({"kind": "draw_brace", "p1": [0, 0], "p2": [1, 0], "label": "h"})
+    new, _ = _regrade_record(rec, {**_scenario(), "required_labels": ["A", "h"], "forbidden_labels": ["A"]})
+    assert new["tikz_checks"]["required_labels"].get("missing", []) == missing
+    assert new["tikz_checks"]["forbidden_labels"]["passed"] == ("A" in missing)

@@ -809,6 +809,10 @@ def _run_structural_checks(
 
 
 def _svg_label_texts(svg: str) -> list[str]:
+    return _svg_label_metadata(svg) or []
+
+
+def _svg_label_metadata(svg: str) -> list[str] | None:
     """The source text of every label element in a rendered SVG: the
     ``data-label-text`` attribute ``to_svg.py`` stamps on each one."""
     import xml.etree.ElementTree as ET
@@ -816,8 +820,10 @@ def _svg_label_texts(svg: str) -> list[str]:
     try:
         root = ET.fromstring(svg)
     except ET.ParseError:
-        return []
-    return [el.get("data-label-text") for el in root.iter() if el.get("data-label-text") is not None]
+        return None
+    texts = [el.get("data-label-text") for el in root.iter() if el.get("data-label-text") is not None]
+    # A versioned SVG with no labels is evidence that none were rendered.
+    return texts if texts or root.get("data-contract") else None
 
 
 def _svg_label_matches(text: str, wanted: str) -> bool:

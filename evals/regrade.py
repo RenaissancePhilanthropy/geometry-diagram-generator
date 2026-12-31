@@ -213,10 +213,29 @@ def _ir_label_texts(diagram: DiagramIR) -> list[str]:
         kind = getattr(op, "kind", None)
         if kind == "label_point":
             texts.append(op.text or op.p)
+        elif kind == "draw_brace" and op.label:
+            texts.append(op.label)
         elif kind in ("label_segment", "label_angle", "label_free_text", "label_along_arc"):
             if getattr(op, "text", None):
                 texts.append(op.text)
     return texts
+
+
+def _stored_label_texts(rec: dict) -> list[str] | None:
+    """Prefer visible labels. Legacy or missing SVGs need the authored approximation."""
+    from evals.run import _svg_label_metadata
+
+    if rec.get("svg_path"):
+        try:
+            texts = _svg_label_metadata(Path(rec["svg_path"]).read_text(encoding="utf-8"))
+            if texts is not None:
+                return texts
+        except (OSError, ValueError):
+            pass
+    try:
+        return _ir_label_texts(load_stored_diagram(rec["diagram_ir"]))
+    except Exception:
+        return None
 
 
 def _recompute_label_checks(rec: dict, scenario: dict | None) -> None:
@@ -224,7 +243,7 @@ def _recompute_label_checks(rec: dict, scenario: dict | None) -> None:
     TikZ source) from the labels its stored figure draws, into ``tikz_checks`` where the runner puts
     them. Without this a record whose run never evaluated them (older SVGs have no label text), or
     whose scenario has since changed them, kept an unchecked or stale verdict."""
-    if scenario is None or rec.get("tikz_code") or not rec.get("diagram_ir"):
+    if scenario is None or rec.get("tikz_code"):
         return
     required = scenario.get("required_labels") or []
     forbidden = scenario.get("forbidden_labels") or []
@@ -232,10 +251,9 @@ def _recompute_label_checks(rec: dict, scenario: dict | None) -> None:
     for key in ("required_labels", "forbidden_labels"):
         checks.pop(key, None)
     if required or forbidden:
-        try:
-            texts = _ir_label_texts(load_stored_diagram(rec["diagram_ir"]))
-        except Exception:
-            return  # a stale figure: its label checks are left as recorded
+        texts = _stored_label_texts(rec)
+        if texts is None:
+            return  # No reliable source, keep the recorded verdict.
         from evals.run import _forbidden_label_check, _required_label_check  # lazy, as for structural
         if required:
             checks["required_labels"] = _required_label_check(texts, required)
