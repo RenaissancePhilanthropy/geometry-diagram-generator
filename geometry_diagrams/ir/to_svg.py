@@ -217,6 +217,8 @@ class _LabelPlacement:
     # hair across an axis from its point is pushed back to the point's side
     # rather than all the way across the line.
     owner_point: tuple[float, float] | None = None
+    # Original screen position before any nudge, including for centroid labels.
+    free_origin: tuple[float, float] | None = None
     nudged_by_tick: bool = False
     leader: tuple[float, float, float, float] | None = None
     # For a straight segment's label: the SVG-px segment it labels, the unit normal it is
@@ -283,9 +285,22 @@ def ir_to_svg(
         font_config = FontConfig(family=DEFAULT_FONT_FAMILY)
     token = _MEASURE_FAMILY.set(font_config.family)
     try:
-        return _ir_to_svg_impl(
-            diagram, sym, warnings, font_config, embed_fonts, debug_show_implicit,
-            validate_prism_base_label_mode(prism_base_label_mode))
+        mode = validate_prism_base_label_mode(prism_base_label_mode)
+        # Keep the usual scale whenever possible. A narrow face sometimes
+        # cannot hold the requested text at any position. Give the geometry
+        # more room without shrinking the font or changing the authored IR.
+        best_score = None
+        for factor in (1.0, 1.5, 2.0, 2.5, 3.0):
+            notes = [] if warnings is not None else None
+            svg, score = _ir_to_svg_impl(
+                diagram, sym, notes, font_config, embed_fonts, debug_show_implicit, mode, factor)
+            if best_score is None or score < best_score:
+                best_svg, best_score, best_notes = svg, score, notes
+            if not any(score):
+                break
+        if warnings is not None and best_notes:
+            warnings.extend(best_notes)
+        return best_svg
     finally:
         _MEASURE_FAMILY.reset(token)
 
@@ -298,8 +313,9 @@ def _ir_to_svg_impl(
     embed_fonts: bool = False,
     debug_show_implicit: bool = False,
     prism_base_label_mode: PrismBaseLabelMode = "center",
-) -> str:
-    """Compile a DiagramIR + resolved SymTable to an SVG string.
+    factor: float = 1.0,
+) -> tuple[str, tuple[int, int]]:
+    """Compile a DiagramIR and report remaining text collisions and displaced notes.
 
     debug_show_implicit: when True, also emit an SVG element for every def
     that a MarkSegments/MarkArcs op references but that never got its own
@@ -356,6 +372,8 @@ def _ir_to_svg_impl(
     # Keep aspect ratio; add a small pixel margin
     _MARGIN = _CANVAS_MARGIN_PX
     scale = _px_scales(geo_w, geo_h, canvas.aspect if canvas is not None else None)
+
+    scale = _Scale(scale.sx * factor, scale.sy * factor)
 
     # Wide y-axis tick labels (e.g. multi-digit numbers on a large canvas) can
     # be wider than the default margin reserves, clipping off the left edge —
@@ -660,6 +678,11 @@ def _ir_to_svg_impl(
             _separate_parallel_dimension(lp, obstacles)
     for lp in pending_labels:
         _guide_close_point(lp, obstacles)
+    polygons = (
+        [pt(v) for v in poly_verts(op.obj, stmt_by_id)]
+        for op in sorted_ops if isinstance(op, ir.Draw) and isinstance(sym.get(op.obj), spg.Polygon)
+    )
+    layout_score = _place_free_text(obstacles, polygons, retry=factor > 1)
     if base_labels:
         filled = {op.obj for op in sorted_ops if isinstance(op, ir.Fill) and op.opacity > 0}
         for base in base_labels:
@@ -695,7 +718,7 @@ def _ir_to_svg_impl(
     _grow_viewbox_to_fit_labels(svg, background, svg_w, svg_h)
 
     # --- Serialise ---
-    return ET.tostring(svg, encoding="unicode", xml_declaration=False)
+    return ET.tostring(svg, encoding="unicode", xml_declaration=False), layout_score
 
 
 # Largest growth (SVG px) applied to any ONE side to fit a label. Outer-edge
@@ -1758,6 +1781,7 @@ def _emit_svg_op(
                 x=lx, y=ly, text=label_text, color=color, anchor="middle",
                 attrs=attrs,
             )
+            lp.free_origin = (lx, ly)
             if pending_labels is not None:
                 pending_labels.append(lp)
             else:
@@ -4986,6 +5010,141 @@ def _reattach_arc_label(lp: _LabelPlacement, obs: _LabelObstacles) -> None:
             best = (key, x, y)
     if best is not None and (best[0][0] < here or (detached and best[0][0] == here)):
         lp.x, lp.y = best[1], best[2]
+
+
+def _anchor_triangle_names(
+    notes: list[_LabelPlacement], polygons: Iterator[list[tuple[float, float]]], obs: _LabelObstacles,
+) -> bool:
+    """Match a complete set of triangle names to a subdivided convex polygon.
+
+    A numbered annotation close to a diagonal can be on the wrong side of
+    it. Match the whole set by proximity, or by vertex names when supplied.
+    A partial set or ambiguous panel keeps its authored positions.
+    """
+    names = [lp for lp in notes if re.fullmatch(r"[△Δ](?:[A-Za-z]{3}|[0-9]+)", lp.text)]
+    if not names:
+        return False
+    vertices = {lp.owner_point: lp.text for lp in obs.labels if lp.owner_point is not None}
+    edges = {frozenset((seg[:2], seg[2:])) for seg in obs.segments}
+    matched = False
+    for points in polygons:
+        # Bound the assignment search to at most six names (720 permutations).
+        if not 4 <= len(points) <= 8:
+            continue
+
+        def inside(p: tuple[float, float]) -> bool:
+            turns = [(x2 - x1) * (p[1] - y1) - (y2 - y1) * (p[0] - x1)
+                     for (x1, y1), (x2, y2) in zip(points, points[1:] + points[:1])]
+            return min(turns) >= -1e-7 or max(turns) <= 1e-7
+
+        if not all(inside(p) for p in points):
+            continue  # concave or self-intersecting
+        group = [lp for lp in names if lp.free_origin and inside(lp.free_origin)]
+        if len(group) != len(points) - 2 or len({lp.text for lp in group}) != len(group):
+            continue
+        faces = [tri for tri in itertools.combinations(points, 3)
+                 if all(frozenset(edge) in edges for edge in itertools.combinations(tri, 2))]
+        if len(faces) != len(group):
+            continue
+        centers = [(sum(x for x, _ in face) / 3, sum(y for _, y in face) / 3) for face in faces]
+
+        def cost(order: tuple[int, ...]) -> float:
+            total = 0.0
+            for lp, i in zip(group, order):
+                name = lp.text[1:]
+                if not name.isdigit() and set(name) != {vertices.get(p) for p in faces[i]}:
+                    return math.inf
+                assert lp.free_origin is not None
+                total += math.dist(lp.free_origin, centers[i]) ** 2
+            return total
+
+        order = min(itertools.permutations(range(len(group))), key=cost)
+        if math.isfinite(cost(order)):
+            for lp, i in zip(group, order):
+                lp.free_origin = centers[i]
+            matched = True
+    return matched
+
+
+def _crosses_boundary(
+    origin: tuple[float, float], x: float, y: float, obs: _LabelObstacles,
+) -> bool:
+    """Would moving from the authored point to this slot leave its region?"""
+    ox, oy = origin
+    dx, dy = x - ox, y - oy
+    for ax, ay, bx, by in obs.segments:
+        sx, sy = bx - ax, by - ay
+        det = dx * sy - dy * sx
+        if abs(det) < 1e-9:
+            continue
+        t = ((ax - ox) * sy - (ay - oy) * sx) / det
+        u = ((ax - ox) * dy - (ay - oy) * dx) / det
+        # A note authored on a stroke has no preferred side.
+        if 0 < t < 1 and 0 <= u <= 1 and _point_to_segment_distance(ox, oy, ax, ay, bx, by)[0] > 1e-6:
+            return True
+    for i, (cx, cy, radius, full) in enumerate(obs.circles):
+        if not full or i in obs.approx_rings:
+            continue
+        if (math.hypot(ox - cx, oy - cy) - radius) * (math.hypot(x - cx, y - cy) - radius) < -1e-8:
+            return True
+    return False
+
+
+def _free_slot_clear(lp: _LabelPlacement, x: float, y: float, obs: _LabelObstacles) -> bool:
+    assert lp.free_origin is not None
+    box = _label_box_at(lp, x, y, lp.anchor)
+    return (
+        not _crosses_boundary(lp.free_origin, x, y, obs)
+        and _segment_slot_clear(lp, x, y, obs)
+        and not any(_bbox_gap_to_point(box, *p) < _POINT_RADIUS + 2 for p in obs.drawn_points)
+        and not any(_box_hits_segment(box, seg, shrink=-1) for seg in obs.tick_strokes)
+    )
+
+
+# A bounded search around the *original* position. A nudge can already
+# have put a label across a diagonal, in a different triangle.
+_FREE_OFFSETS = sorted(
+    ((dx, dy) for dx in range(-48, 49, 3) for dy in range(-48, 49, 3)
+     if dx * dx + dy * dy <= 48 ** 2),
+    key=lambda v: v[0] ** 2 + v[1] ** 2,
+)
+
+
+def _place_free_text(
+    obs: _LabelObstacles, polygons: Iterator[list[tuple[float, float]]], *, retry: bool,
+) -> tuple[int, int]:
+    """Repair residual free-text collisions against the final stroke and label positions."""
+    notes = [lp for lp in obs.labels if lp.free_origin is not None]
+    if not notes:
+        return 0, 0
+    triangles = _anchor_triangle_names(notes, polygons, obs)
+    if not retry and not triangles and not any(
+        _bboxes_overlap(_label_bbox(lp), _label_bbox(other))
+        for lp in notes for other in obs.labels if lp is not other
+    ):
+        return 0, 0
+
+    # Reserve clear slots first. Revisit blocked labels when an earlier
+    # neighbour vacates its slot. Never trade an overlap for a new one.
+    moving = [lp for lp in notes if not _free_slot_clear(lp, lp.x, lp.y, obs)]
+    for _ in range(2):
+        blocked = []
+        for lp in sorted(moving, key=lambda lp: -lp.width_est):
+            assert lp.free_origin is not None
+            ox, oy = lp.free_origin
+            for dx, dy in _FREE_OFFSETS:
+                if _free_slot_clear(lp, ox + dx, oy + dy, obs):
+                    lp.x, lp.y = ox + dx, oy + dy
+                    break
+            else:
+                blocked.append(lp)
+        if len(blocked) == len(moving):
+            break
+        moving = blocked
+
+    boxes = [_label_bbox(lp) for lp in obs.labels]
+    pairs = sum(_bboxes_overlap(a, b) for i, a in enumerate(boxes) for b in boxes[:i])
+    return pairs, sum(not _free_slot_clear(lp, lp.x, lp.y, obs) for lp in notes)
 
 
 def _reattach_labels(labels: list[_LabelPlacement], obs: _LabelObstacles) -> None:
