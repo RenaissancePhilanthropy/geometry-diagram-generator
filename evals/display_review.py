@@ -8,6 +8,7 @@ import itertools
 import json
 import math
 import statistics
+from html import escape
 from pathlib import Path
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
@@ -23,6 +24,56 @@ CASES = (73, 225, 226, 309, 378, 443, 492, 537, 568, 647)
 WIDTHS = (400, 500, 700)
 PLACE = svg._place_free_text
 DRAW = svg._draw_leader
+
+
+def _findings(obs):
+    """Inspect placements before serialization loses the intended note anchors."""
+    for label in obs.labels:
+        box = svg._label_bbox(label)
+        overlap = any(other is not label and svg._bboxes_overlap(box, svg._label_bbox(other))
+                      for other in obs.labels)
+        reasons = ["label overlap"] if overlap else []
+        if any(svg._box_hits_segment(box, seg) for seg in obs.segments):
+            reasons.append("stroke through text box")
+        if label.free_origin is not None and not label.leader:
+            if svg._crosses_boundary(label.free_origin, label.x, label.y, obs):
+                reasons.append("crossed boundary")
+            if not reasons and not svg._free_slot_clear(label, label.x, label.y, obs):
+                reasons.append("tight clearance")
+        if reasons:
+            yield dict(text=label.text, box=box, anchor=label.free_origin, reasons=reasons)
+
+
+def _compact(diagram, sym):
+    findings = []
+
+    def inspect(obs, polygons, *, retry):
+        score = PLACE(obs, polygons, retry=retry)
+        findings.extend(_findings(obs))
+        return score
+
+    with patch.object(svg, "_place_free_text", inspect):
+        data, _ = svg._ir_to_svg_impl(diagram, sym, factor=1.5)
+    return data, findings
+
+
+def _overlay(data, findings):
+    viewbox = ET.fromstring(data).attrib["viewBox"]
+    parts = [f'<svg class="audit" viewBox="{viewbox}" aria-label="Compact label warnings">']
+    for finding in findings:
+        l, t, r, b = finding["box"]
+        reasons = finding["reasons"]
+        color = {"tight clearance": "#2265ad", "crossed boundary": "#a85a00"}.get(
+            reasons[0], "#c21846")
+        title = escape(finding["text"] + " — " + ", ".join(reasons))
+        parts.append(f'<g stroke="{color}" fill="{color}"><title>{title}</title>')
+        if "crossed boundary" in reasons:
+            x, y = finding["anchor"]
+            parts.append(f'<line x1="{x}" y1="{y}" x2="{(l+r)/2}" y2="{(t+b)/2}" '
+                         f'stroke-dasharray="3 2"/><circle cx="{x}" cy="{y}" r="3"/>')
+        parts.append(f'<rect x="{l}" y="{t}" width="{r-l}" height="{b-t}" '
+                     'stroke-width="1.5" fill-opacity=".12"/></g>')
+    return "".join(parts) + "</svg>"
 
 
 def _leaders(obs, polygons, *, retry):
@@ -119,19 +170,26 @@ def main():
     rows = [json.loads(line) for run in RUNS for line in (run / "records.jsonl").read_text().splitlines()]
     OUTPUT.mkdir(exist_ok=True)
     stats = []
+    warnings = {}
     html = ['''<!doctype html><meta charset="utf-8"><title>Diagram layout review</title>
 <style>body{font:16px system-ui;margin:24px;color:#17324a;background:#eef2f6}
 nav{position:sticky;top:0;background:#17324a;color:white;padding:12px;z-index:1}
 article{display:grid;gap:16px;justify-content:start}section{background:white;padding:10px}
-h3{margin:4px}p{font-size:14px}img{display:block;margin:auto}button{padding:6px 12px}</style>
+h3{margin:4px}p{font-size:14px}img{display:block;margin:auto}button{padding:6px 12px}
+figure{margin:0;position:relative}.audit{position:absolute;inset:0;width:100%;height:100%}
+.hide .audit{display:none}.key{font-size:14px;margin-top:8px}</style>
 <nav>Display width　<button onclick="show(400)">400 px</button>
-<button onclick="show(500)">500 px</button> <button onclick="show(700)">700 px</button></nav>
+<button onclick="show(500)">500 px</button> <button onclick="show(700)">700 px</button>
+<label><input type="checkbox" checked onchange="document.body.classList.toggle('hide',!this.checked)">
+Show compact warnings</label>
+<div class="key">Red = overlap or stroke through box · Amber = crossed boundary · Blue = tight clearance
+· Dot = intended anchor · Hover over boxes for details</div></nav>
 <script>function show(w){document.querySelectorAll('main').forEach(m=>m.hidden=m.id!=w)}</script>''']
     pages = {w: [] for w in WIDTHS}
     for i in CASES:
         d, sym = compiled_diagram(rows[i]["diagram_ir"])
         normal = svg.ir_to_svg(d, sym)
-        compact = svg._ir_to_svg_impl(d, sym, factor=1.5)[0]
+        compact, warnings[i] = _compact(d, sym)
         with patch.object(svg, "_place_free_text", _leaders), patch.object(svg, "_draw_leader", _draw):
             leaders = svg._ir_to_svg_impl(d, sym, factor=1.5)[0]
         for width, page in pages.items():
@@ -142,9 +200,10 @@ h3{margin:4px}p{font-size:14px}img{display:block;margin:auto}button{padding:6px 
                 (OUTPUT / filename).write_text(data)
                 m = _measure(data, width)
                 stats.append(dict(case=i, width=width, mode=mode, **m))
+                overlay = _overlay(data, warnings[i]) if mode == "Compact" else ""
                 page.append(f'''<section><h3>{mode}</h3>
 <p>Median {m["font_median"]:.1f} px · {m["overlaps"]} overlaps · {m["stroke_hits"]} stroke hits</p>
-<img style="max-width:{width}px" src="{filename}" alt="Case {i} {mode}"></section>''')
+<figure><img style="max-width:{width}px" src="{filename}" alt="Case {i} {mode}">{overlay}</figure></section>''')
             page.append("</article>")
         print(i, flush=True)
     for w in WIDTHS:
@@ -157,6 +216,7 @@ h3{margin:4px}p{font-size:14px}img{display:block;margin:auto}button{padding:6px 
     for w, page in pages.items():
         html.extend([f'<main id="{w}" {"" if w == 500 else "hidden"}>', *page, "</main>"])
     (OUTPUT / "index.html").write_text("\n".join(html))
+    (OUTPUT / "compact-findings.json").write_text(json.dumps(warnings, indent=2, ensure_ascii=False))
     with (OUTPUT / "results.csv").open("w") as f:
         writer = csv.DictWriter(f, fieldnames=stats[0])
         writer.writeheader()

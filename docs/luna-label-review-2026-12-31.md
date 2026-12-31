@@ -122,3 +122,26 @@ drawings at 400, 500 and 700 px respectively, all from multi-figure
 requests. No rearranged drawing had an out-of-bounds label. Several
 requests explicitly ask for side-by-side placement. Keep the option
 unset when that arrangement must be preserved.
+
+### Inspecting compact warnings
+
+Toggle **Show compact warnings** in the display gallery and hover over a
+box for its findings. Red highlights overlapping label boxes or boxes
+crossed by a straight stroke. Amber highlights a note that crossed a
+boundary on its way from the anchor (dot) to the displayed position.
+Blue marks remaining clearance warnings. The gallery also writes
+`compact-findings.json` with all reasons per label.
+
+Of 32 flagged labels, 18 had a straight stroke through the estimated box
+(including both labels in the one overlapping pair), 11 more crossed a
+boundary without a box collision, and 3 more failed a clearance check.
+One of the 18 also crossed a boundary. Case 225 has no box collisions,
+but the hexagon's △ABC ended up in △ACD.
+
+These checks read the renderer's placements before serialization. For a
+matched triangle name the dot is its assigned face center. For other
+notes it is the authored reference point. A boundary crossing is evidence
+of possible displacement, especially in a subdivided polygon. It cannot
+establish the meaning of arbitrary free text or whether a stroke in a 3D
+projection is a meaningful boundary. All ten examples were selected for
+already needing expansion, so this sample cannot estimate false positives.
