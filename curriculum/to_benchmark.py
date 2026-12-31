@@ -5,7 +5,7 @@ to_benchmark.py — Convert curriculum eval scenarios to BenchmarkDefinition for
 Reads evals/scenarios_geometry_curriculum.yaml and emits a BenchmarkDefinition
 YAML suitable for use with benchmark/genexam/dry_run.py and benchmark/ai_judge.py.
 
-Each scenario's expected_properties are converted to rubric items using
+Expected properties and supported drawing checks become rubric items using
 natural-language formatters. Items from required_labels that are not already
 covered by label_present properties are appended as additional rubric items.
 Weights are normalised to sum to 1.0 per prompt.
@@ -182,6 +182,9 @@ def _fmt_intersects(args: list) -> str:
 
 
 PROPERTY_FORMATTERS: dict[str, callable] = {
+    "angle_value": lambda a: f"Is angle {a[0]}{a[1]}{a[2]} equal to {a[3]} degrees?",
+    "distinct_points": lambda a: f"Are {', '.join(a)} distinct points?",
+    "distance_equals": lambda a: f"Is the length of {''.join(a[0])} equal to {a[1]} units?",
     "right_angle": _fmt_right_angle,
     "collinear": _fmt_collinear,
     "equal_lengths": _fmt_equal_lengths,
@@ -235,8 +238,36 @@ PROPERTY_WEIGHTS: dict[str, float] = {
 }
 
 
-def _build_rubric(scenario: dict) -> list[dict]:
-    """Build normalised rubric items for one scenario."""
+def _drawing_questions(check: dict) -> list[str]:
+    """Translate supported structural checks into questions about visible geometry."""
+    args = check.get("args", {})
+    kind = check["type"]
+    if kind == "polygon_fans":
+        return [
+            f"In panel {i}, is polygon {''.join(names)} drawn with all diagonals from "
+            f"{names[0]} and no other diagonals?"
+            for i, names in enumerate(args["panels"], 1)
+        ]
+    if kind == "prism_projections":
+        questions = []
+        for names, shift in zip(args["panels"], ("directly upward", "diagonally")):
+            n = len(names) // 2
+            questions.append(
+                f"Is the entire prism drawn with base {''.join(names[:n])}, top {''.join(names[n:])} "
+                f"translated {shift} from the base, and hidden edges dashed?"
+            )
+        return questions
+    if kind == "polygon_drawn":
+        return [f"Are all sides of polygon {''.join(args['points'])} drawn?"]
+    if kind == "object_exists" and args["object"] == "circle":
+        center, *anchors = args["points"]
+        through = f" passing through {anchors[0]}" if anchors else ""
+        return [f"Is a circle centered at {center}{through} drawn?"]
+    return []
+
+
+def _rubric_items(scenario: dict) -> list[tuple[str, float]]:
+    """Collect questions and weights together so export metadata stays aligned."""
     raw_items: list[tuple[str, float]] = []  # (text, raw_weight)
 
     # Track labels already covered by label_present properties
@@ -256,6 +287,9 @@ def _build_rubric(scenario: dict) -> list[dict]:
         if prop_type == "label_present" and args:
             covered_labels.add(str(args[0]))
 
+    for check in scenario.get("structural_checks", []):
+        raw_items.extend((text, WEIGHT_GEOMETRIC) for text in _drawing_questions(check))
+
     # Add required_labels not already covered
     for label in scenario.get("required_labels", []):
         if label not in covered_labels:
@@ -263,9 +297,12 @@ def _build_rubric(scenario: dict) -> list[dict]:
             raw_items.append((text, WEIGHT_LABEL))
             covered_labels.add(label)
 
-    if not raw_items:
-        return []
+    return raw_items
 
+
+def _build_rubric(scenario: dict, raw_items: list[tuple[str, float]] | None = None) -> list[dict]:
+    if raw_items is None:
+        raw_items = _rubric_items(scenario)
     total_raw = sum(w for _, w in raw_items)
     scenario_id = scenario["id"]
     rubric = []
@@ -285,16 +322,9 @@ def build_benchmark_definition(scenarios: list[dict], benchmark_id: str) -> dict
     """Convert a list of curriculum scenarios to a BenchmarkDefinition dict."""
     prompts = []
     for scenario in scenarios:
-        rubric = _build_rubric(scenario)
-
-        # Compute raw_weights for metadata
-        raw_weights: list[float] = []
-        for prop in scenario.get("expected_properties", []):
-            raw_weights.append(PROPERTY_WEIGHTS.get(prop["type"], WEIGHT_GEOMETRIC))
-        covered = {str(p["args"][0]) for p in scenario.get("expected_properties", []) if p["type"] == "label_present" and p["args"]}
-        for label in scenario.get("required_labels", []):
-            if label not in covered:
-                raw_weights.append(WEIGHT_LABEL)
+        items = _rubric_items(scenario)
+        rubric = _build_rubric(scenario, items)
+        raw_weights = [weight for _, weight in items]
 
         metadata = {
             "source": "curriculum",

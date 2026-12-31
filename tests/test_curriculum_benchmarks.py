@@ -149,3 +149,19 @@ def test_bad_panel_specs_fail_at_load(kind, panels):
         _validate_scenarios([dict(id="bad", tier=1, prompt="draw", structural_checks=[
             dict(name="panels", type=kind, args={"panels": panels})
         ])], strict=True)
+
+
+def test_exported_rubrics_keep_geometry_and_matching_weights(scenarios):
+    from curriculum.to_benchmark import build_benchmark_definition
+
+    exported = build_benchmark_definition(list(scenarios.values()), "curriculum")
+    questions = {}
+    for prompt in exported["prompts"]:
+        rubric = prompt["rubric"]
+        weights = prompt["metadata"]["raw_weights"]
+        assert [q["weight"] for q in rubric] == [round(w / sum(weights), 4) for w in weights]
+        questions[prompt["id"]] = [q["text"] for q in rubric]
+    assert any("circle centered at B" in q for q in questions[SSA])
+    assert any("BC1" in q and "6 units" in q for q in questions[SSA])
+    assert sum("diagonals" in q for q in questions[FANS]) == 3
+    assert sum("prism" in q for q in questions[PRISMS]) == 2
