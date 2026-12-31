@@ -716,6 +716,39 @@ scores. The intrinsic SVG dimensions may grow. Read the returned viewBox
 when sizing the display. Neither the canvas in the IR nor the text changes.
 Placement is best effort when space is insufficient.
 
+### Fitting a display width
+
+Set `GeometryConfig(renderer="svg", display_width_px=500)` or pass
+`display_width_px` to a render or edit call. The direct SVG renderer also
+accepts the option on `SVGRenderer` and `ir_to_svg`. Use a positive integer
+in CSS pixels. Omit it to preserve the original layout and intrinsic size.
+TikZ ignores the option.
+
+This option permits the renderer to rearrange labelled panels. Use it for
+independent examples where the left-to-right order can continue on another
+row. Leave it off when the request requires a particular arrangement or
+the spatial relationship between separate objects matters. The renderer
+infers panels from blank columns in the final drawing and cannot infer
+the intent of a comparison.
+
+When the drawing exceeds the requested width, the renderer looks for
+groups of labelled polygons or segments separated by at least 24 SVG
+units and at least 1/30 of the canvas width. It wraps qualifying groups
+in reading order. It preserves the scale across panels, moves the label
+boxes and geometry together, and leaves the stored IR intact. It skips
+wrapping for unsupported elements such as transformed geometry or math
+glyph groups. Any remaining excess width is handled by shrinking the
+intrinsic width and height proportionally. A figure already within the
+limit is unchanged.
+
+Height is unconstrained. To avoid further shrinking the text, display
+the returned SVG at its intrinsic size with `max-width: 100%; height: auto`
+and allow vertical scrolling. Coordinates and `data-bbox` are in viewBox
+units. Multiply by the displayed width divided by the viewBox width to
+convert lengths to CSS pixels when displaying at the natural aspect ratio.
+
+### Reading label positions
+
 A label's position is the label element's own coordinates (`x`/`y` on a `<text>`).
 For `data-role="label-segment"` that is the label's own placement, not the
 segment's midpoint: compare it with the segment's `data-endpoints` coordinates

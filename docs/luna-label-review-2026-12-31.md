@@ -69,3 +69,56 @@ the drawing preserves text size in SVG units, but a viewer that fits the
 entire width into a small panel can make the text look smaller. The local
 gallery at `evals/results/luna-short-20261231/free-text/index.html` shows
 each original and its re-render. Open an image full screen to inspect it.
+
+## Display width experiment
+
+The ten outputs wider than 730 px represent three requests, with seven
+repeats or variants of the polygon request. Treat this as a targeted
+regression set. The results do not estimate general visual quality.
+
+Run `python -m evals.display_review` with the saved holdout and short runs
+in `evals/results`. It writes an HTML gallery and `results.csv` under
+`luna-short-20261231/display-size/`. No model or renderer service is used.
+The gallery uses intrinsic size up to the selected width. Each cell below
+shows the median of the ten per-diagram median font sizes in CSS pixels,
+followed by the median displayed height in pixels.
+
+| Layout | 400 px | 500 px | 700 px |
+| --- | ---: | ---: | ---: |
+| Current automatic expansion | 5.3 / 175 | 6.6 / 219 | 9.2 / 306 |
+| Compact at 1.5× (730 px) | 7.7 / 179 | 9.6 / 224 | 13.4 / 314 |
+| Compact with leaders | 7.7 / 179 | 9.6 / 224 | 13.4 / 314 |
+| Wrap panels | 14 / 855 | 14 / 879 | 14 / 631 |
+
+These counts are per width. Uniform display scaling preserves intersections.
+
+| Layout | Overlapping label pairs | Labels crossed by straight strokes | Added leaders | Correct triangle associations |
+| --- | ---: | ---: | ---: | ---: |
+| Current | 0 | 0 | 0 | 63/63 |
+| Compact | 1 | 18 | 0 | 38/63 |
+| Compact with leaders | 0 | 0 | 32 | 63/63 |
+| Wrap panels | 0 | 0 | 0 | 63/63 |
+
+For these ten drawings both compact variants start at the 730 px step.
+The experimental leader pass tries nearby clear slots for blocked notes
+and links displaced text to its original anchor with a dashed stroke.
+The stroke metric checks label boxes against straight lines and polygon
+edges with half a pixel of tolerance. It excludes the new guides and
+curves. The association metric checks each full triangle label box or
+the anchor end of its guide against the expected face. It does not judge
+whether a person can follow a guide easily or infer a dimension's owner.
+For example, the 3 in case 309 still sits far from the solid.
+
+Wrapping works well when vertical scrolling is acceptable. At 500 px,
+nine of ten diagrams reach a median 14 px. Case 443 has dots across
+the width and a point leader, so it keeps its layout and scales down to
+a median 7.3 px. Case 73 needs 1,271 px of height. If vertical space is
+tight at 700 px, the leader prototype is worth a separate readability
+review. Only wrapping ships as an option in the renderer.
+
+A separate check applied the fitting pass to all 682 saved SVGs, using
+the twelve updated files where available. It rearranged 26, 13 and 11
+drawings at 400, 500 and 700 px respectively, all from multi-figure
+requests. No rearranged drawing had an out-of-bounds label. Several
+requests explicitly ask for side-by-side placement. Keep the option
+unset when that arrangement must be preserved.
