@@ -118,7 +118,7 @@ should use canonical names (see Section 1a).
 
 ## Section 3: Keeping by design — tautological `point_on_segment`
 
-13 properties assert that a point is an endpoint of a segment
+10 properties assert that a point is an endpoint of a segment
 (e.g. `point_on_segment(C, C, D)`). These are trivially true for our pipeline,
 but are kept intentionally: they provide meaningful signal when evaluating
 other generators (diffusion models, etc.) that may not reliably place endpoints
@@ -136,7 +136,20 @@ on their own segments. This is consistent with GenExam rubric items like
 | `geo-m1-t1-l3-a35-auxiliary-lines-grid-1` | 3 | `AK_segment_auxiliary` | `[K, A, K]` |
 | `geo-m1-t4-l1-isosceles-trapezoid-symmetry-1` | 1 | `M_on_line_MN` | `[M, M, N]` |
 | `geo-m1-t4-l1-isosceles-trapezoid-symmetry-1` | 1 | `N_on_line_MN` | `[N, M, N]` |
-| `geo-m2-t2-l3-a32-polygon-diagonals-1` | 2 | `diagonal_AC_quad` | `[A, A, C]` |
-| `geo-m2-t2-l3-a32-polygon-diagonals-1` | 2 | `diagonal_AC_pent` | `[A, A, C]` |
-| `geo-m2-t2-l3-a32-polygon-diagonals-1` | 2 | `diagonal_AD_pent` | `[A, A, D]` |
 | `geo-m2-t3-l3-a4-proving-parallelogram-from-sides-1` | 2 | `diagonal_AC_drawn` | `[A, A, C]` |
+
+## December 2026 corrections and local regrade
+
+The SSA prompt now asks for radius 6. With AB = 8 and ∠A = 40°, the perpendicular distance from B to the other ray is about 5.14. A radius strictly between that distance and 8 gives two positive crossings. The checks enforce both lengths BC, AB, both angles, collinearity, distinct crossings, the drawn circle and both triangle outlines. The old radius-5 prompt cannot be scored as a run of the new prompt.
+
+Two drawing checks use the actual point labels in horizontally separated panels. Each list in `panels` gives one panel's labels from left to right across the page. Within each list, `polygon_fans` takes vertices in perimeter order starting at the fan apex. It checks the boundary and all vertex pairs for missing or extra diagonals. For `prism_projections`, list the base in perimeter order followed by the matching top vertices. The first prism must translate vertically upward, the second diagonally. Each needs its edges and at least one dashed edge. These checks require stored IR. They do not assess typography, the angle-sum captions, lateral face text or exactly which edges are hidden.
+
+Regraded the 12 unchanged multi-panel records in memory using `evals.regrade._regrade_record`. Original files and published raw scores remain unchanged.
+
+| Prompt | Expanded Luna before → after | Repeat before → after |
+|---|---:|---:|
+| Polygon diagonals | 0/3 → 3/3 | 0/3 → 3/3 |
+| Right and oblique triangular prisms | 0/3 → 3/3 | 1/3 → 1/3 |
+| All unchanged prompts, excluding SSA | 231/252 → 237/252 | 228/252 → 231/252 |
+
+In the repeat, prism 1 omitted dashed edges, prism 2 renamed the second base and prism 3 correctly reused ABC. The original sole pass was prism 2. The corrected sole pass is prism 3.

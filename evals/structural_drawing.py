@@ -1053,3 +1053,4 @@ def _eval_tangent_to_drawn_circle(args: dict, diagram_ir: dict | None, tikz_code
 # The drawn-line checks build on the names above, so they are imported last; either module can be
 # the first one imported (check_types, structural_drawing, structural_lines) without a cycle error.
 import evals.structural_lines  # noqa: E402,F401
+import evals.structural_panels  # noqa: E402,F401

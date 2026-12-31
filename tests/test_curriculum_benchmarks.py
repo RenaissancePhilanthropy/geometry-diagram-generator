@@ -11,6 +11,8 @@ from evals.scenarios import _validate_scenarios
 from evals.sympy_checks import _validate_properties_sympy
 
 ROOT = Path(__file__).resolve().parents[1]
+FANS = "geo-m2-t2-l3-a32-polygon-diagonals-1"
+PRISMS = "geo-m4-t2-l1-a13-right-oblique-prisms-1"
 SSA = "geo-m1-t4-l2-ssa-ambiguity-1"
 
 
@@ -18,7 +20,7 @@ SSA = "geo-m1-t4-l2-ssa-ambiguity-1"
 def scenarios():
     rows = yaml.safe_load((ROOT / "evals/scenarios_geometry_curriculum.yaml").read_text())
     copies = {s["id"]: s for s in json.loads((ROOT / "curriculum/student_queries.json").read_text())}
-    cases = [r for r in rows if r["id"] in {SSA}]
+    cases = [r for r in rows if r["id"] in {SSA, FANS, PRISMS}]
     for case in cases:
         for key in ("prompt", "required_labels", "expected_properties", "structural_checks"):
             assert copies[case["id"]][key] == case[key]
@@ -69,3 +71,81 @@ def test_ssa_two_actual_crossings(scenarios):
     assert "different_intersections" in grade_ssa(case, dict(p, C1=p["C2"]))
     x, y = p["C1"]
     assert "same_ray_from_A" in grade_ssa(case, dict(p, C1=(x, -y)))
+
+
+def labeled_drawing(points, edges):
+    d = drawing(points, edges)
+    # No ordering or id assumptions. Every panel has a point labeled A.
+    d["render"].extend(dict(kind="label_point", p=pid, text=pid[-1]) for pid in reversed(points))
+    return d
+
+
+def test_side_by_side_fans_check_the_actual_diagonals(scenarios):
+    points, edges, diagonals = {}, [], []
+    for k, names in enumerate(("ABCD", "ABCDE", "ABCDEF")):
+        ids = [f"p{k}{name}" for name in names]
+        for j, pid in enumerate(ids):
+            theta = math.tau * j / len(ids)
+            points[pid] = (3 * k + math.cos(theta), math.sin(theta))
+        edges.extend(zip(ids, ids[1:] + ids[:1]))
+        diagonals.extend((ids[0], pid) for pid in ids[2:-1])
+
+    def grade(spans):
+        return failures(scenarios[FANS], points, labeled_drawing(points, edges + spans))
+
+    assert not grade(diagonals)
+    for edge in diagonals:
+        assert grade([d for d in diagonals if d != edge]) == {"polygon_fans"}
+    assert grade(diagonals + [("p1B", "p1D")]) == {"polygon_fans"}
+
+
+def prism_drawing(right_dx=0, oblique_dx=1, skew=0):
+    points, edges = {}, []
+    for k, (top, shift) in enumerate([("DEF", right_dx), ("GHI", oblique_dx)]):
+        base_ids = [f"p{k}{name}" for name in "ABC"]
+        top_ids = [f"p{k}{name}" for name in top]
+        for j, (x, y) in enumerate([(0, 0), (2, 0.4), (1, 1.5)]):
+            points[base_ids[j]] = (x + 5 * k, y)
+            points[top_ids[j]] = (x + 5 * k + shift, y + 3 + (skew if j == 2 else 0))
+        for face in (base_ids, top_ids):
+            edges.extend(zip(face, face[1:] + face[:1]))
+        edges.extend(zip(base_ids, top_ids))
+    d = labeled_drawing(points, edges)
+    for i in (0, 9):
+        d["render"][i]["style"] = "dashed"
+    return d
+
+
+def test_prism_panels_require_labels_in_each_panel_and_actual_edges(scenarios):
+    def grade(d):
+        return failures(scenarios[PRISMS], {}, d)
+
+    # A sloping AB is fine. The projected lateral edges themselves must be vertical.
+    assert not grade(prism_drawing())
+    for d in (prism_drawing(right_dx=1), prism_drawing(oblique_dx=0), prism_drawing(skew=1)):
+        assert grade(d) == {"prism_projections"}
+    d = prism_drawing()
+    for stmt in d["define"]:
+        if stmt["id"] in ("p0C", "p0F"):
+            stmt["y"] -= 1.3
+    assert grade(d) == {"prism_projections"}
+    d = prism_drawing()
+    d["render"][9].pop("style")
+    assert grade(d) == {"prism_projections"}
+    d = prism_drawing()
+    del d["render"][7]
+    assert grade(d) == {"prism_projections"}
+    d = prism_drawing()
+    next(op for op in d["render"] if op.get("p") == "p1A")["text"] = "J"
+    assert grade(d) == {"prism_projections"}
+
+
+@pytest.mark.parametrize("kind,panels", [
+    ("polygon_fans", [["A", "B", "A"], ["A", "B", "C"]]),
+    ("prism_projections", [["A", "B", "C"], ["A", "B", "C"]]),
+])
+def test_bad_panel_specs_fail_at_load(kind, panels):
+    with pytest.raises(ValueError, match="panel"):
+        _validate_scenarios([dict(id="bad", tier=1, prompt="draw", structural_checks=[
+            dict(name="panels", type=kind, args={"panels": panels})
+        ])], strict=True)

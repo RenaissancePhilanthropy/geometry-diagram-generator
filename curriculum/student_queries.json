@@ -9112,36 +9112,38 @@
       "interior-angle-sum"
     ],
     "prompt": "Draw three polygons side by side: a quadrilateral ABCD, a pentagon ABCDE, and a hexagon ABCDEF. In each one, draw all diagonals from vertex A only \u2014 this divides each polygon into triangles. Label the triangles in each polygon. Under each polygon write the number of triangles formed and multiply by 180 degrees to show the interior angle sum formula 180(n-2).",
-    "expected_properties": [
+    "expected_properties": [],
+    "structural_checks": [
       {
-        "name": "diagonal_AC_quad",
-        "type": "point_on_segment",
-        "args": [
-          "A",
-          "A",
-          "C"
-        ]
-      },
-      {
-        "name": "diagonal_AC_pent",
-        "type": "point_on_segment",
-        "args": [
-          "A",
-          "A",
-          "C"
-        ]
-      },
-      {
-        "name": "diagonal_AD_pent",
-        "type": "point_on_segment",
-        "args": [
-          "A",
-          "A",
-          "D"
-        ]
+        "name": "polygon_fans",
+        "type": "polygon_fans",
+        "args": {
+          "panels": [
+            [
+              "A",
+              "B",
+              "C",
+              "D"
+            ],
+            [
+              "A",
+              "B",
+              "C",
+              "D",
+              "E"
+            ],
+            [
+              "A",
+              "B",
+              "C",
+              "D",
+              "E",
+              "F"
+            ]
+          ]
+        }
       }
     ],
-    "structural_checks": [],
     "required_labels": [
       "A",
       "B",
@@ -16016,83 +16018,33 @@
       "translation"
     ],
     "prompt": "On isometric dot paper, draw two triangular prisms side by side. The first one should be a right triangular prism where triangle ABC is the base and the lateral edges go straight up vertically to points D, E, F directly above A, B, C. The second one should be an oblique triangular prism where triangle ABC is the base but the top triangle GHI is shifted diagonally so the lateral edges are slanted. Label all vertices on both prisms and mark the lateral faces. Use dashed lines for hidden edges.",
-    "expected_properties": [
+    "expected_properties": [],
+    "structural_checks": [
       {
-        "name": "label_present_A",
-        "type": "label_present",
-        "args": [
-          "A"
-        ]
-      },
-      {
-        "name": "label_present_B",
-        "type": "label_present",
-        "args": [
-          "B"
-        ]
-      },
-      {
-        "name": "label_present_C",
-        "type": "label_present",
-        "args": [
-          "C"
-        ]
-      },
-      {
-        "name": "label_present_D",
-        "type": "label_present",
-        "args": [
-          "D"
-        ]
-      },
-      {
-        "name": "label_present_E",
-        "type": "label_present",
-        "args": [
-          "E"
-        ]
-      },
-      {
-        "name": "label_present_F",
-        "type": "label_present",
-        "args": [
-          "F"
-        ]
-      },
-      {
-        "name": "right_prism_vertical_edges",
-        "type": "perpendicular",
-        "args": [
-          [
-            "A",
-            "D"
-          ],
-          [
-            "A",
-            "B"
+        "name": "prism_projections",
+        "type": "prism_projections",
+        "args": {
+          "panels": [
+            [
+              "A",
+              "B",
+              "C",
+              "D",
+              "E",
+              "F"
+            ],
+            [
+              "A",
+              "B",
+              "C",
+              "G",
+              "H",
+              "I"
+            ]
           ]
-        ]
-      },
-      {
-        "name": "equal_lateral_edges_right",
-        "type": "equal_lengths",
-        "args": [
-          [
-            "A",
-            "D"
-          ],
-          [
-            "B",
-            "E"
-          ],
-          [
-            "C",
-            "F"
-          ]
-        ]
+        }
       }
     ],
-    "structural_checks": [],
     "required_labels": [
       "A",
       "B",

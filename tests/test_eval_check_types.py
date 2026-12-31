@@ -32,7 +32,7 @@ def test_every_registered_type_is_complete():
         # the drawing-reading checks (evals/structural_drawing.py)
         "dashed", "shaded", "concentric_circles", "line_name", "mark_group", "polygon_drawn",
         "object_exists", "length_ratios", "object_count",
-        "on_drawn_circle", "tangent_to_drawn_circle",
+        "on_drawn_circle", "tangent_to_drawn_circle", "polygon_fans", "prism_projections",
         # the drawn-line checks (evals/structural_lines.py)
         "drawn_lines", "lines_parallel", "lines_perpendicular", "lines_crossed_by", "line_direction",
         "lines_marked", "right_angle_marked",

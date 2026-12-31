@@ -627,7 +627,7 @@ Properties: `parallel(['D', 'E'], ['B', 'C'])`, `point_on_line(A, D, E)`, `angle
 > Draw three polygons side by side: a quadrilateral ABCD, a pentagon ABCDE, and a hexagon ABCDEF. In each one, draw all diagonals from vertex A only — this divides each polygon into triangles. Label the triangles in each polygon. Under each polygon write the number of triangles formed and multiply by 180 degrees to show the interior angle sum formula 180(n-2).
 
 Labels: A, B, C, D, E, F
-Properties: `point_on_segment(A, A, C)`, `point_on_segment(A, A, C)`, `point_on_segment(A, A, D)`
+Drawing checks: `polygon_fans`
 
 **geo-m2-t2-l3-a33-exterior-angles-polygon-1** `exterior-angles, polygon, 360-degrees`
 
@@ -1047,7 +1047,7 @@ Properties: `label_present(r)`, `label_present(h)`, `label_present(s)`, `equal_l
 > On isometric dot paper, draw two triangular prisms side by side. The first one should be a right triangular prism where triangle ABC is the base and the lateral edges go straight up vertically to points D, E, F directly above A, B, C. The second one should be an oblique triangular prism where triangle ABC is the base but the top triangle GHI is shifted diagonally so the lateral edges are slanted. Label all vertices on both prisms and mark the lateral faces. Use dashed lines for hidden edges.
 
 Labels: A, B, C, D, E, F, G, H, I
-Properties: `label_present(A)`, `label_present(B)`, `label_present(C)`, `label_present(D)`, `label_present(E)`, `label_present(F)`, `perpendicular(['A', 'D'], ['A', 'B'])`, `equal_lengths(['A', 'D'], ['B', 'E'], ['C', 'F'])`
+Drawing checks: `prism_projections`
 
 **geo-m4-t2-l1-a13-right-oblique-prisms-2** `isometric, prism, rectangular, oblique, right-prism`
 

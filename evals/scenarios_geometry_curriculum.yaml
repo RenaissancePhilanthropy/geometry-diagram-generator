@@ -6536,26 +6536,27 @@
   prompt: 'Draw three polygons side by side: a quadrilateral ABCD, a pentagon ABCDE, and a hexagon ABCDEF. In each one, draw
     all diagonals from vertex A only — this divides each polygon into triangles. Label the triangles in each polygon. Under
     each polygon write the number of triangles formed and multiply by 180 degrees to show the interior angle sum formula 180(n-2).'
-  expected_properties:
-  - name: diagonal_AC_quad
-    type: point_on_segment
+  expected_properties: []
+  structural_checks:
+  - name: polygon_fans
+    type: polygon_fans
     args:
-    - A
-    - A
-    - C
-  - name: diagonal_AC_pent
-    type: point_on_segment
-    args:
-    - A
-    - A
-    - C
-  - name: diagonal_AD_pent
-    type: point_on_segment
-    args:
-    - A
-    - A
-    - D
-  structural_checks: []
+      panels:
+      - - A
+        - B
+        - C
+        - D
+      - - A
+        - B
+        - C
+        - D
+        - E
+      - - A
+        - B
+        - C
+        - D
+        - E
+        - F
   required_labels:
   - A
   - B
@@ -11294,48 +11295,24 @@
     C. The second one should be an oblique triangular prism where triangle ABC is the base but the top triangle GHI is shifted
     diagonally so the lateral edges are slanted. Label all vertices on both prisms and mark the lateral faces. Use dashed
     lines for hidden edges.
-  expected_properties:
-  - name: label_present_A
-    type: label_present
+  expected_properties: []
+  structural_checks:
+  - name: prism_projections
+    type: prism_projections
     args:
-    - A
-  - name: label_present_B
-    type: label_present
-    args:
-    - B
-  - name: label_present_C
-    type: label_present
-    args:
-    - C
-  - name: label_present_D
-    type: label_present
-    args:
-    - D
-  - name: label_present_E
-    type: label_present
-    args:
-    - E
-  - name: label_present_F
-    type: label_present
-    args:
-    - F
-  - name: right_prism_vertical_edges
-    type: perpendicular
-    args:
-    - - A
-      - D
-    - - A
-      - B
-  - name: equal_lateral_edges_right
-    type: equal_lengths
-    args:
-    - - A
-      - D
-    - - B
-      - E
-    - - C
-      - F
-  structural_checks: []
+      panels:
+      - - A
+        - B
+        - C
+        - D
+        - E
+        - F
+      - - A
+        - B
+        - C
+        - G
+        - H
+        - I
   required_labels:
   - A
   - B
