@@ -1,4 +1,6 @@
-"""Angle labels read by POSITION: ``angle_label_position``, ``angle_labels_related``,
+"""Angle labels read by POSITION: ``angle_label_in_wedge`` tests the direction
+of a label inside a named minor angle, even at a segment endpoint.
+The crossing-based checks below are ``angle_label_position``, ``angle_labels_related``,
 ``angle_labels_marked`` and ``angle_label_measure``.
 
 They build on the drawn-line vocabulary of ``structural_lines`` (runs, crossings, selectors)
@@ -37,7 +39,9 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from evals.check_types import register_structural_type
-from evals.structural_drawing import ANGLE_TOLERANCE_DEG, DrawingView, _arc_count
+from evals.structural_drawing import (
+    ANGLE_TOLERANCE_DEG, DrawingView, _arc_count, _non_empty_names, _unknown,
+)
 from evals.structural_lines import (
     Run,
     _cross,
@@ -276,6 +280,39 @@ def _on_a_line(fig: Angles, lab: Label, v: Point) -> dict | None:
 # ---------------------------------------------------------------------------
 # Evaluators
 # ---------------------------------------------------------------------------
+
+def _validate_wedge(args: dict, where: str) -> None:
+    _label_text(args.get("label"), where, "angle_label_in_wedge")
+    _non_empty_names(args, where, "angle_label_in_wedge", 3)
+    if set(args) != {"label", "points"} or len(args["points"]) != 3 or len(set(args["points"])) != 3:
+        raise ValueError(f"{where}: angle_label_in_wedge needs a label and three distinct points [A, O, B]")
+
+
+@register_structural_type("angle_label_in_wedge", validate_args=_validate_wedge, name_keys=("points",))
+@_evaluator
+def _eval_wedge(args: dict, view: DrawingView) -> dict:
+    """Test a label's direction inside the minor angle AOB, including at segment ends."""
+    points = [view.point(name) for name in args["points"]]
+    if None in points:
+        return _unknown(args["points"], points)
+    a, o, b = points
+    lab, err = _find_label(angles(view), args["label"])
+    if err:
+        return err
+    if lab.vertex is not None:
+        if lab.degenerate or math.dist(lab.vertex, o) > view.tolerance:
+            return _fail(f"angle label {lab.text!r} has a degenerate angle or the wrong vertex")
+    elif math.dist(lab.pos, o) > LABEL_REACH_FRACTION * view.scale:
+        return _fail(f"label {lab.text!r} is too far from the vertex")
+    u, v, probe = _unit(o, a), _unit(o, b), _unit(o, lab.pos)
+    if None in (u, v, probe) or abs(_cross(u, v)) < 1e-9:
+        return _fail("degenerate wedge or label at vertex")
+    # Both turns must have the same orientation as the turn from OA to OB.
+    turn = _cross(u, v)
+    if turn * _cross(u, probe) > 0 and turn * _cross(probe, v) > 0:
+        return _ok()
+    return _fail(f"label {lab.text!r} is outside the requested angle")
+
 
 def _eval_position(args: dict, view: DrawingView) -> dict:
     fig = angles(view)

@@ -259,6 +259,10 @@ def _drawing_questions(check: dict) -> list[str]:
         return questions
     if kind == "polygon_drawn":
         return [f"Are all sides of polygon {''.join(args['points'])} drawn?"]
+    if kind == "object_exists" and args["object"] == "segment":
+        return [f"Is segment {''.join(args['points'])} drawn?"]
+    if kind == "angle_label_in_wedge":
+        return [f"Is {args['label']} inside angle {''.join(args['points'])}?"]
     if kind == "object_exists" and args["object"] == "circle":
         center, *anchors = args["points"]
         through = f" passing through {anchors[0]}" if anchors else ""

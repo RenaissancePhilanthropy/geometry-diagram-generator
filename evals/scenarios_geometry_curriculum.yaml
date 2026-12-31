@@ -664,53 +664,167 @@
   - angle-sum
   - conjecture
   - protractor
-  prompt: 'Draw three squares placed side by side horizontally so they share sides — like a 1×3 strip of squares. Label the
-    top-left corner of the first square as A. Label the bottom-right corner of the first square as P, the bottom-right corner
-    of the second square as Q, and the bottom-right corner of the third square as R. Draw three line segments: from A to P,
-    from A to Q, and from A to R. Label the three angles formed between these segments as angle a (between AP and AQ), angle
-    b (between AQ and AR... wait, let me re-think) — actually label angle a between the left side of the first square and
-    segment AP, angle b between AP and AQ, and angle c between AQ and AR. I want to see that angles a + b + c = 90 degrees.'
+  prompt: Draw three equal squares sharing sides in a horizontal strip. From left to right, label the top corners A, B, C,
+    D and the bottom corners L, P, Q, R. Draw segments AP, AQ, and AR. Label the acute angles each segment makes with the
+    bottom edge to its left. Put a at ∠LPA, b at ∠PQA, and c at ∠QRA. I want to see why a + b + c = 90°.
   expected_properties:
-  - name: label_A_present
-    type: label_present
+  - name: left_corner
+    type: right_angle
     args:
     - A
-  - name: label_P_present
-    type: label_present
-    args:
+    - L
     - P
-  - name: label_Q_present
-    type: label_present
-    args:
-    - Q
-  - name: label_R_present
-    type: label_present
-    args:
-    - R
-  - name: AP_segment_drawn
+  - name: P_on_baseline
     type: point_on_segment
     args:
     - P
-    - A
+    - L
+    - R
+  - name: base_at_P
+    type: right_angle
+    args:
+    - L
     - P
-  - name: AQ_segment_drawn
+    - B
+  - name: top_at_B
+    type: right_angle
+    args:
+    - A
+    - B
+    - P
+  - name: angle_a
+    type: angle_value
+    args:
+    - L
+    - P
+    - A
+    - 45
+  - name: Q_on_baseline
     type: point_on_segment
     args:
     - Q
-    - A
-    - Q
-  - name: AR_segment_drawn
-    type: point_on_segment
+    - L
+    - R
+  - name: base_at_Q
+    type: right_angle
     args:
+    - L
+    - Q
+    - C
+  - name: top_at_C
+    type: right_angle
+    args:
+    - A
+    - C
+    - Q
+  - name: angle_b
+    type: angle_value
+    args:
+    - P
+    - Q
+    - A
+    - 26.565051
+  - name: base_at_R
+    type: right_angle
+    args:
+    - L
+    - R
+    - D
+  - name: top_at_D
+    type: right_angle
+    args:
+    - A
+    - D
+    - R
+  - name: angle_c
+    type: angle_value
+    args:
+    - Q
     - R
     - A
-    - R
-  structural_checks: []
+    - 18.434949
+  structural_checks:
+  - name: square_ABPL
+    type: polygon_drawn
+    args:
+      points:
+      - A
+      - B
+      - P
+      - L
+  - name: AP_drawn
+    type: object_exists
+    args:
+      object: segment
+      points:
+      - A
+      - P
+  - name: label_a
+    type: angle_label_in_wedge
+    args:
+      label: a
+      points:
+      - L
+      - P
+      - A
+  - name: square_BCQP
+    type: polygon_drawn
+    args:
+      points:
+      - B
+      - C
+      - Q
+      - P
+  - name: AQ_drawn
+    type: object_exists
+    args:
+      object: segment
+      points:
+      - A
+      - Q
+  - name: label_b
+    type: angle_label_in_wedge
+    args:
+      label: b
+      points:
+      - P
+      - Q
+      - A
+  - name: square_CDRQ
+    type: polygon_drawn
+    args:
+      points:
+      - C
+      - D
+      - R
+      - Q
+  - name: AR_drawn
+    type: object_exists
+    args:
+      object: segment
+      points:
+      - A
+      - R
+  - name: label_c
+    type: angle_label_in_wedge
+    args:
+      label: c
+      points:
+      - Q
+      - R
+      - A
   required_labels:
   - A
+  - B
+  - C
+  - D
+  - L
   - P
   - Q
   - R
+  - a
+  - b
+  - c
   required_entities: []
   required_canvas: {}
   expected_points: {}

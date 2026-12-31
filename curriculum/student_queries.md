@@ -281,10 +281,11 @@ Properties: `equal_lengths(['A', 'M'], ['M', 'B'])`, `not_between(M, A, B)`, `ma
 
 **geo-m1-t1-l3-a33-three-squares-diagonals-1** `diagonal, adjacent-squares, angle-sum, conjecture, protractor`
 
-> Draw three squares placed side by side horizontally so they share sides — like a 1×3 strip of squares. Label the top-left corner of the first square as A. Label the bottom-right corner of the first square as P, the bottom-right corner of the second square as Q, and the bottom-right corner of the third square as R. Draw three line segments: from A to P, from A to Q, and from A to R. Label the three angles formed between these segments as angle a (between AP and AQ), angle b (between AQ and AR... wait, let me re-think) — actually label angle a between the left side of the first square and segment AP, angle b between AP and AQ, and angle c between AQ and AR. I want to see that angles a + b + c = 90 degrees.
+> Draw three equal squares sharing sides in a horizontal strip. From left to right, label the top corners A, B, C, D and the bottom corners L, P, Q, R. Draw segments AP, AQ, and AR. Label the acute angles each segment makes with the bottom edge to its left. Put a at ∠LPA, b at ∠PQA, and c at ∠QRA. I want to see why a + b + c = 90°.
 
-Labels: A, P, Q, R
-Properties: `label_present(A)`, `label_present(P)`, `label_present(Q)`, `label_present(R)`, `point_on_segment(P, A, P)`, `point_on_segment(Q, A, Q)`, `point_on_segment(R, A, R)`
+Labels: A, B, C, D, L, P, Q, R, a, b, c
+Properties: `right_angle(A, L, P)`, `point_on_segment(P, L, R)`, `right_angle(L, P, B)`, `right_angle(A, B, P)`, `angle_value(L, P, A, 45)`, `point_on_segment(Q, L, R)`, `right_angle(L, Q, C)`, `right_angle(A, C, Q)`, `angle_value(P, Q, A, 26.565051)`, `right_angle(L, R, D)`, `right_angle(A, D, R)`, `angle_value(Q, R, A, 18.434949)`
+Drawing checks: `square_ABPL`, `AP_drawn`, `label_a`, `square_BCQP`, `AQ_drawn`, `label_b`, `square_CDRQ`, `AR_drawn`, `label_c`
 
 **geo-m1-t3-l1-act11-triangle-translation-directed-segment-1** `translation, directed-line-segment, triangle, coordinate-plane`
 

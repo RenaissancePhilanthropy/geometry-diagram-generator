@@ -13,6 +13,7 @@ from evals.sympy_checks import _validate_properties_sympy
 ROOT = Path(__file__).resolve().parents[1]
 FANS = "geo-m2-t2-l3-a32-polygon-diagonals-1"
 PRISMS = "geo-m4-t2-l1-a13-right-oblique-prisms-1"
+SQUARES = "geo-m1-t1-l3-a33-three-squares-diagonals-1"
 SSA = "geo-m1-t4-l2-ssa-ambiguity-1"
 
 
@@ -20,7 +21,7 @@ SSA = "geo-m1-t4-l2-ssa-ambiguity-1"
 def scenarios():
     rows = yaml.safe_load((ROOT / "evals/scenarios_geometry_curriculum.yaml").read_text())
     copies = {s["id"]: s for s in json.loads((ROOT / "curriculum/student_queries.json").read_text())}
-    cases = [r for r in rows if r["id"] in {SSA, FANS, PRISMS}]
+    cases = [r for r in rows if r["id"] in {SSA, FANS, PRISMS, SQUARES}]
     for case in cases:
         for key in ("prompt", "required_labels", "expected_properties", "structural_checks"):
             assert copies[case["id"]][key] == case[key]
@@ -164,4 +165,26 @@ def test_exported_rubrics_keep_geometry_and_matching_weights(scenarios):
     assert any("circle centered at B" in q for q in questions[SSA])
     assert any("BC1" in q and "6 units" in q for q in questions[SSA])
     assert sum("diagonals" in q for q in questions[FANS]) == 3
+    assert "Is segment AQ drawn?" in questions[SQUARES]
+    assert any("26.565" in q for q in questions[SQUARES])
     assert sum("prism" in q for q in questions[PRISMS]) == 2
+
+
+def test_three_square_inclinations_and_strokes(scenarios):
+    case = scenarios[SQUARES]
+    points = {name: (i, y) for y, names in enumerate(("LPQR", "ABCD")) for i, name in enumerate(names)}
+    edges = ["AD", "LR", "AL", "BP", "CQ", "DR", "AP", "AQ", "AR"]
+
+    def grade(spans=edges, labels="abc"):
+        d = drawing(points, spans)
+        for a, o, text in zip("LPQ", "PQR", labels):
+            d["render"].append(dict(kind="label_angle", angle=dict(a=a, o=o, b="A"), text=text))
+        return failures(case, points, d)
+
+    assert grade() == set()
+    for span in ("AP", "AQ", "AR"):
+        assert f"{span}_drawn" in grade([s for s in edges if s != span])
+    assert "square_BCQP" in grade([s for s in edges if s != "CQ"])
+    assert "label_b" in grade(labels="acb")
+    points["Q"] = (2.2, 0)
+    assert "angle_b" in grade()

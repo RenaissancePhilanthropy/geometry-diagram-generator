@@ -674,3 +674,17 @@ def test_measure_valid_args_load(args):
 def test_measure_bad_args_rejected(args):
     with pytest.raises(ValueError):
         _load("angle_label_measure", args)
+
+
+def test_named_wedge_accepts_either_arm_order_and_checks_free_text_direction():
+    def grade(op, points="EPA"):
+        return one("angle_label_in_wedge", {"label": "x", "points": list(points)}, fg(op))["passed"]
+
+    assert grade(al("P", ("A", "E"), "x"))
+    assert grade(ft("x", 1.6, 2.1), "APE")
+    assert not grade(ft("x", 1.6, 2))
+    assert not grade(ft("x", 1.6, 1.9))
+    assert not grade(al("P", ("A", "E"), "x", "reflex"))
+    assert not grade(al("Q", ("P", "C"), "x"))
+    with pytest.raises(ValueError, match="distinct"):
+        _load("angle_label_in_wedge", {"label": "x", "points": ["E", "P", "E"]})

@@ -118,7 +118,7 @@ should use canonical names (see Section 1a).
 
 ## Section 3: Keeping by design — tautological `point_on_segment`
 
-10 properties assert that a point is an endpoint of a segment
+Seven properties assert that a point is an endpoint of a segment
 (e.g. `point_on_segment(C, C, D)`). These are trivially true for our pipeline,
 but are kept intentionally: they provide meaningful signal when evaluating
 other generators (diffusion models, etc.) that may not reliably place endpoints
@@ -129,9 +129,6 @@ on their own segments. This is consistent with GenExam rubric items like
 |----------|------|----------|------|
 | `geo-m1-t1-l1-a12-ray-vs-segment-1` | 1 | `C_endpoint_of_segment` | `[C, C, D]` |
 | `geo-m1-t1-l1-a12-ray-vs-segment-1` | 1 | `D_endpoint_of_segment` | `[D, C, D]` |
-| `geo-m1-t1-l3-a33-three-squares-diagonals-1` | 2 | `AP_segment_drawn` | `[P, A, P]` |
-| `geo-m1-t1-l3-a33-three-squares-diagonals-1` | 2 | `AQ_segment_drawn` | `[Q, A, Q]` |
-| `geo-m1-t1-l3-a33-three-squares-diagonals-1` | 2 | `AR_segment_drawn` | `[R, A, R]` |
 | `geo-m1-t1-l3-a35-auxiliary-lines-grid-1` | 3 | `AI_segment_auxiliary` | `[I, A, I]` |
 | `geo-m1-t1-l3-a35-auxiliary-lines-grid-1` | 3 | `AK_segment_auxiliary` | `[K, A, K]` |
 | `geo-m1-t4-l1-isosceles-trapezoid-symmetry-1` | 1 | `M_on_line_MN` | `[M, M, N]` |
@@ -153,3 +150,11 @@ Regraded the 12 unchanged multi-panel records in memory using `evals.regrade._re
 | All unchanged prompts, excluding SSA | 231/252 → 237/252 | 228/252 → 231/252 |
 
 In the repeat, prism 1 omitted dashed edges, prism 2 renamed the second base and prism 3 correctly reused ABC. The original sole pass was prism 2. The corrected sole pass is prism 3.
+
+### Three squares and incidence tolerances
+
+The adjacent angles at A in the original prompt sum to arctan(3), about 71.565°. The revised prompt uses ∠LPA, ∠PQA and ∠QRA. Their tangents are 1, 1/2 and 1/3. The last two angles sum to 45° by the tangent addition formula, so all three sum to 90°. The benchmark checks the three measures, the square outlines, each diagonal and the placement of a, b and c. It accepts a continuous stroke spanning several sides.
+
+The segment predicate now measures distance to the finite span, endpoints included. The triangle proportionality scenario uses a relative tolerance of 1e-6 of the figure diagonal for the two incidences. Python DSL `assert_on` uses 1e-6 of the local linear scale for lines, rays and segments unless given an explicit tolerance. Curve defaults are unchanged.
+
+With both changed prompts (SSA and three squares) excluded, a local regrade of 83 unchanged prompts × 3 repeats gave **234/249** for expanded Luna and **228/249** for the repeat. Regrading uses saved SVG label metadata when available. Authored IR is an approximation for missing or legacy SVGs and can include suppressed labels. These scores do not measure how generation behaves under the new assertion default.
