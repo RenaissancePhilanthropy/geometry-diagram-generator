@@ -1221,10 +1221,11 @@ Properties: `equal_lengths(['A', 'B'], ['D', 'E'])`, `equal_lengths(['B', 'C'], 
 
 **geo-m1-t4-l2-ssa-ambiguity-1** `SSA, ambiguous-case, circle-construction, non-congruence`
 
-> Draw an SSA ambiguity diagram to show why SSA doesn't prove congruence. Start with a base angle at vertex A — draw a ray from A. Mark a side length AB = 8 units along the ray and mark angle A = 40 degrees. Now from point B, draw a circle with radius 5 units. Show that this circle intersects the other ray from A at TWO different points — label them C1 and C2. This gives two different triangles: ABC1 and ABC2, both with the same angle at A, same side AB, and same length BC, but the triangles are different shapes. Label all points.
+> Draw an SSA ambiguity diagram to show why SSA doesn't prove congruence. Start with a base angle at vertex A — draw a ray from A. Mark a side length AB = 8 units along the ray and mark angle A = 40 degrees. Now from point B, draw a circle with radius 6 units. Show that this circle intersects the other ray from A at TWO different points — label them C1 and C2. This gives two different triangles: ABC1 and ABC2, both with the same angle at A, same side AB, and same length BC, but the triangles are different shapes. Label all points.
 
 Labels: A, B, C1, C2
-Properties: `point_on_circle(C1, B, C1)`, `point_on_circle(C2, B, C2)`, `equal_lengths(['B', 'C1'], ['B', 'C2'])`, `label_present(A)`, `label_present(B)`, `label_present(C1)`, `label_present(C2)`
+Properties: `distance_equals(['A', 'B'], 8)`, `distinct_points(C1, C2)`, `collinear(A, C1, C2)`, `distance_equals(['B', 'C1'], 6)`, `angle_value(B, A, C1, 40)`, `distance_equals(['B', 'C2'], 6)`, `angle_value(B, A, C2, 40)`
+Drawing checks: `triangle_ABC1`, `triangle_ABC2`, `circle_about_B_through_C1`
 
 **geo-m1-t4-l3-bridge-indirect-measurement-1** `SAS, vertical-angles, indirect-measurement, real-world`
 

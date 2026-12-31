@@ -2789,46 +2789,75 @@
   - non-congruence
   prompt: 'Draw an SSA ambiguity diagram to show why SSA doesn''t prove congruence. Start with a base angle at vertex A —
     draw a ray from A. Mark a side length AB = 8 units along the ray and mark angle A = 40 degrees. Now from point B, draw
-    a circle with radius 5 units. Show that this circle intersects the other ray from A at TWO different points — label them
+    a circle with radius 6 units. Show that this circle intersects the other ray from A at TWO different points — label them
     C1 and C2. This gives two different triangles: ABC1 and ABC2, both with the same angle at A, same side AB, and same length
     BC, but the triangles are different shapes. Label all points.'
   expected_properties:
-  - name: C1_on_circle_centered_at_B
-    type: point_on_circle
+  - name: AB_is_8
+    type: distance_equals
+    args:
+    - - A
+      - B
+    - 8
+  - name: different_intersections
+    type: distinct_points
     args:
     - C1
-    - B
-    - C1
-  - name: C2_on_circle_centered_at_B
-    type: point_on_circle
+    - C2
+  - name: same_ray_from_A
+    type: collinear
     args:
+    - A
+    - C1
     - C2
-    - B
-    - C2
-  - name: BC1_equals_BC2
-    type: equal_lengths
+  - name: BC1_is_6
+    type: distance_equals
     args:
     - - B
       - C1
-    - - B
-      - C2
-  - name: label_A_present
-    type: label_present
-    args:
-    - A
-  - name: label_B_present
-    type: label_present
+    - 6
+  - name: angle_BAC1
+    type: angle_value
     args:
     - B
-  - name: label_C1_present
-    type: label_present
-    args:
+    - A
     - C1
-  - name: label_C2_present
-    type: label_present
+    - 40
+  - name: BC2_is_6
+    type: distance_equals
     args:
+    - - B
+      - C2
+    - 6
+  - name: angle_BAC2
+    type: angle_value
+    args:
+    - B
+    - A
     - C2
-  structural_checks: []
+    - 40
+  structural_checks:
+  - name: triangle_ABC1
+    type: polygon_drawn
+    args:
+      points:
+      - A
+      - B
+      - C1
+  - name: triangle_ABC2
+    type: polygon_drawn
+    args:
+      points:
+      - A
+      - B
+      - C2
+  - name: circle_about_B_through_C1
+    type: object_exists
+    args:
+      object: circle
+      points:
+      - B
+      - C1
   required_labels:
   - A
   - B
