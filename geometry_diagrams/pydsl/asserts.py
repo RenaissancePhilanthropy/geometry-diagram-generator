@@ -26,7 +26,7 @@ from __future__ import annotations
 from geometry_diagrams.ir import checks
 from geometry_diagrams.ir import ir
 from geometry_diagrams.pydsl.builder import Builder, GeometricAssertionError, get_builder
-from geometry_diagrams.pydsl.handles import AngleRef, Point, Polygon, Triangle
+from geometry_diagrams.pydsl.handles import AngleRef, Line, Point, Polygon, Ray, Segment, Triangle
 
 __all__ = [
     "assert_coincident_points",
@@ -150,6 +150,10 @@ def assert_collinear(*points: Point, tol: float | None = None) -> None:
 def assert_on(p: Point, obj, *, tol: float | None = None) -> None:
     """Assert that point p lies on obj (a line/segment/ray/circle/ellipse)."""
     builder = get_builder()
+    # A constructed intersection should be on its side to roundoff. Record
+    # the tighter relative tolerance so final verification uses it too.
+    if tol is None and isinstance(obj, (Line, Ray, Segment)):
+        tol = 1e-6
     check = ir.Contains(p=p.id, obj=obj.id, tol=tol)
     _run_assertion(builder, check, [p.id])
 

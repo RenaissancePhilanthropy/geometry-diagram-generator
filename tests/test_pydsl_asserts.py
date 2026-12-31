@@ -908,3 +908,16 @@ def test_assert_distance_on_full_circle_fails_naming_radius():
         c = circle(point(0, 0), 2)
         with pytest.raises(GeometricAssertionError, match="radius"):
             assert_distance(c, 12.0)
+
+
+@pytest.mark.parametrize("k", [0.01, 1, 100])
+def test_assert_on_rejects_approximate_triangle_cut(k):
+    with new_builder_context():
+        a, b, c = point(3.5*k, 6*k), point(0.5*k, 0.5*k), point(6.5*k, 0.5*k)
+        d = point(2.3*k, 3.75*k)
+        for obj in (triangle(a, b, c).side(a, b), line_through(a, b), ray(a, b)):
+            assert_on(point(2.3*k, 3.8*k), obj)
+            with pytest.raises(GeometricAssertionError):
+                assert_on(d, obj)
+            assert_on(d, obj, tol=0.005)
+        assert_on(point(1.001*k, 0), circle(point(0, 0), k))

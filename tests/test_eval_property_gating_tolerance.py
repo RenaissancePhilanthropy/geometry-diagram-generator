@@ -219,3 +219,19 @@ def test_collinear_with_coincident_first_points_fails_instead_of_passing_vacuous
     pts = {"A": (0.0, 0.0), "B": (0.0, 0.0), "C": (5.0, 1.0)}
     (r,) = _validate_properties_sympy(_load({"name": "c", "type": "collinear", "args": ["A", "B", "C"]}), pts)
     assert r["passed"] is False and "coincide" in r["message"]
+
+
+@pytest.mark.parametrize("p, expected", [
+    ((0, 0), True), ((3, 4), True), ((1.5, 2), True),
+    ((-3, -4), False), ((6, 8), False),
+    ((3.003, 4.003), True), ((3.004, 4.004), False),
+])
+def test_segment_incidence_uses_distance_to_finite_span(p, expected):
+    props = _load(*[dict(name=t, type=t, args=["P", "A", "B"])
+                    for t in ("point_on_segment", "point_on_line")])
+    points = {"P": p, "A": (0, 0), "B": (3, 4)}
+    segment, line = _validate_properties_sympy(props, points)
+    assert segment["passed"] is expected
+    assert line["passed"]
+    points["B"] = points["A"]
+    assert not _validate_properties_sympy(props, points)[0]["passed"]

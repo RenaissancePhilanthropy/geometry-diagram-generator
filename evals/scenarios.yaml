@@ -186,11 +186,13 @@
       type: parallel
       args: [[D, E], [B, C]]
     - name: D_on_AB
-      type: point_on_line
+      type: point_on_segment
       args: [D, A, B]
+      rel_tol: 1.0e-6
     - name: E_on_AC
-      type: point_on_line
+      type: point_on_segment
       args: [E, A, C]
+      rel_tol: 1.0e-6
 
 - id: similar-triangles
   tier: 3

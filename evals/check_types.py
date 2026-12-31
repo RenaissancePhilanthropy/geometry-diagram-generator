@@ -462,8 +462,21 @@ def _perpendicular(args, c):
     return ok, "" if ok else f"Lines not perpendicular (dot={dot:.4f})"
 
 
-@register_property_type("point_on_line", dimension=1, validate_args=_validate_point_roles(3, [(1, 2)], "[P, A, B]: P on the line through A and B"))
 @register_property_type("point_on_segment", dimension=1, validate_args=_validate_point_roles(3, [(1, 2)], "[P, A, B]: P on segment AB"))
+def _point_on_segment(args, c):
+    p, a, b = map(c.pt, args)
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    length_sq = dx * dx + dy * dy
+    if length_sq < 1e-24:
+        return False, "Degenerate segment"
+    t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length_sq
+    nearest = a if t <= 0 else b if t >= 1 else (a[0] + t * dx, a[1] + t * dy)
+    gap = c.dist(p, nearest)
+    ok = gap <= c.tol
+    return ok, "" if ok else f"{args[0]} not on segment (dist={gap:.4g})"
+
+
+@register_property_type("point_on_line", dimension=1, validate_args=_validate_point_roles(3, [(1, 2)], "[P, A, B]: P on the line through A and B"))
 def _point_on_line(args, c):
     P = c.pt(args[0])
     A, B = c.pt(args[1]), c.pt(args[2])
