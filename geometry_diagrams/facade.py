@@ -62,6 +62,7 @@ def _make_renderer(cfg: GeometryConfig) -> Renderer:
             font_config=fc,
             embed_fonts=cfg.embed_fonts,
             debug_show_implicit=cfg.debug_show_implicit,
+            display_width_px=cfg.display_width_px,
             prism_base_label_mode=cfg.prism_base_label_mode,
         )
     if cfg.renderer == "tikz":
@@ -115,6 +116,7 @@ async def render_geometry_diagram(
     renderer_url: Optional[str] = None,
     font_family: Optional[str] = None,
     prism_base_label_mode: Optional[PrismBaseLabelMode] = None,
+    display_width_px: int | None = None,
     previous_dsl: Optional[dict] = None,
     previous_script: Optional[str] = None,
     previous_ir: Optional[dict] = None,
@@ -144,6 +146,7 @@ async def render_geometry_diagram(
         selector_model: Override recipe selector model id (recipe strategy only).
         renderer_url: Override TikZ renderer URL (only used when renderer="tikz").
         font_family: Override font family name.
+        display_width_px: SVG width limit. Allows separated panels to wrap into rows.
         prism_base_label_mode: SVG placement for prism base-area labels. "center"
             keeps the existing layout. "leader" and "caption" move the label
             outside when the base is hidden or too small.
@@ -215,6 +218,7 @@ async def render_geometry_diagram(
         selector_model=selector_model,
         renderer_url=renderer_url,
         font_family=font_family,
+        display_width_px=display_width_px,
         prism_base_label_mode=prism_base_label_mode,
         extra_instructions=extra_instructions,
         use_pre_assert_step=use_pre_assert_step,
@@ -456,6 +460,7 @@ async def edit_geometry_diagram(
     renderer_url: Optional[str] = None,
     font_family: Optional[str] = None,
     prism_base_label_mode: Optional[PrismBaseLabelMode] = None,
+    display_width_px: int | None = None,
     run_config: Optional[dict] = None,
     callbacks: "Optional[Union[list, BaseCallbackManager]]" = None,
     extra_instructions: Optional[str] = None,
@@ -487,6 +492,7 @@ async def edit_geometry_diagram(
         selector_model=selector_model,
         renderer_url=renderer_url,
         font_family=font_family,
+        display_width_px=display_width_px,
         prism_base_label_mode=prism_base_label_mode,
         run_config=run_config,
         callbacks=callbacks,

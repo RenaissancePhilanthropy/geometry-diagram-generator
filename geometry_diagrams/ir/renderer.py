@@ -10,7 +10,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
-from ..config import PrismBaseLabelMode, validate_prism_base_label_mode
+from ..config import PrismBaseLabelMode, validate_display_width, validate_prism_base_label_mode
 from .font import FontConfig, default_font_config
 from .ir import DiagramIR
 from .to_sympy import SymTable
@@ -56,10 +56,12 @@ class SVGRenderer(Renderer):
         embed_fonts: bool = False,
         debug_show_implicit: bool = False,
         prism_base_label_mode: PrismBaseLabelMode = "center",
+        display_width_px: int | None = None,
     ) -> None:
         self._font_config = font_config if font_config is not None else default_font_config()
         self._embed_fonts = embed_fonts
         self._debug_show_implicit = debug_show_implicit
+        self._display_width_px = validate_display_width(display_width_px)
         self._prism_base_label_mode = validate_prism_base_label_mode(prism_base_label_mode)
 
     def render(
@@ -80,6 +82,7 @@ class SVGRenderer(Renderer):
             font_config=self._font_config,
             embed_fonts=self._embed_fonts,
             debug_show_implicit=self._debug_show_implicit,
+            display_width_px=self._display_width_px,
             prism_base_label_mode=self._prism_base_label_mode,
         )
         return RenderResult(output=svg, format="svg", intermediate="")

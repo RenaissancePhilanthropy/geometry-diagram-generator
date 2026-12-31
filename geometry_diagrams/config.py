@@ -18,6 +18,12 @@ EDIT_GENERATION_MODES: tuple[str, ...] = (
 PrismBaseLabelMode = Literal["center", "leader", "caption"]
 
 
+def validate_display_width(width: int | None) -> int | None:
+    if width is not None and (type(width) is not int or width <= 0):
+        raise ValueError("display_width_px must be a positive integer")
+    return width
+
+
 def validate_prism_base_label_mode(mode: str) -> PrismBaseLabelMode:
     modes = get_args(PrismBaseLabelMode)
     if mode not in modes:
@@ -159,6 +165,9 @@ class GeometryConfig:
     # SVG only. Leader and caption keep a fitting label inside a visible base.
     prism_base_label_mode: PrismBaseLabelMode = "center"
 
+    # SVG only. Permits wrapping labelled panels into rows.
+    display_width_px: int | None = None
+
     def angle_policy(self):
         """The ir.angle_audit.AnglePolicy for these fields, or None when they are all the
         defaults (so strategy calls keep their shape). Raises ValueError on a bad value."""
@@ -223,6 +232,7 @@ def resolve_config(
     renderer_url: Optional[str] = None,
     font_family: Optional[str] = None,
     prism_base_label_mode: Optional[PrismBaseLabelMode] = None,
+    display_width_px: int | None = None,
     edit_generation_mode: Optional[str] = None,
     hash_algorithm: Optional[str] = None,
     sandbox_timeout_seconds: Optional[float] = None,
@@ -252,6 +262,9 @@ def resolve_config(
         font_family=font_family or cfg.font_family,
         prism_base_label_mode=validate_prism_base_label_mode(
             cfg.prism_base_label_mode if prism_base_label_mode is None else prism_base_label_mode
+        ),
+        display_width_px=validate_display_width(
+            cfg.display_width_px if display_width_px is None else display_width_px
         ),
         embed_fonts=cfg.embed_fonts,
         debug_show_implicit=cfg.debug_show_implicit,

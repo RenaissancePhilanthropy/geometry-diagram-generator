@@ -29,7 +29,7 @@ import sympy.geometry as spg
 
 from . import ir
 from .derived import REGISTRY as DERIVED_REGISTRY, effective_diagram, lower_render
-from ..config import PrismBaseLabelMode, validate_prism_base_label_mode
+from ..config import PrismBaseLabelMode, validate_display_width, validate_prism_base_label_mode
 from .font import (
     DEFAULT_FONT_FAMILY, FONT_FAMILY_RE, FONT_VARIANTS, FontConfig, default_font_config,
 )
@@ -266,6 +266,7 @@ def ir_to_svg(
     embed_fonts: bool = False,
     debug_show_implicit: bool = False,
     prism_base_label_mode: PrismBaseLabelMode = "center",
+    display_width_px: int | None = None,
 ) -> str:
     """Compile a DiagramIR + resolved SymTable to an SVG string (see
     ``_ir_to_svg_impl``). Label widths are measured with ``font_config``'s
@@ -285,6 +286,7 @@ def ir_to_svg(
         font_config = FontConfig(family=DEFAULT_FONT_FAMILY)
     token = _MEASURE_FAMILY.set(font_config.family)
     try:
+        validate_display_width(display_width_px)
         mode = validate_prism_base_label_mode(prism_base_label_mode)
         # Keep the usual scale whenever possible. A narrow face sometimes
         # cannot hold the requested text at any position. Give the geometry
@@ -293,7 +295,7 @@ def ir_to_svg(
         for factor in (1.0, 1.5, 2.0, 2.5, 3.0):
             notes = [] if warnings is not None else None
             svg, score = _ir_to_svg_impl(
-                diagram, sym, notes, font_config, embed_fonts, debug_show_implicit, mode, factor)
+                diagram, sym, notes, font_config, embed_fonts, debug_show_implicit, mode, factor, display_width_px)
             if best_score is None or score < best_score:
                 best_svg, best_score, best_notes = svg, score, notes
             if not any(score):
@@ -314,6 +316,7 @@ def _ir_to_svg_impl(
     debug_show_implicit: bool = False,
     prism_base_label_mode: PrismBaseLabelMode = "center",
     factor: float = 1.0,
+    display_width_px: int | None = None,
 ) -> tuple[str, tuple[int, int]]:
     """Compile a DiagramIR and report remaining text collisions and displaced notes.
 
@@ -716,6 +719,10 @@ def _ir_to_svg_impl(
             _draw_leader(svg, lp)
 
     _grow_viewbox_to_fit_labels(svg, background, svg_w, svg_h)
+
+    if display_width_px is not None:
+        from .display_layout import fit_display
+        fit_display(svg, background, display_width_px)
 
     # --- Serialise ---
     return ET.tostring(svg, encoding="unicode", xml_declaration=False), layout_score
