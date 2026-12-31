@@ -40,3 +40,32 @@ For each saved first attempt reporting GeometricAssertionError, I removed standa
 The first-attempt pass counts would move from 195, 193 and 201 to 196, 199 and 204 in this limited replay. The short versus long gap would narrow from eight to five. Gate passage does not establish that the rejected geometry was correct. The replay holds scripts fixed and does not model changes in generation, later attempts or other types of errors.
 
 Both exhausted generations were Simson line repeat 3, one standard and one long. Neither failed its first attempt on a geometry assertion. The long run did hit one on its second attempt. The short prompt produced one more SVG than either comparison arm, so extra render opportunities alone can account for at most one of its five additional final passes over standard, or its entire one-pass margin over long. There is no clear evidence of a general quality improvement.
+
+## Free-text placement follow-up
+
+At `2d0fa11`, re-rendering all 682 stored diagrams through the direct SVG
+renderer changed 12 SVGs. The remaining 670 were byte-identical. The
+ordered label roles and texts matched for every diagram, none had clipped
+label boxes, and all passed the SVG sanity checks. No model calls were
+needed. The original runs and their scores are unchanged.
+
+| Measurement | Original | Updated |
+|---|---:|---:|
+| Overlapping label pairs involving free text | 15 | 0 |
+| Other overlapping label pairs | 1 | 1 |
+| Free-text boxes crossed by a line or polygon edge in the 12 changed drawings | 37 | 0 |
+| Triangle names fully inside distinct faces across the nine polygon drawings | 20/81 | 81/81 |
+
+The stroke check used the saved SVG line segments and polygon edges with
+half a pixel of box tolerance. The triangle check used all four box corners
+against the sides of each triangle from vertex A. Lettered labels had to
+match the indicated vertices. Numbered labels had to occupy separate faces
+in their own panel. The remaining overlap involves the angle caption
+“exterior angle” and point B on the long instruction's first secant and
+tangent drawing.
+
+The twelve updated SVGs are 730–1420 pixels wide at natural size. Enlarging
+the drawing preserves text size in SVG units, but a viewer that fits the
+entire width into a small panel can make the text look smaller. The local
+gallery at `evals/results/luna-short-20261231/free-text/index.html` shows
+each original and its re-render. Open an image full screen to inspect it.

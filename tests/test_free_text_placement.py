@@ -85,3 +85,40 @@ def test_clear_note_keeps_normal_canvas_and_authored_position():
     assert float(root.get("width")) == 500
     (text, (l, t, r, b)), = notes
     assert ((l + r) / 2, (t + b) / 2) == pytest.approx((296, 158))
+
+
+def test_local_repair_stays_on_authored_side_and_leaves_clear_notes_alone():
+    # Two names have been pushed to the same spot by a horizontal stroke.
+    def note(text, origin, position):
+        return to_svg._LabelPlacement(
+            *position, text, "black", "middle", attrs={"data-role": "label-free-text"},
+            free_origin=origin, width_est=32, height_est=14,
+        )
+
+    a = note("left", (96, 99), (100, 86))
+    b = note("right", (104, 99), (100, 86))
+    other = note("below", (100, 102), (100, 114))
+    obs = to_svg._LabelObstacles(
+        segments=[(0, 100, 200, 100)], circles=[], ellipses=[], boxes=[],
+        labels=[a, b, other], canvas_size=(200, 200),
+    )
+    assert to_svg._place_free_text(obs, iter(()), retry=False) == (0, 0)
+    assert (other.x, other.y) == (100, 114)
+    for lp in (a, b):
+        assert to_svg._label_bbox(lp)[3] < 100
+        assert to_svg._hard_conflicts(lp, lp.x, lp.y, obs) == 0
+
+
+def test_partial_set_of_triangle_names_does_not_override_explicit_position():
+    # Only one triangle is named. Respect the authored anchor rather than
+    # inferring which region the author wants to label.
+    d = ir.DiagramIR(
+        canvas=ir.Canvas(xmin=-5, xmax=5, ymin=-5, ymax=5),
+        define=[*points(dict(A=(-4, -4), B=(4, -4), C=(4, 4), D=(-4, 4))),
+                ir.Polygon(id="quad", points=list("ABCD")), ir.Segment(id="ac", a="A", b="C")],
+        render=[ir.Draw(obj="quad"), ir.Draw(obj="ac"), ir.LabelFreeText(text="△1", at=[-2, 2])],
+    )
+    root, _, notes = render(d)
+    assert float(root.get("width")) == 500
+    left, top, right, bottom = notes[0][1]
+    assert ((left + right) / 2, (top + bottom) / 2) == pytest.approx((158, 158))

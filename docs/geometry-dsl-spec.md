@@ -696,6 +696,26 @@ Every label element also carries `data-label-text`, the text as authored
 renderer's estimate of the label's box, from the bundled font's glyph advances.
 It is an estimate, not a measurement of the painted glyphs.
 
+For free text the SVG renderer retains the authored position or centroid
+as a reference during layout. If free text still overlaps another label
+after clearance, the renderer searches nearby positions and checks them
+against strokes, labels, dots and ticks. The search prefers the same side
+of drawn boundaries as the original position.
+
+A complete set of triangle names in a subdivided convex polygon can also
+trigger this search when a label has drifted out of its face. For panels
+with two to six triangles the renderer recognizes △ or Δ followed by three
+Latin letters or a number. It matches letters to vertex names and assigns
+numbered labels by minimizing the total squared distance from their
+original positions to distinct face centers.
+
+If local placement leaves conflicts, the renderer tries larger geometry
+scales, up to three times the usual pixels per construction unit. It keeps
+the font size and aspect ratio and prefers the smallest scale for tied
+scores. The intrinsic SVG dimensions may grow. Read the returned viewBox
+when sizing the display. Neither the canvas in the IR nor the text changes.
+Placement is best effort when space is insufficient.
+
 A label's position is the label element's own coordinates (`x`/`y` on a `<text>`).
 For `data-role="label-segment"` that is the label's own placement, not the
 segment's midpoint: compare it with the segment's `data-endpoints` coordinates
