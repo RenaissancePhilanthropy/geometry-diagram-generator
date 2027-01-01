@@ -28,6 +28,7 @@ from typing import Any, Callable, Iterator, NamedTuple
 import sympy.geometry as spg
 
 from . import ir
+from .label_layout import Slot, Triangle, choose_slots, triangle_slots
 from .derived import REGISTRY as DERIVED_REGISTRY, effective_diagram, lower_render
 from ..config import PrismBaseLabelMode, validate_display_width, validate_prism_base_label_mode
 from .font import (
@@ -219,6 +220,7 @@ class _LabelPlacement:
     owner_point: tuple[float, float] | None = None
     # Original screen position before any nudge, including for centroid labels.
     free_origin: tuple[float, float] | None = None
+    free_face: Triangle | None = None
     nudged_by_tick: bool = False
     leader: tuple[float, float, float, float] | None = None
     # For a straight segment's label: the SVG-px segment it labels, the unit normal it is
@@ -5069,6 +5071,7 @@ def _anchor_triangle_names(
         if math.isfinite(cost(order)):
             for lp, i in zip(group, order):
                 lp.free_origin = centers[i]
+                lp.free_face = faces[i]
             matched = True
     return matched
 
@@ -5117,6 +5120,104 @@ _FREE_OFFSETS = sorted(
 )
 
 
+def _slot_pair_cost(a: Slot, b: Slot) -> tuple[int, int]:
+    overlap = _bboxes_overlap(a.box, b.box)
+    conflicts = int(not overlap and _bboxes_overlap(_padded_text_box(a.box), b.box))
+    for route, box in ((a.route, b.box), (b.route, a.box)):
+        if route and _box_hits_segment(box, route, shrink=-1):
+            conflicts += 1
+    if a.route and b.route and _routes_cross(a.route, b.route):
+        conflicts += 1
+    return int(overlap), conflicts
+
+
+def _routes_cross(a, b) -> bool:
+    def straddles(line, other):
+        x, y, u, v = line
+        ax, ay, bx, by = other
+        return (((u-x)*(ay-y) - (v-y)*(ax-x)) *
+                ((u-x)*(by-y) - (v-y)*(bx-x))) < 0
+
+    return straddles(a, b) and straddles(b, a)
+
+
+def _fallback_slot(lp, pt, fixed):
+    """Compare imperfect positions too, including the old nudge result."""
+    box = _label_box_at(lp, *pt, lp.anchor)
+    pairs = sum(_bboxes_overlap(box, _label_bbox(other)) for other in fixed.labels)
+    hits = _hard_conflicts(lp, *pt, fixed) - pairs
+    wrong_side = _crosses_boundary(lp.free_origin, *pt, fixed)
+    dots = sum(_bbox_gap_to_point(box, *p) < _POINT_RADIUS + 2 for p in fixed.drawn_points)
+    return Slot(pt, box, pairs, 1 + hits + dots + 4 * wrong_side, math.dist(pt, lp.free_origin))
+
+
+def _inline_slots(lp: _LabelPlacement, fixed: _LabelObstacles) -> list[Slot]:
+    assert lp.free_origin is not None
+    ox, oy = lp.free_origin
+    current = (lp.x, lp.y)
+    if lp.free_face:
+        # Match the vertical line clearance in _segment_slot_clear. Convert
+        # box centers back to anchors for left/right aligned text.
+        left, _, right, _ = _label_box_at(lp, 0, 0, lp.anchor)
+        points = ((x - (left + right) / 2, y) for x, y in
+                  triangle_slots(lp.free_face, lp.width_est, lp.height_est + 6))
+    else:
+        points = ((ox + dx, oy + dy) for dx, dy in _FREE_OFFSETS)
+
+    slots = []
+    for pt in itertools.chain((current, lp.free_origin), points):
+        if not _free_slot_clear(lp, *pt, fixed):
+            continue
+        box = _label_box_at(lp, *pt, lp.anchor)
+        # Prefer a small gutter to shaving the last few pixels off a move.
+        gap = 0
+        for pad in (1, 2, 3):
+            if any(_box_hits_segment(box, seg, shrink=-pad) for seg in fixed.segments):
+                break
+            gap = pad
+        slots.append(Slot(pt, box, cost=math.dist(pt, lp.free_origin) + 4 * (3 - gap)))
+        if len(slots) >= 64:
+            break
+
+    # Keep alternatives in different directions for labels competing for
+    # the same space. Include distant positions even on an open canvas.
+    if not lp.free_face:
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            for radius in (18, 30, 45):
+                pt = ox + dx * radius, oy + dy * radius
+                if _free_slot_clear(lp, *pt, fixed):
+                    slots.append(Slot(pt, _label_box_at(lp, *pt, lp.anchor), cost=radius + 12))
+    result = []
+    for slot in sorted(slots, key=lambda s: s.cost):
+        if all(math.dist(slot.point, other.point) >= 4 for other in result):
+            result.append(slot)
+            if len(result) == 16:
+                break
+    if not result:
+        # A label too big for its region should still stay associated with it.
+        # Sample compromises on both axes, retaining the original as a candidate.
+        fallback = [current, lp.free_origin]
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            for radius in (4, 12, 24):
+                pt = ox + dx * radius, oy + dy * radius
+                if not _crosses_boundary(lp.free_origin, *pt, fixed):
+                    fallback.append(pt)
+        result = [_fallback_slot(lp, pt, fixed) for pt in fallback]
+    return result
+
+
+def _joint_place(moving, obs, candidates):
+    # Only fixed placements reserve space. Sort by geometry to make placement
+    # independent of the order in which the labels were authored.
+    moving.sort(key=lambda lp: (lp.free_origin, lp.text, lp.anchor))
+    pending = {id(lp) for lp in moving}
+    fixed = replace(obs, labels=[lp for lp in obs.labels if id(lp) not in pending])
+    options = [candidates(lp, fixed) for lp in moving]
+    for lp, choice in zip(moving, choose_slots(options, _slot_pair_cost)):
+        lp.x, lp.y = choice.point
+        lp.leader = choice.route
+
+
 def _place_free_text(
     obs: _LabelObstacles, polygons: Iterator[list[tuple[float, float]]], *, retry: bool,
 ) -> tuple[int, int]:
@@ -5131,23 +5232,9 @@ def _place_free_text(
     ):
         return 0, 0
 
-    # Reserve clear slots first. Revisit blocked labels when an earlier
-    # neighbour vacates its slot. Never trade an overlap for a new one.
     moving = [lp for lp in notes if not _free_slot_clear(lp, lp.x, lp.y, obs)]
-    for _ in range(2):
-        blocked = []
-        for lp in sorted(moving, key=lambda lp: -lp.width_est):
-            assert lp.free_origin is not None
-            ox, oy = lp.free_origin
-            for dx, dy in _FREE_OFFSETS:
-                if _free_slot_clear(lp, ox + dx, oy + dy, obs):
-                    lp.x, lp.y = ox + dx, oy + dy
-                    break
-            else:
-                blocked.append(lp)
-        if len(blocked) == len(moving):
-            break
-        moving = blocked
+    if moving:
+        _joint_place(moving, obs, _inline_slots)
 
     boxes = [_label_bbox(lp) for lp in obs.labels]
     pairs = sum(_bboxes_overlap(a, b) for i, a in enumerate(boxes) for b in boxes[:i])
