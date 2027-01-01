@@ -7,6 +7,7 @@ import asyncio
 from contextvars import ContextVar
 from html import escape
 import json
+import math
 from pathlib import Path
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
@@ -108,7 +109,7 @@ def metrics(row):
     notes = root.findall(".//*[@data-role='label-free-text']")
     return dict(passed=int(row["gate_status"] == "pass"), rendered=int(bool(svg)),
                 retries=row["retries"] or 0, notes=len(notes),
-                owners=sum("data-centroid-of" in n.attrib for n in notes),
+                owners=sum("data-centroid-of" in n.attrib or "data-shape" in n.attrib for n in notes),
                 guides=sum("data-guide" in n.attrib for n in notes),
                 overlaps=measure_svg(svg)["label_overlaps"] if svg else 0,
                 wide=int(float(root.get("width", 0)) > 730),
@@ -124,12 +125,12 @@ def references(row):
     for note in ops:
         if note["kind"] != "label_free_text":
             continue
-        owner = definitions.get(note.get("centroid_of"))
+        owner = definitions.get(note.get("corner_of") or note.get("centroid_of"))
         if owner:
             vertices = owner.get("points", [])
             if owner["kind"] == "triangle":
                 vertices = [owner[k] for k in ("a", "b", "c")]
-            target = owner["kind"]
+            target = ("corner of " if note.get("corner_of") else "") + owner["kind"]
             if vertices:
                 target += " " + " ".join(names.get(v, v) for v in vertices)
         else:
@@ -178,17 +179,67 @@ Click a drawing for its natural size. Each repeat uses independent samples.</p>'
     (OUTPUT / "index.html").write_text("\n".join(page))
 
 
+def corner_review():
+    """Replay the saved plane drawings with only the P anchor changed."""
+    from geometry_diagrams.ir.label_bounds import find_out_of_bounds_labels
+    from geometry_diagrams.ir.to_svg import ir_to_svg
+    from .stored_ir import compiled_diagram
+
+    out = OUTPUT / "corners"
+    out.mkdir(parents=True, exist_ok=True)
+    page = ["""<!doctype html><meta charset="utf-8"><title>Plane labels</title>
+<style>body{font:16px system-ui;background:#eef2f5;margin:2em}
+div{display:grid;grid-template-columns:1fr 1fr;gap:10px}article{background:white;padding:1em}
+img{max-width:100%;display:block;margin:auto}</style>
+<h1>Plane P</h1><p>Same geometry in each pair. Distances run from the center of P
+to the nearest corner in SVG pixels.</p>"""]
+    planes = [r for r in records() if r["scenario_id"] == CURRICULUM[0] and r["svg_path"]]
+    for row in sorted(planes, key=lambda r: (r["arm"], r["repeat_index"])):
+        data = row["diagram_ir"]
+        owner, = [o["id"] for o in data["define"] if o["kind"] == "polygon"]
+        note, = [o for o in data["render"] if o["kind"] == "label_free_text" and o["text"] == "P"]
+        note.update(at=None, centroid_of=None, corner_of=owner)
+        diagram, sym = compiled_diagram(data)
+        after = ir_to_svg(diagram, sym)
+        name = f'{row["arm"]}{row["repeat_index"]}'
+        assert not find_out_of_bounds_labels(after) and not measure_svg(after)["label_overlaps"], name
+        page.append(f"<h2>{name}</h2><div>")
+        for mode, svg in [("Saved", Path(row["svg_path"]).read_text()), ("Corner", after)]:
+            path = out / f"{name}-{mode}.svg"
+            path.write_text(svg)
+            tree = ET.fromstring(svg)
+            poly = tree.find(".//*[@data-type='polygon']")
+            vertices = [tuple(map(float, p.split(","))) for p in poly.get("points").split()]
+            note_el = tree.find(".//*[@data-label-text='P']")
+            l, t, r, b = map(float, note_el.get("data-bbox").split(","))
+            distance = min(math.dist(((l+r)/2, (t+b)/2), v) for v in vertices)
+            if mode == "Corner":
+                assert note_el.get("data-shape") == owner
+                for x in (l, r):
+                    for y in (t, b):
+                        turns = [(u-a)*(y-c) - (v-c)*(x-a) for (a, c), (u, v)
+                                 in zip(vertices, vertices[1:] + vertices[:1])]
+                        assert min(turns) > 0 or max(turns) < 0, name
+            page.append(f'<article>{mode} · {distance:.1f} px<img src="{path.name}"></article>')
+        page.append("</div>")
+    (out / "index.html").write_text("\n".join(page))
+    print(f"Reviewed {len(planes)} plane drawings in {out}")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--run", action="store_true")
     mode.add_argument("--refined-only", action="store_true", help="Generate only the refined arm")
     mode.add_argument("--report", action="store_true")
+    mode.add_argument("--corners", action="store_true", help="Replay saved plane labels offline")
     args = parser.parse_args()
     cases = selection()
     if args.run or args.refined_only:
         asyncio.run(generate(cases, ("refined",) if args.refined_only else None))
-    if args.run or args.refined_only or args.report:
+    if args.corners:
+        corner_review()
+    elif args.run or args.refined_only or args.report:
         report(cases)
     else:
         print(ARMS, [case["id"] for case in cases], "3 repeats each")

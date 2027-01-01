@@ -30,7 +30,7 @@ from .render_util import (
     arc_text_glyphs,
     arc_text_is_layoutable,
     brace_quadratic_points,
-    centroid_of_obj,
+    free_text_position,
     circle_center_through,
     compute_bounds,
     drawn_object_ids,
@@ -776,18 +776,18 @@ def _emit_op(
             sopts = f"[{','.join(opts)}]" if opts else ""
             out.append(f"\\tkzLabelSegment{sopts}({a},{b}){{${_to_latex(text)}$}}")
 
-        case ir.LabelFreeText(text=text, at=at, centroid_of=cof):
+        case ir.LabelFreeText(text=text, at=at, shape_id=cof):
             if at is not None:
                 x, y = float(at[0]), float(at[1])
             else:
                 obj = sym.get(cof)
                 if obj is None:
-                    msg = f"Skipping LabelFreeText: centroid_of '{cof}' not in sym"
+                    msg = f"Skipping LabelFreeText: shape '{cof}' not in sym"
                     logger.warning(msg)
                     if warnings is not None:
                         warnings.append(msg)
                     return out
-                x, y = centroid_of_obj(obj)
+                x, y = free_text_position(op, obj)
             out.append(f"\\node at ({fmt_num(x)},{fmt_num(y)}) {{{_escape_text_label(text)}}};")
 
         case ir.LabelAlongArc(arc=arc_id, text=text, side=side, pos=pos, flip=flip, style=style):

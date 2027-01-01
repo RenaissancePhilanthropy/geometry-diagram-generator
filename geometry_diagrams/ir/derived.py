@@ -322,7 +322,7 @@ def render_refs(op: Any) -> list[tuple[str, str]]:
     ``draw`` (Draw.obj), ``fill`` / ``fill_hole`` (Fill.obj / Fill.holes),
     ``point`` (DrawPoints, LabelPoint and the three points of every angle),
     ``segment`` (MarkSegments, LabelSegment), ``arc`` (MarkArcs,
-    LabelAlongArc) and ``centroid`` (LabelFreeText.centroid_of)."""
+    LabelAlongArc) and ``centroid`` (LabelFreeText.shape_id)."""
     match op:
         case ir.Draw(obj=obj):
             return [("draw", obj)]
@@ -344,7 +344,7 @@ def render_refs(op: Any) -> list[tuple[str, str]]:
             return [("arc", a) for a in arcs]
         case ir.LabelAlongArc(arc=arc):
             return [("arc", arc)]
-        case ir.LabelFreeText(centroid_of=cof) if cof is not None:
+        case ir.LabelFreeText(shape_id=cof) if cof is not None:
             return [("centroid", cof)]
     return []
 

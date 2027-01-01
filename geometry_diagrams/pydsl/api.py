@@ -1879,20 +1879,18 @@ def label_text(
     at: "tuple[float, float] | None" = None,
     centroid_of: "Triangle | Polygon | Circle | Ellipse | Sector | Polyline | None" = None,
     font_size: "float | None" = None,
+    *,
+    shape=None,
+    placement: str = "center",
 ) -> None:
-    """Place free-standing text at explicit (x, y) coordinates, or at the
-    centroid/center of a triangle, polygon, circle, ellipse, sector, or
-    polyline. Exactly one of `at`/`centroid_of` must be given.
+    """Use at= for coordinates or shape= for a centered label. placement="corner" prefers a clear interior corner of a Triangle or Polygon.
 
-    centroid_of accepts only those six shapes. It doesn't take a Point, an
-    AngleRef, or a straight-line-family handle (segment, line, ray, arc) —
-    each of those already has its own `.label()` method that offsets the text
-    away from the geometry; a centroid_of anchor for one of them would just
-    be its own midpoint, which places the text directly on top of the
-    geometry instead. It also doesn't take a composite handle (median,
-    altitude, perpendicular bisector): those are records that delegate to
-    sub-handles, so label the sub-handle (e.g. `med.segment.label(...)`)
-    instead.
+    centroid_of is the original spelling for a centered shape label.
+    Supply exactly one of at, shape or centroid_of. Shape anchors accept
+    Triangle, Polygon, Circle, Ellipse, Sector, Polyline and registered solids.
+    Points, angles, segments, lines, rays and arcs have their own `.label()`
+    method that offsets text away from the geometry. For a composite
+    construction, label the relevant part, e.g. `med.segment.label(...)`.
 
     `font_size`, if given, registers a style dict (`{"font-size":
     font_size}`) via the same builder._register_style() mechanism draw()
@@ -1908,10 +1906,14 @@ def label_text(
     exclusively)."""
     from geometry_diagrams.ir.ir import LabelFreeText
 
-    has_at = at is not None
-    has_centroid = centroid_of is not None
-    if has_at == has_centroid:
-        raise ValueError("label_text() requires exactly one of 'at' or 'centroid_of'")
+    if sum(arg is not None for arg in (at, centroid_of, shape)) != 1:
+        raise ValueError("label_text() requires exactly one of 'at', 'shape' or 'centroid_of'")
+    if placement not in ("center", "corner"):
+        raise ValueError("label_text() placement must be 'center' or 'corner'")
+    if placement == "corner" and not isinstance(shape, (Triangle, Polygon)):
+        raise ValueError("label_text() placement='corner' requires shape= with a Triangle or Polygon")
+    owner = shape if shape is not None else centroid_of
+    keyword = "shape" if shape is not None else "centroid_of"
     # Allowlist, not a blocklist: only these six shapes, plus a handle whose
     # definition's registered kind supplies a position (a solid: Prism,
     # Stack; see _has_registered_position), have a centroid the
@@ -1920,25 +1922,25 @@ def label_text(
     # composite handles (Median/Altitude/PerpendicularBisectorLine), whose
     # `.id` is their underlying segment/line def, so the label would land on
     # that sub-object's own midpoint rather than raising.
-    if has_centroid and not (
-        isinstance(centroid_of, (Triangle, Polygon, Circle, Ellipse, Sector, Polyline))
-        or _has_registered_position(centroid_of)
+    if owner is not None and not (
+        isinstance(owner, (Triangle, Polygon, Circle, Ellipse, Sector, Polyline))
+        or _has_registered_position(owner)
     ):
-        type_name = type(centroid_of).__name__
+        type_name = type(owner).__name__
         article = "an" if type_name[0] in "AEIOU" else "a"
-        if isinstance(centroid_of, (Point, AngleRef)):
+        if isinstance(owner, (Point, AngleRef)):
             raise ValueError(
-                f"label_text() doesn't take {article} {type_name} for centroid_of — "
+                f"label_text() doesn't take {article} {type_name} for {keyword} — "
                 f"use {type_name}.label(...) instead"
             )
-        if isinstance(centroid_of, (Segment, Line, Ray, Arc)):
+        if isinstance(owner, (Segment, Line, Ray, Arc)):
             raise ValueError(
-                f"label_text() doesn't take {article} {type_name} for centroid_of — "
+                f"label_text() doesn't take {article} {type_name} for {keyword} — "
                 f"use {type_name}.label(...) instead, which offsets the text "
                 "away from the geometry instead of placing it directly on the midpoint"
             )
         raise ValueError(
-            f"label_text(): {type_name} is not supported for centroid_of — only "
+            f"label_text(): {type_name} is not supported for {keyword} — only "
             "Triangle, Polygon, Circle, Ellipse, Sector and Polyline have a "
             "centroid to anchor free text at"
         )
@@ -1947,8 +1949,9 @@ def label_text(
     style_key = builder._register_style({"font-size": font_size}) if font_size is not None else None
     builder._add_render(LabelFreeText(
         text=text,
-        at=[float(at[0]), float(at[1])] if has_at else None,
-        centroid_of=centroid_of.id if has_centroid else None,
+        at=[float(at[0]), float(at[1])] if at is not None else None,
+        centroid_of=owner.id if owner is not None and placement == "center" else None,
+        corner_of=owner.id if placement == "corner" else None,
         style=style_key,
     ))
 

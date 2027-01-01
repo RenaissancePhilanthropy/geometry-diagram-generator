@@ -704,6 +704,27 @@ ellipses. A note can trigger repair even when it overlaps no other text.
 The search checks nearby positions against strokes, labels, dots and ticks.
 An anchor on a stroke has no preferred side of that stroke.
 
+The Python API separates the shape being named from the placement preference.
+
+```python
+label_text("Orchard", shape=region)
+label_text("P", shape=plane, placement="corner")
+```
+
+The default `placement="center"` uses the same IR as the existing
+`centroid_of=region` spelling. Use `shape=` with a Triangle or Polygon for
+`placement="corner"`. A coordinate label uses `at=(x, y)`. These three
+anchor arguments are mutually exclusive.
+
+A corner preference records `corner_of` in the IR. The SVG label carries
+`data-shape` with the owner id and `data-placement="corner"` even when it
+falls back to an interior position. SVG tries corners from top to bottom,
+left to right on a tie. It offsets both adjoining edges to fit the text
+box, checks the whole box against the outline, and skips obstructed
+corners. If none is clear, normal free-text placement handles the label.
+TikZ and the edit manifest estimate a corner from the text length and
+polygon geometry without SVG's collision checks.
+
 For `centroid_of`, the SVG label carries the referenced id in
 `data-centroid-of`. For polygons, circles, ellipses and sectors the
 renderer tries to keep the entire inline text box inside that shape,

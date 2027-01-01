@@ -122,3 +122,18 @@ The remaining changes explain why the reference count alone is misleading.
 Keep the default unchanged. The narrower caption rule is promising.
 To keep shape identity while giving plane names a corner preference,
 consider a placement hint on an explicit shape reference.
+
+## Corner placement replay
+
+Replayed the nine saved plane diagrams by changing only P's anchor to
+`corner_of` on the existing plane polygon. This is the IR produced by
+`label_text("P", shape=plane, placement="corner")`. Run
+`python -m evals.shape_association --corners` to build the comparison
+at `evals/results/luna-shape-association/corners/index.html` offline.
+
+All nine retained the plane reference and placed the full text box inside
+the plane without label overlaps or clipping. The distance from the center
+of P to the nearest vertex ranged from 19.6 to 20.9 SVG pixels. Each
+drawing had a usable upper-left corner. Separate tests cover obstructed
+corners and the interior fallback. This replay measures layout only.
+Whether Luna chooses the new API from the updated prompt remains untested.

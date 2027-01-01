@@ -1470,22 +1470,25 @@ class LabelSegment(RenderBase):
 
 
 class LabelFreeText(RenderBase):
-    """Place arbitrary text at explicit coordinates or at a polygon/triangle centroid.
+    """Place text at coordinates, a shape center or a preferred interior corner.
 
-    Exactly one of ``at`` or ``centroid_of`` must be set.
+    Exactly one of ``at``, ``centroid_of`` or ``corner_of`` must be set.
     ``text`` follows the same LaTeX notation as other labels (^{}, _{}, \\pi, etc.).
     """
     kind: Literal["label_free_text"] = "label_free_text"
     text: str
     at: Optional[List[float]] = None       # [x, y] in construction coordinates
-    centroid_of: Optional[ObjId] = None    # polygon/triangle ID → auto-compute centroid
+    centroid_of: Optional[ObjId] = None
+    corner_of: Optional[ObjId] = None
+
+    @property
+    def shape_id(self) -> Optional[ObjId]:
+        return self.corner_of if self.corner_of is not None else self.centroid_of
 
     @model_validator(mode="after")
     def _check_exactly_one(self) -> "LabelFreeText":
-        has_at = self.at is not None
-        has_cof = self.centroid_of is not None
-        if has_at == has_cof:
-            raise ValueError("LabelFreeText requires exactly one of 'at' or 'centroid_of'")
+        if sum(v is not None for v in (self.at, self.centroid_of, self.corner_of)) != 1:
+            raise ValueError("LabelFreeText requires exactly one of 'at', 'centroid_of' or 'corner_of'")
         return self
 
 

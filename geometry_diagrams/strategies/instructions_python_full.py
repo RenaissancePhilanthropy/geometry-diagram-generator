@@ -247,8 +247,9 @@ works if you prefer to write it explicitly, but it isn't required.
   a point on its edge). Call `.label(text)` on a Point, Segment, or AngleRef
   to name it or mark a length/angle — e.g. `p.label("A")`,
   `segment(center, edge).label("r")`, `t.angle_at(b).label("θ")`. Use
-  `label_text(text, at=(x, y))` or `label_text(text, centroid_of=shape)` for
-  free-standing text not tied to one specific object. In label text, write
+  `label_text(text, shape=region)` for requested shape or face names. For a
+  plane name use `label_text("P", shape=plane, placement="corner")` with its
+  polygon. Use `at=(x, y)` for captions or explicit positions. In label text, write
   math symbols as literal Unicode characters (∠, ⊥, ∥, °, √, ≤, ≥, →, α, θ,
   π, ...), not LaTeX-style backslash commands (`\angle`, `\perp`) — a
   backslash followed by a letter is a Python string escape, so

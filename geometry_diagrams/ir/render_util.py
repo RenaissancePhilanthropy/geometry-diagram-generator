@@ -342,6 +342,19 @@ def unused_style_warnings(
 # Coordinate extraction and helper-point synthesis
 # ---------------------------------------------------------------------------
 
+def free_text_position(op: ir.LabelFreeText, obj: Any) -> tuple[float, float]:
+    """Approximate a TikZ node or edit-manifest anchor in construction units."""
+    if op.corner_of is not None and isinstance(obj, spg.Polygon):
+        from .label_layout import corner_slots
+
+        points = [(float(p.x), -float(p.y)) for p in obj.vertices]
+        outline = [a + b for a, b in zip(points, points[1:] + points[:1])]
+        # TikZ has no measured glyph boxes here. Estimate a 10pt node in cm.
+        for x, y in corner_slots(outline, .22 * len(op.text), .36, .2):
+            return x, -y
+    return centroid_of_obj(obj)
+
+
 def centroid_of_obj(obj: Any) -> tuple[float, float]:
     """A representative "center" point for label_text(centroid_of=...),
     for any object kind that can be drawn — not just Polygon/Triangle
@@ -1643,8 +1656,8 @@ def _anonymous_render_op_position(
     if isinstance(op, ir.LabelFreeText):
         if op.at is not None:
             return (float(op.at[0]), float(op.at[1]))
-        obj = sym.get(op.centroid_of)
-        return centroid_of_obj(obj) if obj is not None else None
+        obj = sym.get(op.shape_id)
+        return free_text_position(op, obj) if obj is not None else None
     if isinstance(op, ir.Fill):
         obj = sym.get(op.obj)
         return centroid_of_obj(obj) if obj is not None else None

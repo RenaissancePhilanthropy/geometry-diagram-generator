@@ -28,7 +28,10 @@ from typing import Any, Callable, Iterator, NamedTuple
 import sympy.geometry as spg
 
 from . import ir
-from .label_layout import Slot, Triangle, choose_slots, triangle_slots
+from .label_layout import (
+    Slot, Triangle, box_hits_segment as _box_hits_segment, choose_slots, corner_slots,
+    inside_outline as _inside_outline, scan_intervals as _scan_intervals, triangle_slots,
+)
 from .derived import REGISTRY as DERIVED_REGISTRY, effective_diagram, lower_render
 from ..config import PrismBaseLabelMode, validate_display_width, validate_prism_base_label_mode
 from .font import (
@@ -221,6 +224,7 @@ class _LabelPlacement:
     free_origin: tuple[float, float] | None = None
     free_outline: list[tuple[float, float, float, float]] | None = None
     free_oval: tuple[float, ...] | None = None
+    prefer_corner: bool = False
     free_face: Triangle | None = None
     free_panel: list[tuple[float, float]] | None = None
     nudged_by_tick: bool = False
@@ -642,6 +646,9 @@ def _ir_to_svg_impl(
 
     # Deduplicate labels only when the points themselves coincide.
     _dedup_coincident_labels(pending_labels)
+    # A corner note's temporary center must not push point or line labels away.
+    all_labels = pending_labels
+    pending_labels = [lp for lp in all_labels if not lp.prefer_corner]
 
     # Nudge labels away from drawn lines/segments/circles/ellipses and fixed
     # tick-label boxes, then resolve label-label collisions, then nudge again
@@ -681,6 +688,9 @@ def _ir_to_svg_impl(
             _separate_parallel_dimension(lp, obstacles)
     for lp in pending_labels:
         _guide_close_point(lp, obstacles)
+    if len(pending_labels) != len(all_labels):
+        pending_labels = all_labels
+        obstacles = replace(obstacles, labels=pending_labels)
     polygons = (
         [pt(v) for v in poly_verts(op.obj, stmt_by_id)]
         for op in sorted_ops if isinstance(op, ir.Draw) and isinstance(sym.get(op.obj), spg.Polygon)
@@ -1781,13 +1791,13 @@ def _emit_svg_op(
                 _append_label(svg, lp.x, lp.y, lp.text, lp.color, anchor=lp.anchor, extra_attrs=lp.attrs,
                       font_family=font_family, math_glyph=lp.math_glyph)
 
-        case ir.LabelFreeText(text=text, at=at, centroid_of=cof, style=style):
+        case ir.LabelFreeText(text=text, at=at, shape_id=cof, style=style):
             if at is not None:
                 lx, ly = gxy(float(at[0]), float(at[1]))
             else:
                 obj = sym.get(cof)
                 if obj is None:
-                    _warn(warnings, f"Skipping LabelFreeText: centroid_of '{cof}' not in sym")
+                    _warn(warnings, f"Skipping LabelFreeText: shape '{cof}' not in sym")
                     return
                 cx, cy = centroid_of_obj(obj)
                 lx, ly = gxy(cx, cy)
@@ -1802,6 +1812,7 @@ def _emit_svg_op(
                 attrs=attrs,
             )
             if at is None:
+                lp.prefer_corner = op.corner_of is not None
                 _anchor_owner(lp, obj, cof, sym, gxy, scale)
             lp.free_origin = (lp.x, lp.y)
             if pending_labels is not None:
@@ -4744,30 +4755,6 @@ def _angle_mark_chords(
     return chords
 
 
-def _box_hits_segment(
-    box: tuple[float, float, float, float], seg: tuple[float, float, float, float], shrink: float = 0.5,
-) -> bool:
-    """Does the segment cross the box (shrunk by ``shrink`` px a side)? Liang-Barsky clipping."""
-    x0, y0, x1, y1 = box[0] + shrink, box[1] + shrink, box[2] - shrink, box[3] - shrink
-    if x1 <= x0 or y1 <= y0:
-        return False
-    ax, ay, bx, by = seg
-    t0, t1 = 0.0, 1.0
-    for p, q in ((ax - bx, ax - x0), (bx - ax, x1 - ax), (ay - by, ay - y0), (by - ay, y1 - ay)):
-        if abs(p) < 1e-12:
-            if q < 0:
-                return False
-            continue
-        t = q / p
-        if p < 0:
-            t0 = max(t0, t)
-        else:
-            t1 = min(t1, t)
-        if t0 > t1:
-            return False
-    return True
-
-
 def _hard_conflicts(
     lp: _LabelPlacement, x: float, y: float, obs: _LabelObstacles,
     anchor: str | None = None, skip_segment: tuple[float, float, float, float] | None = None,
@@ -5044,7 +5031,7 @@ def _anchor_triangle_names(
     it. Match the whole set by proximity, or by vertex names when supplied.
     A partial set or ambiguous panel keeps its authored positions.
     """
-    names = [lp for lp in notes if re.fullmatch(r"[△Δ](?:[A-Za-z]{3}|[0-9]+)", lp.text)]
+    names = [lp for lp in notes if not lp.prefer_corner and re.fullmatch(r"[△Δ](?:[A-Za-z]{3}|[0-9]+)", lp.text)]
     if not names:
         return False
     vertices = {lp.owner_point: lp.text for lp in obs.labels if lp.owner_point is not None}
@@ -5088,20 +5075,12 @@ def _anchor_triangle_names(
     return matched
 
 
-def _scan_intervals(outline, y):
-    """Horizontal interior spans of a simple polygon, including concave faces."""
-    crossings = sorted(ax + (bx - ax) * (y - ay) / (by - ay)
-                       for ax, ay, bx, by in outline if (ay > y) != (by > y))
-    return zip(crossings[::2], crossings[1::2])
-
-
-def _inside_outline(outline, x, y):
-    return any(left < x < right for left, right in _scan_intervals(outline, y))
-
-
 def _anchor_owner(lp: _LabelPlacement, obj, obj_id: str, sym, gxy, scale: _Scale) -> None:
     """Remember a named closed shape even if its outline was never stroked."""
-    lp.attrs["data-centroid-of"] = obj_id
+    if lp.prefer_corner:
+        lp.attrs.update({"data-shape": obj_id, "data-placement": "corner"})
+    else:
+        lp.attrs["data-centroid-of"] = obj_id
     if isinstance(obj, spg.Polygon):
         points = [gxy(float(p.x), float(p.y)) for p in obj.vertices]
         lp.free_outline = [a + b for a, b in zip(points, points[1:] + points[:1])]
@@ -5416,6 +5395,20 @@ def _note_score(obs: _LabelObstacles) -> tuple[int, int]:
     return pairs, blocked
 
 
+def _prefer_corner(lp: _LabelPlacement, obs: _LabelObstacles) -> None:
+    """Choose the anchor after point and line labels settle. Retain the center fallback."""
+    # A line crossing the shape need not separate the name from its owner.
+    # Check the candidate itself against the final obstacles and its owner.
+    fixed = replace(obs, labels=[other for other in obs.labels if other is not lp])
+    for gap in (10, 6):
+        for x, y in corner_slots(lp.free_outline, lp.width_est, lp.height_est, gap):
+            candidate = replace(lp, free_origin=(x, y))
+            if _free_slot_clear(candidate, x, y, fixed):
+                lp.free_origin = (x, y)
+                lp.x, lp.y = x, y
+                return
+
+
 def _place_free_text(
     obs: _LabelObstacles, polygons: Iterator[list[tuple[float, float]]], *, retry: bool,
 ) -> tuple[int, int]:
@@ -5423,9 +5416,13 @@ def _place_free_text(
     notes = [lp for lp in obs.labels if lp.free_origin is not None]
     if not notes:
         return 0, 0
+    for lp in notes:
+        if lp.prefer_corner and lp.free_outline:
+            _prefer_corner(lp, obs)
     triangles = _anchor_triangle_names(notes, polygons, obs)
     if not retry and not triangles and not any(
-        not _inside_owner(lp, _label_bbox(lp))
+        (lp.prefer_corner and not _free_slot_clear(lp, lp.x, lp.y, obs))
+        or not _inside_owner(lp, _label_bbox(lp))
         or _crosses_boundary(lp.free_origin, lp.x, lp.y, obs)
         or _overflows_ellipse(_label_bbox(lp), obs)
         or _hard_conflicts(lp, lp.x, lp.y, obs)
