@@ -46,6 +46,7 @@ from .render_util import (
     ordered_polygon_paints,
     parallel_chevron_flips,
     svg_color,
+    svg_style_color as _color_from_style,
     translate_style_colors,
     unused_style_warnings,
     SVG_STYLE_KEYS,
@@ -84,9 +85,7 @@ from .render_util import (
     tick_mark_elliptical_arcs,
     tick_mark_segments,
     tick_values,
-    resolve_mark_group_indices,
-    _TICK_COUNT_RE,
-    _PARALLEL_COUNT_RE,
+    mark_group_symbols,
 )
 
 logger = logging.getLogger(__name__)
@@ -564,47 +563,11 @@ def _ir_to_svg_impl(
     }
     sorted_ops = sorted(diagram.render, key=lambda op: _Z_ORDER.get(op.kind, 1))
 
-    # Pre-compute group → mark symbol / chevron-count for MarkSegments, and
-    # group → raw tick count for MarkArcs. Equal-length groups cycle through
-    # _MARK_SYMBOLS (matching TikZ's tkz-euclide). Parallel groups cycle
-    # through chevron counts. MarkArcs shares MarkSegments' `group`
-    # namespace (so "this chord is congruent to this arc" gets matching
-    # marks) but reads the raw, uncapped index (group_tick_counts) rather
-    # than group_mark_symbols — the 6-entry palette's slash glyphs ("s",
-    # "s|", "s||") have no arc form, so an arc just draws N plain ticks
-    # regardless of where in the palette a segment would land.
-    # MarkSegments.ticks / MarkArcs.ticks (an explicit count) bypasses this
-    # entirely — it is resolved per-op at emission time in _emit_svg_op
-    # instead.
-    _MARK_SYMBOLS = ["|", "||", "|||", "s", "s|", "s||"]
     # Color values are parsed once here and emitted as SVG paints (hex for
     # hex/rgb/hsv/xcolor-mix forms); unrecognized ones warn and pass through.
     _styles = translate_style_colors(diagram.styles or {}, svg_color, warnings)
     unused_style_warnings(diagram.styles or {}, diagram.render, warnings, SVG_STYLE_KEYS)
-    seg_groups: list[str] = []
-    for op in sorted_ops:
-        if not isinstance(op, (ir.MarkSegments, ir.MarkArcs)):
-            continue
-        if (
-            op.group and op.ticks is None
-            and (op.style or op.group) not in _styles
-        ):
-            if op.group not in seg_groups:
-                seg_groups.append(op.group)
-    tick_groups = [g for g in seg_groups if not g.startswith("parallel")]
-    parallel_groups = [g for g in seg_groups if g.startswith("parallel")]
-    tick_group_indices = resolve_mark_group_indices(tick_groups, _TICK_COUNT_RE)
-    parallel_group_indices = resolve_mark_group_indices(parallel_groups, _PARALLEL_COUNT_RE)
-    # equal-length: symbol like "|", "s|", … (capped by the fixed 6-entry palette)
-    group_mark_symbols: dict[str, str] = {
-        g: _MARK_SYMBOLS[min(idx, len(_MARK_SYMBOLS)) - 1] for g, idx in tick_group_indices.items()
-    }
-    # parallel: N chevrons, drawn as raw strokes in both renderers (tkz-euclide has no chevron mark), so no cap
-    group_chevron_counts: dict[str, int] = {
-        g: idx for g, idx in parallel_group_indices.items()
-    }
-    # raw, UNCAPPED index per group — what MarkArcs reads.
-    group_tick_counts: dict[str, int] = {**tick_group_indices, **parallel_group_indices}
+    group_mark_symbols, group_tick_counts = mark_group_symbols(sorted_ops, _styles)
 
     # Parallel chevrons in one group all point the same way (see
     # parallel_chevron_flips); the renderer swaps a flipped segment's endpoints.
@@ -643,7 +606,7 @@ def _ir_to_svg_impl(
         _emit_svg_op(
             op, svg, sym, stmt_by_id, coords, helpers, _styles,
             group_mark_symbols, pt, gxy, scale, xmin, xmax, ymin, ymax,
-            group_chevron_counts=group_chevron_counts,
+            group_chevron_counts=group_tick_counts,
             group_tick_counts=group_tick_counts,
             chevron_flips=chevron_flips,
             incident_angles=incident_angles,
@@ -2877,18 +2840,6 @@ def _ordered_stroke_width(width: float | str | None) -> str:
     if isinstance(width, str):
         return _STROKE_WIDTHS[width]
     return fmt_num(width)
-
-
-def _color_from_style(style_key: str | None, styles: dict) -> str | None:
-    """Extract a CSS color string from a style key, or None if not found."""
-    if not style_key:
-        return None
-    if style_key in styles:
-        d = styles[style_key]
-        return d.get("color") or d.get("fill") or None
-    if bare_color_key(style_key):
-        return svg_color(style_key)
-    return None
 
 
 def _font_size_from_style(style_key: str | None, styles: dict) -> float | None:

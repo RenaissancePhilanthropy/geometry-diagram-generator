@@ -59,7 +59,7 @@ from .render_util import (
     chevron_mark_strokes,
     tick_mark_segments,
     tick_values,
-    resolve_mark_group_indices,
+    mark_group_symbols,
     SEG_CHEVRON_BACK,
     SEG_CHEVRON_SPACING,
     SEG_CHEVRON_TIP,
@@ -67,8 +67,6 @@ from .render_util import (
     SEG_TICK_HALF_LENGTH,
     SEG_TICK_SPACING,
     TIKZ_TEXT_EM,
-    _TICK_COUNT_RE,
-    _PARALLEL_COUNT_RE,
 )
 
 logger = logging.getLogger(__name__)
@@ -181,15 +179,6 @@ def ir_to_tikz(diagram: ir.DiagramIR, sym: SymTable, warnings: list[str] | None 
     }
     sorted_ops = sorted(diagram.render, key=lambda op: _Z_ORDER.get(op.kind, 1))
 
-    # Pre-compute group -> mark symbol for MarkSegments ops that lack an explicit style,
-    # and group -> raw tick count for MarkArcs. A "tickN"/"parallelN" group name resolves
-    # to N directly (matching to_svg.py); any other name falls back to first-encounter
-    # order. MarkArcs shares MarkSegments' `group` namespace but reads the raw, uncapped
-    # index (group_tick_counts) rather than group_marks — the 6-entry palette's slash
-    # glyphs ("s", "s|", "s||") have no arc form, so an arc just draws N plain ticks.
-    # MarkSegments.ticks / MarkArcs.ticks (an explicit count) bypasses this entirely —
-    # resolved per-op in _emit_op.
-    _MARK_SYMBOLS = ["|", "||", "|||", "s", "s|", "s||"]
     _styles = diagram.styles or {}
     # Color values are parsed once here: hex/rgb/hsv forms become names
     # \definecolor'd at the top of the body (before any use), named colors and
@@ -197,25 +186,7 @@ def ir_to_tikz(diagram: ir.DiagramIR, sym: SymTable, warnings: list[str] | None 
     tikz_styles = translate_style_colors(_styles, lambda v: tikz_color(v)[0], warnings)
     unused_style_warnings(_styles, diagram.render, warnings, TIKZ_STYLE_KEYS, TIKZ_KEY_NOTE)
     color_definitions = _tikz_color_definitions(_styles, diagram.render)
-    seg_groups: list[str] = []
-    for op in sorted_ops:
-        if not isinstance(op, (ir.MarkSegments, ir.MarkArcs)):
-            continue
-        if (
-            op.group and op.ticks is None
-            and (op.style or op.group) not in _styles
-        ):
-            if op.group not in seg_groups:
-                seg_groups.append(op.group)
-    tick_groups = [g for g in seg_groups if not g.startswith("parallel")]
-    parallel_groups = [g for g in seg_groups if g.startswith("parallel")]
-    tick_group_indices = resolve_mark_group_indices(tick_groups, _TICK_COUNT_RE)
-    parallel_group_indices = resolve_mark_group_indices(parallel_groups, _PARALLEL_COUNT_RE)
-    group_marks: dict[str, str] = {
-        g: _MARK_SYMBOLS[min(idx, len(_MARK_SYMBOLS)) - 1] for g, idx in tick_group_indices.items()
-    }
-    # raw, UNCAPPED index per group — what MarkArcs reads.
-    group_tick_counts: dict[str, int] = {**tick_group_indices, **parallel_group_indices}
+    group_marks, group_tick_counts = mark_group_symbols(sorted_ops, _styles)
 
     # Parallel chevrons in one group all point the same way (see
     # parallel_chevron_flips); the flipped segment's endpoints are swapped when drawn.

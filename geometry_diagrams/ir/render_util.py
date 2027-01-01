@@ -249,6 +249,18 @@ def bare_color_key(style_key: str | None) -> bool:
     )
 
 
+def svg_style_color(style_key: str | None, styles: dict) -> str | None:
+    """Extract a CSS color string from a style key, or None if not found."""
+    if not style_key:
+        return None
+    if style_key in styles:
+        d = styles[style_key]
+        return d.get("color") or d.get("fill") or None
+    if bare_color_key(style_key):
+        return svg_color(style_key)
+    return None
+
+
 def translate_style_colors(
     styles: dict[str, dict[str, Any]],
     emit: Callable[[str], str],
@@ -974,6 +986,23 @@ def resolve_mark_group_indices(seg_groups: list[str], name_re: "re.Pattern[str]"
             encounter_idx += 1
             indices[g] = encounter_idx
     return indices
+
+
+def mark_group_symbols(ops, styles: dict) -> tuple[dict[str, str], dict[str, int]]:
+    """Resolve the shared segment/arc palette in render order.
+
+    Explicit ticks and styled groups bypass the automatic sequence. Arcs
+    and chevrons use uncapped counts. Segments use a six-symbol palette.
+    """
+    groups = dict.fromkeys(
+        op.group for op in ops if isinstance(op, (ir.MarkSegments, ir.MarkArcs))
+        and op.group and op.ticks is None and (op.style or op.group) not in styles
+    )
+    ticks = resolve_mark_group_indices([g for g in groups if not g.startswith("parallel")], _TICK_COUNT_RE)
+    parallel = resolve_mark_group_indices([g for g in groups if g.startswith("parallel")], _PARALLEL_COUNT_RE)
+    palette = ("|", "||", "|||", "s", "s|", "s||")
+    symbols = {g: palette[min(index, len(palette)) - 1] for g, index in ticks.items()}
+    return symbols, {**ticks, **parallel}
 
 
 def tick_mark_segments(
