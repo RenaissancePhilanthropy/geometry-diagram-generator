@@ -145,3 +145,29 @@ of possible displacement, especially in a subdivided polygon. It cannot
 establish the meaning of arbitrary free text or whether a stroke in a 3D
 projection is a meaningful boundary. All ten examples were selected for
 already needing expansion, so this sample cannot estimate false positives.
+
+### Why case 226 looks asymmetric
+
+At the compact scale, the hexagon's △ABC and △AEF start at the correct
+face centroids. Both are at y = 113.92 SVG units. The first straight-line
+clearance pass moves △ABC down to y = 151.60, into △ACD, and △AEF up
+to y = 71.73, outside the hexagon. Compact draws no leader for either
+one. The separate Leaders experiment connects both to their centroids.
+
+The clearance pass visits segments sequentially and retains the position
+with the lowest total stroke clearance deficit. That score ignores face
+ownership and other labels. In a replay of the first pass with only the
+segment iteration order reversed, △ABC moved to y = 70.73 and △AEF
+stayed at y = 113.92. The label widths matter too. Giving △AEF the
+43.09-unit width of △ABC instead of its own 40.04 units in the reversed
+pass sent it down to y = 151.85.
+
+All four rounds of label separation were followed by another stroke
+clearance pass. The final centers of △ABC and △ACD were just 0.37 units
+apart horizontally and 3.01 vertically. The final region-aware search
+found zero valid positions among 797 offsets for each of the four triangle
+names, even with every other label removed from its obstacles. It retained
+the displaced positions and reported a conflict. The automatic renderer
+therefore continues to a larger scale. For a fixed width, use that signal
+to try a different layout. Changing segment order alone merely changes
+which placements are at risk.
