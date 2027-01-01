@@ -1,0 +1,183 @@
+"""Luna free-text pilot. Preview with python -m evals.shape_association.
+Pass --run to generate, or --report to review saved results without API calls.
+"""
+import argparse
+import asyncio
+from contextvars import ContextVar
+from html import escape
+import json
+from pathlib import Path
+from unittest.mock import patch
+from xml.etree import ElementTree as ET
+
+import yaml
+
+from . import run
+from .label_report import measure_svg
+from geometry_diagrams.ir.renderer import SVGRenderer
+from geometry_diagrams.strategies.llm import register_model_options
+
+MODEL = "openai-responses:gpt-6-luna"
+OUTPUT = Path("evals/results/luna-shape-association")
+BASE = ("Derive dependent points from the objects they lie on using intersections, transformations, "
+        "or exact ratios. Only assert requested relationships the construction does not already "
+        "guarantee. Preserve requested labels and marks on retry.")
+GUIDANCE = ("For text naming a shape, region or face, use label_text(text, centroid_of=shape). "
+            "For a subdivision or projected face, use a triangle or polygon of its existing vertices "
+            "without drawing it again. Keep dimensions on their segments and use at= for captions "
+            "or explicitly positioned text.")
+ARMS = {"short": BASE, "shape": BASE + "\n" + GUIDANCE}
+ARM = ContextVar("arm")
+CURRICULUM = [
+    "geo-m1-t1-l1-tt-labeled-diagram-1",
+    "geo-m2-t2-l3-a32-polygon-diagonals-1",
+    "geo-m4-t2-l1-a13-right-oblique-prisms-1",
+    "geo-m4-t2-l1-a11-rotation-solids-1",
+    "geo-m4-t2-l3-a34-composite-solids-1",
+]
+FRESH = [
+    dict(id="split", required_labels=["Orchard", "Meadow"],
+         prompt="Draw a long rectangle ABCD with diagonal AC. Label triangle ABC Orchard and "
+                "triangle ACD Meadow. Label all four vertices."),
+    dict(id="faces", required_labels=["Front", "Top", "Side"],
+         prompt="Draw a rectangular box in perspective showing the front, top and right faces. "
+                "Label these faces Front, Top and Side respectively. Use dashed lines for hidden edges."),
+    dict(id="sectors", required_labels=["Blue", "Gold", "Green"],
+         prompt="Divide a circle into three sectors of 60°, 120° and 180°. Label the sectors "
+                "Blue, Gold and Green respectively. Write Key below the circle as a caption."),
+]
+
+
+def selection():
+    suite = yaml.safe_load(Path("evals/scenarios_geometry_curriculum.yaml").read_text())
+    by_id = {s["id"]: s for s in run._validate_scenarios(suite, strict=True)}
+    return [by_id[key] for key in CURRICULUM] + FRESH
+
+
+def records():
+    path = OUTPUT / "records.jsonl"
+    return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+
+async def generate(cases):
+    class Pilot(run._STRATEGY_MAP["python_full"]):
+        async def run(self, *args, **kwargs):
+            return await super().run(*args, extra_instructions=ARMS[ARM.get()], **kwargs)
+
+    register_model_options(MODEL, kwargs=dict(use_responses_api=True, reasoning_effort="low", max_tokens=8192))
+    previous = records()
+    done = {(r["scenario_id"], r["repeat_index"], r["arm"]) for r in previous}
+    spent = sum(r["cost_usd"] for r in previous)
+    limit = asyncio.Semaphore(4)
+
+    async def trial(case, repeat, arm):
+        nonlocal spent
+        async with limit:
+            if (case["id"], repeat, arm) in done or spent >= .07:
+                return
+            ARM.set(arm)
+            row = await run.run_scenario(case, "python_full", MODEL, repeat, OUTPUT / arm,
+                                         "geometry_curriculum" if case["id"] in CURRICULUM else "association",
+                                         renderer=SVGRenderer(), enable_cache=True)
+            if not row.get("cost_usd"):
+                raise RuntimeError(str(row.get("error"))[:350] or "Unpriced generation")
+            row.update(arm=arm, extra_instructions=ARMS[arm])
+            spent += row["cost_usd"]
+            with (OUTPUT / "records.jsonl").open("a") as f:
+                print(json.dumps(row), file=f)
+            print(arm, case["id"], repeat, row["gate_status"], spent, flush=True)
+
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    with patch.dict(run._STRATEGY_MAP, python_full=Pilot):
+        await asyncio.gather(*(trial(case, repeat, arm) for repeat in (1, 2, 3)
+                               for i, case in enumerate(cases)
+                               for arm in (list(ARMS) if (repeat+i) % 2 else reversed(ARMS))))
+
+
+def metrics(row):
+    svg = Path(row["svg_path"]).read_text() if row["svg_path"] else ""
+    root = ET.fromstring(svg) if svg else ET.Element("svg")
+    notes = root.findall(".//*[@data-role='label-free-text']")
+    return dict(passed=int(row["gate_status"] == "pass"), rendered=int(bool(svg)),
+                retries=row["retries"] or 0, notes=len(notes),
+                owners=sum("data-centroid-of" in n.attrib for n in notes),
+                guides=sum("data-guide" in n.attrib for n in notes),
+                overlaps=measure_svg(svg)["label_overlaps"] if svg else 0,
+                wide=int(float(root.get("width", 0)) > 730),
+                cost=row["cost_usd"])
+
+
+def references(row):
+    """Show which vertices a label actually names, including hidden helper faces."""
+    diagram = row.get("diagram_ir") or {}
+    ops = diagram.get("render", [])
+    names = {op["p"]: op["text"] for op in ops if op["kind"] == "label_point" and op.get("text")}
+    definitions = {obj["id"]: obj for obj in diagram.get("define", [])}
+    for note in ops:
+        if note["kind"] != "label_free_text":
+            continue
+        owner = definitions.get(note.get("centroid_of"))
+        if owner:
+            vertices = owner.get("points", [])
+            if owner["kind"] == "triangle":
+                vertices = [owner[k] for k in ("a", "b", "c")]
+            target = owner["kind"]
+            if vertices:
+                target += " " + " ".join(names.get(v, v) for v in vertices)
+        else:
+            target = str(note.get("at"))
+        yield f'{note["text"]} → {target}'
+
+
+def report(cases):
+    rows = {(r["scenario_id"], r["repeat_index"], r["arm"]): r for r in records()}
+    page = ['''<!doctype html><meta charset="utf-8"><title>Shape label pilot</title>
+<style>body{margin:2em;font:16px system-ui;background:#edf2f6;color:#15334b}
+section{display:grid;grid-template-columns:1fr 1fr;gap:14px}article{background:white;padding:16px}
+img{max-width:100%;display:block;margin:auto}nav a{margin-right:1em;line-height:2}</style>
+<h1>Shape label pilot</h1><p>Left — short control. Right — added shape guidance.
+Click a drawing for its natural size. Each repeat uses independent samples.</p>''',
+            f"<blockquote>{escape(GUIDANCE)}</blockquote><nav>"]
+    page.extend(f'<a href="#c{i}">{c["id"]}</a>' for i, c in enumerate(cases))
+    page.append("</nav>")
+    summaries = {k: [] for k in ARMS}
+    for i, case in enumerate(cases):
+        page.append(f'<h2 id="c{i}">{case["id"]}</h2><p>{escape(case["prompt"])}</p>')
+        for repeat in (1, 2, 3):
+            page.append(f'<h3>Repeat {repeat}</h3><section>')
+            for arm in ARMS:
+                row = rows.get((case["id"], repeat, arm))
+                if not row:
+                    page.append("<article>Pending</article>")
+                    continue
+                m = metrics(row)
+                summaries[arm].append(m)
+                page.append(f'<article><b>{arm} · {row["gate_status"]}</b> · '
+                            f'{m["owners"]}/{m["notes"]} notes with owners · {m["guides"]} guides')
+                if row["svg_path"]:
+                    name = Path(row["svg_path"]).relative_to(OUTPUT)
+                    page.append(f'<a href="{name}"><img src="{name}" alt="{arm}"></a>')
+                labels = [escape(line) for line in references(row)]
+                if labels:
+                    page.append("<details><summary>Label anchors</summary>" + "<br>".join(labels) + "</details>")
+                page.append("</article>")
+            page.append("</section>")
+    for arm, values in summaries.items():
+        if values:
+            print(arm, len(values), {k: sum(m[k] for m in values) for k in values[0]})
+    (OUTPUT / "index.html").write_text("\n".join(page))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--run", action="store_true")
+    mode.add_argument("--report", action="store_true")
+    args = parser.parse_args()
+    cases = selection()
+    if args.run:
+        asyncio.run(generate(cases))
+    if args.run or args.report:
+        report(cases)
+    else:
+        print(ARMS, [case["id"] for case in cases], "3 repeats each")
