@@ -250,3 +250,32 @@ Cases 309, 443 and 537 took longer (120 to 175, 282 to 314 and 64 to
 79 ms respectively). The timings exclude compilation and model calls.
 This targeted sample overrepresents subdivided polygons and cannot
 predict throughput across arbitrary requests.
+
+## Free text and shape association
+
+Compared with 8c873a1, the default SVG renderer changed 61 of 178
+drawings with free text in the saved Luna holdout and short runs. The
+replay used stored IR and the original record order, with no model calls.
+Of 651 labels, 632 used coordinates and 19 used `centroid_of`.
+
+| Measure | Before | After |
+| --- | ---: | ---: |
+| Unguided notes crossing a boundary | 65 | 0 |
+| Free-text boxes intersecting a straight stroke or arc chord | 31 | 0 |
+| Free-text callouts | 0 | 48 |
+| Drawings wider than 730 px | 10 | 12 |
+
+The local review is in `evals/results/luna-short-20261231/association/index.html`.
+Compare 292 (lateral faces), 302 (cone and pyramid heights), 412 (long
+caption) and 509 (still 1,420 px wide). The first two rows can overlap.
+For each selected layout, compare the anchor and final text center using
+`_crosses_boundary` including full ellipse membership, excluding notes
+with a leader. Test the label box against the renderer's straight segments
+and sweep chords with `_box_hits_segment`. The latter counts boxes, even
+when a stroke only passes between glyphs. All 178 drawings preserved the
+free-text strings in order, passed SVG and bounds checks, and had no
+overlapping label boxes.
+
+These are geometric indicators. A coordinate can already be in the wrong
+face before layout, especially in projected solids. A guide preserves the
+connection to that coordinate without validating the meaning of the text.

@@ -698,10 +698,19 @@ renderer's estimate of the label's box, from the bundled font's glyph advances.
 It is an estimate, not a measurement of the painted glyphs.
 
 For free text the SVG renderer retains the authored position or centroid
-as a reference during layout. If free text still overlaps another label
-after clearance, the renderer searches nearby positions and checks them
-against strokes, labels, dots and ticks. The search prefers the same side
-of drawn boundaries as the original position.
+as a reference during layout. After clearance it checks for overlaps and
+for movement across straight strokes, arc chords, circles and full
+ellipses. A note can trigger repair even when it overlaps no other text.
+The search checks nearby positions against strokes, labels, dots and ticks.
+An anchor on a stroke has no preferred side of that stroke.
+
+For `centroid_of`, the SVG label carries the referenced id in
+`data-centroid-of`. For polygons, circles, ellipses and sectors the
+renderer tries to keep the entire inline text box inside that shape,
+even when its outline is hidden. It uses an interior reference when a
+concave polygon's vertex average falls outside or a sector spans at least
+180 degrees. For coordinate labels the renderer relies on the original
+position to identify the intended region.
 
 A complete set of triangle names in a subdivided convex polygon can also
 trigger this search when a label has drifted out of its face. For panels
@@ -725,6 +734,9 @@ scales, up to three times the usual pixels per construction unit. It keeps
 the font size and aspect ratio and prefers the smallest scale for tied
 scores. The intrinsic SVG dimensions may grow. Read the returned viewBox
 when sizing the display. Neither the canvas in the IR nor the text changes.
+Without a display width, after the first expansion the renderer may try
+a dashed leader for a blocked region label before expanding further.
+It defers this option for overlapping notes and matched triangle sets.
 If none of the scales resolves the remaining obstructions, the renderer
 can attach displaced notes to their anchors with dashed leaders. It can
 also try leaders on a smaller canvas when the supplied display width

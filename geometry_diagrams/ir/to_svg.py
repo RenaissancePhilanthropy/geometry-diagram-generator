@@ -219,6 +219,8 @@ class _LabelPlacement:
     owner_point: tuple[float, float] | None = None
     # Original screen position before any nudge, including for centroid labels.
     free_origin: tuple[float, float] | None = None
+    free_outline: list[tuple[float, float, float, float]] | None = None
+    free_oval: tuple[float, ...] | None = None
     free_face: Triangle | None = None
     free_panel: list[tuple[float, float]] | None = None
     nudged_by_tick: bool = False
@@ -298,7 +300,8 @@ def ir_to_svg(
         for factor in (1.0, 1.5, 2.0, 2.5, 3.0):
             notes = [] if warnings is not None else None
             svg, score = _ir_to_svg_impl(
-                diagram, sym, notes, font_config, embed_fonts, debug_show_implicit, mode, factor, display_width_px)
+                diagram, sym, notes, font_config, embed_fonts, debug_show_implicit, mode, factor,
+                display_width_px, try_region_guides=factor == 1.5 and display_width_px is None)
             trials.append((factor, score))
             if best_score is None or score < best_score:
                 best_svg, best_score, best_notes = svg, score, notes
@@ -346,7 +349,7 @@ def _ir_to_svg_impl(
     prism_base_label_mode: PrismBaseLabelMode = "center",
     factor: float = 1.0,
     display_width_px: int | None = None,
-    *, allow_leaders: bool = False,
+    *, allow_leaders: bool = False, try_region_guides: bool = False,
 ) -> tuple[str, tuple[int, int]]:
     """Compile a DiagramIR and report remaining text collisions and displaced notes.
 
@@ -599,10 +602,13 @@ def _ir_to_svg_impl(
 
     drawn_points: set[tuple[float, float]] = set()
     base_labels = []
+    partial_ellipses = set()
     for op in sorted_ops:
         if prism_base_label_mode != "center" and isinstance(op, ir.PrismBaseLabel):
             base_labels.append(op)
             continue
+        if isinstance(op, ir.Draw) and isinstance(sym.get(op.obj), (EllipticalArc, EllipticalSector)):
+            partial_ellipses.add(len(drawn_ellipses))
         _emit_svg_op(
             op, svg, sym, stmt_by_id, coords, helpers, _styles,
             group_mark_symbols, pt, gxy, scale, xmin, xmax, ymin, ymax,
@@ -679,8 +685,19 @@ def _ir_to_svg_impl(
         [pt(v) for v in poly_verts(op.obj, stmt_by_id)]
         for op in sorted_ops if isinstance(op, ir.Draw) and isinstance(sym.get(op.obj), spg.Polygon)
     )
+    # Arc sweeps and sector radii have their own chords. Their full
+    # supporting ellipse is not a closed boundary for a free annotation.
+    if partial_ellipses:
+        obstacles = replace(obstacles, ellipses=[
+            e for i, e in enumerate(drawn_ellipses) if i not in partial_ellipses])
+    # When a region alone is too narrow, try a guide after one expansion.
+    # Keep searching for inline layouts for crowded labels and triangle sets.
+    region_only = try_region_guides and not any(
+        _bboxes_overlap(_label_bbox(lp), _label_bbox(other))
+        for lp in pending_labels if lp.free_origin for other in pending_labels if lp is not other
+    )
     layout_score = _place_free_text(obstacles, polygons, retry=factor > 1)
-    if allow_leaders and layout_score[1]:
+    if layout_score[1] and (allow_leaders or (region_only and not any(lp.free_face for lp in pending_labels))):
         layout_score = _guide_free_text(obstacles)
     if base_labels:
         filled = {op.obj for op in sorted_ops if isinstance(op, ir.Fill) and op.opacity > 0}
@@ -1784,7 +1801,9 @@ def _emit_svg_op(
                 x=lx, y=ly, text=label_text, color=color, anchor="middle",
                 attrs=attrs,
             )
-            lp.free_origin = (lx, ly)
+            if at is None:
+                _anchor_owner(lp, obj, cof, sym, gxy, scale)
+            lp.free_origin = (lp.x, lp.y)
             if pending_labels is not None:
                 pending_labels.append(lp)
             else:
@@ -5050,6 +5069,8 @@ def _anchor_triangle_names(
         def cost(order: tuple[int, ...]) -> float:
             total = 0.0
             for lp, i in zip(group, order):
+                if lp.free_outline and not _inside_outline(lp.free_outline, *centers[i]):
+                    return math.inf
                 name = lp.text[1:]
                 if not name.isdigit() and set(name) != {vertices.get(p) for p in faces[i]}:
                     return math.inf
@@ -5065,6 +5086,87 @@ def _anchor_triangle_names(
                 lp.free_panel = points
             matched = True
     return matched
+
+
+def _scan_intervals(outline, y):
+    """Horizontal interior spans of a simple polygon, including concave faces."""
+    crossings = sorted(ax + (bx - ax) * (y - ay) / (by - ay)
+                       for ax, ay, bx, by in outline if (ay > y) != (by > y))
+    return zip(crossings[::2], crossings[1::2])
+
+
+def _inside_outline(outline, x, y):
+    return any(left < x < right for left, right in _scan_intervals(outline, y))
+
+
+def _anchor_owner(lp: _LabelPlacement, obj, obj_id: str, sym, gxy, scale: _Scale) -> None:
+    """Remember a named closed shape even if its outline was never stroked."""
+    lp.attrs["data-centroid-of"] = obj_id
+    if isinstance(obj, spg.Polygon):
+        points = [gxy(float(p.x), float(p.y)) for p in obj.vertices]
+        lp.free_outline = [a + b for a, b in zip(points, points[1:] + points[:1])]
+        # A concave polygon's vertex average can lie outside the face.
+        if not _inside_outline(lp.free_outline, lp.x, lp.y):
+            ys = sorted({y for _, y in points})
+            spans = [(min(right-left, high-low), (left+right)/2, mid)
+                     for low, high in zip(ys, ys[1:])
+                     for mid in [(low+high)/2]
+                     for left, right in _scan_intervals(lp.free_outline, mid)]
+            if spans:
+                _, lp.x, lp.y = max(spans)
+    elif isinstance(obj, RotatedEllipse):
+        cx, cy, rx, ry, phi = _tilted_ellipse_screen(obj, gxy, scale)
+        lp.free_oval = (cx, cy, rx, ry, math.radians(phi))
+    elif isinstance(obj, spg.Ellipse):
+        lp.free_oval = (lp.x, lp.y, float(obj.hradius)*scale.sx, float(obj.vradius)*scale.sy)
+    elif isinstance(obj, (Sector, EllipticalSector)):
+        if isinstance(obj, Sector):
+            cx, cy, rx, start, end, *_ = arc_params(obj_id, sym)
+            ry = rx
+        else:
+            cx, cy, rx, ry, start, end, *_ = elliptical_arc_params(obj_id, sym)
+        chords = _sweep_chords(gxy, cx, cy, rx, ry, start, end)
+        center = gxy(cx, cy)
+        lp.free_outline = [center + chords[0][:2], *chords, chords[-1][2:] + center]
+        # The average of the endpoints and center is on the wrong side
+        # for a reflex sector and on the diameter for a semicircle.
+        if end - start >= 180 - 1e-8:
+            mid = math.radians((start + end) / 2)
+            lp.x, lp.y = gxy(cx + .5*rx*math.cos(mid), cy + .5*ry*math.sin(mid))
+
+
+def _inside_owner(lp: _LabelPlacement, box: tuple[float, float, float, float]) -> bool:
+    if lp.free_outline:
+        left, top, right, bottom = box
+        return (_inside_outline(lp.free_outline, (left+right)/2, (top+bottom)/2)
+                and not any(_box_hits_segment(box, edge, shrink=0) for edge in lp.free_outline))
+    if lp.free_oval:
+        return all(_ellipse_side(x, y, lp.free_oval) < 0
+                   for x in box[::2] for y in box[1::2])
+    return True
+
+
+def _ellipse_side(x: float, y: float, ellipse: _DrawnEllipse) -> float:
+    """Signed normalized squared radius for a full ellipse in screen space."""
+    cx, cy, rx, ry, *angle = ellipse
+    if not rx or not ry:
+        return 0.
+    x, y = x - cx, y - cy
+    if angle:
+        c, s = math.cos(angle[0]), math.sin(angle[0])
+        x, y = c*x + s*y, c*y - s*x
+    return (x/rx)**2 + (y/ry)**2 - 1
+
+
+def _overflows_ellipse(box, obs: _LabelObstacles) -> bool:
+    # Clearance along the nearest normal can miss a corner of a wide
+    # label inside a curved boundary. Check the complete rectangle.
+    left, top, right, bottom = box
+    return any(
+        _ellipse_side((left + right) / 2, (top + bottom) / 2, ellipse) < 0
+        and any(_ellipse_side(x, y, ellipse) >= 0 for x in (left, right) for y in (top, bottom))
+        for ellipse in obs.ellipses
+    )
 
 
 def _crosses_boundary(
@@ -5088,6 +5190,10 @@ def _crosses_boundary(
             continue
         if (math.hypot(ox - cx, oy - cy) - radius) * (math.hypot(x - cx, y - cy) - radius) < -1e-8:
             return True
+    for ellipse in obs.ellipses:
+        side = _ellipse_side(ox, oy, ellipse)
+        if abs(side) > 1e-9 and side * _ellipse_side(x, y, ellipse) < 0:
+            return True
     return False
 
 
@@ -5095,7 +5201,9 @@ def _free_slot_clear(lp: _LabelPlacement, x: float, y: float, obs: _LabelObstacl
     assert lp.free_origin is not None
     box = _label_box_at(lp, x, y, lp.anchor)
     return (
-        not _crosses_boundary(lp.free_origin, x, y, obs)
+        _inside_owner(lp, box)
+        and not _crosses_boundary(lp.free_origin, x, y, obs)
+        and not _overflows_ellipse(box, obs)
         and _segment_slot_clear(lp, x, y, obs)
         and not any(_bbox_gap_to_point(box, *p) < _POINT_RADIUS + 2 for p in obs.drawn_points)
         and not any(_box_hits_segment(box, seg, shrink=-1) for seg in obs.tick_strokes)
@@ -5137,7 +5245,7 @@ def _fallback_slot(lp, pt, fixed):
     box = _label_box_at(lp, *pt, lp.anchor)
     pairs = sum(_bboxes_overlap(box, _label_bbox(other)) for other in fixed.labels)
     hits = _hard_conflicts(lp, *pt, fixed) - pairs
-    wrong_side = _crosses_boundary(lp.free_origin, *pt, fixed)
+    wrong_side = not _inside_owner(lp, box) or _crosses_boundary(lp.free_origin, *pt, fixed)
     dots = sum(_bbox_gap_to_point(box, *p) < _POINT_RADIUS + 2 for p in fixed.drawn_points)
     return Slot(pt, box, pairs, 1 + hits + dots + 4 * wrong_side, math.dist(pt, lp.free_origin))
 
@@ -5237,17 +5345,20 @@ def _note_callouts(lp: _LabelPlacement, fixed: _LabelObstacles) -> list[Slot]:
     routes = []
     # Sample outward in each direction. A name placed in its neighbor's
     # triangle would remain ambiguous even with a leader. Leave the panel.
+    # A wide caption may need most of the search radius just to
+    # clear its own anchor. Allow extra reach for its half-width.
+    reach = 120 if lp.free_face else 120 + min(120, math.ceil(lp.width_est / 2))
     for i in range(24):
         theta = i * math.pi / 12
         dx, dy = math.cos(theta), math.sin(theta)
-        for radius in range(12, 121, 4):
+        for radius in range(12, reach + 1, 4):
             x, y = ox + radius * dx, oy + radius * dy
             if lp.free_panel and _inside_convex((x, y), lp.free_panel):
                 continue
             box = _label_box_at(lp, x, y, lp.anchor)
             if any(_box_hits_segment(box, seg, shrink=-2) for seg in fixed.segments):
                 continue
-            if not _segment_slot_clear(lp, x, y, fixed):
+            if _overflows_ellipse(box, fixed) or not _segment_slot_clear(lp, x, y, fixed):
                 continue
             if any(_bbox_gap_to_point(box, *p) < _POINT_RADIUS + 2 for p in fixed.drawn_points):
                 continue
@@ -5314,8 +5425,11 @@ def _place_free_text(
         return 0, 0
     triangles = _anchor_triangle_names(notes, polygons, obs)
     if not retry and not triangles and not any(
-        _bboxes_overlap(_label_bbox(lp), _label_bbox(other))
-        for lp in notes for other in obs.labels if lp is not other
+        not _inside_owner(lp, _label_bbox(lp))
+        or _crosses_boundary(lp.free_origin, lp.x, lp.y, obs)
+        or _overflows_ellipse(_label_bbox(lp), obs)
+        or _hard_conflicts(lp, lp.x, lp.y, obs)
+        for lp in notes
     ):
         return 0, 0
 
