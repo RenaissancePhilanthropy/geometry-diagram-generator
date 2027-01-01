@@ -102,3 +102,45 @@ is still needed to estimate false positives.
 The audit reports a representative pair per conflicting symbol or
 declared relation. It does not move overlapping marks, change tick
 counts, infer equality from ordinary angle arcs, or fail a generation.
+
+## Disambiguation experiment
+
+Run `python -m evals.mark_disambiguation` after the mark audit. The offline
+experiment writes `disambiguation.html` and `disambiguation.json` beside
+the original audit. It operates on copies of the nine reviewed drawings.
+The stored scripts, public renderer and generation behavior are unchanged.
+
+Only case 239 could be repaired by changing automatically assigned counts.
+Its diagonals received one tick by default, while one pair of sides
+explicitly requested one tick and the other requested two. Assigning
+three to the diagonals solved it. The other eight scripts explicitly
+specified conflicting counts. None of their nine original requests
+required those particular counts.
+
+For each symbol family the experiment minimizes changed groups first,
+then prefers more strokes on longer segments. The groups retain their
+original members. Each independent group gets a distinct count even
+when two unrelated pairs happen to measure the same in this drawing.
+
+| Cases | Reassignment after prompt review |
+| --- | --- |
+| 87, 237, 239, 388, 389, 498, 573 | Three ticks on the diagonals. Keep one and two on opposite side pairs. |
+| 237 only | Also change one pair of parallel sides to two chevrons. |
+| 382 | Use one and two ticks on the halves of different sides. |
+| 478 | Give the four pairs of halves distinct counts from one to four. |
+
+All nine cleared both the IR audit and an independent check of the
+rendered symbols. The 12 changed group counts still left 35 pairs of
+touching mark sets in seven rectangles. Each side had ticks at its
+chevron, and both diagonal tick sets shared the center. Separating these
+sets along their owning segments by offsets of up to 22 SVG units left
+zero intersecting or close pairs (within two SVG units), and no strokes
+through label boxes. Every SVG element outside the segment marks was
+unchanged.
+
+These are selected examples with at most four groups per family. The
+spacing trial only handles identical centers, and the request review was
+manual. For production, reserve explicit counts when assigning automatic
+ones. For conflicting explicit calls, prefer a targeted correction at
+script generation or a reviewed repair so a later edit or rerender keeps
+the same symbols. Changing only the final SVG would lose that agreement.
