@@ -56,3 +56,54 @@ def test_joint_repair_fits_inner_names_and_rejects_overlaid_fallback():
             assert not svg._crosses_boundary(lp.free_origin, lp.x, lp.y, obs)
         results.append({name: (lp.x, lp.y) for name, lp in names.items()})
     assert results[0] == results[1]
+
+
+def test_guides_only_for_outer_names_and_no_routes_through_text():
+    obs, vertices = hexagon()
+    svg._place_free_text(obs, iter([vertices]), retry=True)
+    assert svg._guide_free_text(obs) == (0, 0)
+    guided = [lp for lp in obs.labels if lp.leader]
+    assert {lp.text for lp in guided} == {"△ABC", "△AEF"}
+    for lp in guided:
+        assert lp.leader[:2] == lp.free_origin
+        assert not svg._inside_convex((lp.x, lp.y), vertices)
+        assert all(not svg._box_hits_segment(svg._label_bbox(o), lp.leader, shrink=-1)
+                   for o in obs.labels if o is not lp)
+
+
+def test_two_line_captions_can_move_beyond_nearest_candidates():
+    def caption(y, width):
+        return svg._LabelPlacement(100, 250, "caption", "black", "middle",
+                                   width_est=width, free_origin=(100, y))
+
+    first, second = caption(240, 160), caption(257, 70)
+    obs = svg._LabelObstacles([(0, 236, 200, 236)], [], [], [], [first, second],
+                              canvas_size=(200, 300))
+    assert svg._place_free_text(obs, iter(()), retry=True) == (0, 0)
+    assert 246 < first.y < second.y - 19
+    assert first.x == second.x == 100
+
+
+def test_automatic_renderer_guides_when_no_scale_fits():
+    from xml.etree import ElementTree as ET
+    from geometry_diagrams.ir import ir
+    from geometry_diagrams.ir.to_sympy import compile_defs
+
+    xy = {"A": (0, 0), "B": (1, 0), "C": (1, 1), "D": (0, 1)}
+    diagram = ir.DiagramIR(
+        canvas=ir.Canvas(xmin=-15, xmax=15, ymin=-5, ymax=5),
+        define=[*(ir.PointFixed(id=k, x=x, y=y) for k, (x, y) in xy.items()),
+                ir.Polygon(id="square", points=list(xy)), ir.Segment(id="ac", a="A", b="C")],
+        render=[ir.Draw(obj="square"), ir.Draw(obj="ac"),
+                *(ir.LabelPoint(p=k) for k in xy),
+                ir.LabelFreeText(text="△ABC", at=[.67, .33]),
+                ir.LabelFreeText(text="△ACD", at=[.33, .67])],
+    )
+    sym = compile_defs(diagram)
+    data = svg.ir_to_svg(diagram, sym)
+    assert data == svg.ir_to_svg(diagram, sym)
+    root = ET.fromstring(data)
+    guides = root.findall(".//*[@data-role='note-leader']")
+    labels = root.findall(".//*[@data-role='label-free-text']")
+    assert len(guides) == len(labels) == 2
+    assert {el.get("data-guide") for el in labels} == {el.get("data-guide") for el in guides}

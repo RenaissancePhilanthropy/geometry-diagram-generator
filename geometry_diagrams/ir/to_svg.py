@@ -221,6 +221,7 @@ class _LabelPlacement:
     # Original screen position before any nudge, including for centroid labels.
     free_origin: tuple[float, float] | None = None
     free_face: Triangle | None = None
+    free_panel: list[tuple[float, float]] | None = None
     nudged_by_tick: bool = False
     leader: tuple[float, float, float, float] | None = None
     # For a straight segment's label: the SVG-px segment it labels, the unit normal it is
@@ -294,13 +295,40 @@ def ir_to_svg(
         # cannot hold the requested text at any position. Give the geometry
         # more room without shrinking the font or changing the authored IR.
         best_score = None
+        trials = []
         for factor in (1.0, 1.5, 2.0, 2.5, 3.0):
             notes = [] if warnings is not None else None
             svg, score = _ir_to_svg_impl(
                 diagram, sym, notes, font_config, embed_fonts, debug_show_implicit, mode, factor, display_width_px)
+            trials.append((factor, score))
             if best_score is None or score < best_score:
                 best_svg, best_score, best_notes = svg, score, notes
+                best_factor = factor
             if not any(score):
+                break
+        # Keep clean inline text unless the display would shrink it. Try
+        # callouts at the best unresolved scale, or at a more readable scale
+        # when even wrapping the panels leaves the figure too wide.
+        def display_scale(data):
+            if display_width_px is None:
+                return 1.
+            w = float(ET.fromstring(data).attrib["viewBox"].split()[2])
+            return min(1., display_width_px / w)
+
+        scale = display_scale(best_svg) if len(trials) > 1 else 1.
+        for trial_factor, trial_score in reversed(trials):
+            if not trial_score[1]:
+                continue
+            if trial_factor != best_factor and (scale >= 1 or trial_factor > best_factor):
+                continue
+            notes = [] if warnings is not None else None
+            guided, score = _ir_to_svg_impl(
+                diagram, sym, notes, font_config, embed_fonts, debug_show_implicit, mode,
+                trial_factor, display_width_px, allow_leaders=True)
+            guided_scale = display_scale(guided)
+            if score < best_score or (not any(score) and guided_scale > scale + .001):
+                best_svg, best_notes, best_score, scale = guided, notes, score, guided_scale
+            if not any(best_score) and scale >= 1:
                 break
         if warnings is not None and best_notes:
             warnings.extend(best_notes)
@@ -319,6 +347,7 @@ def _ir_to_svg_impl(
     prism_base_label_mode: PrismBaseLabelMode = "center",
     factor: float = 1.0,
     display_width_px: int | None = None,
+    *, allow_leaders: bool = False,
 ) -> tuple[str, tuple[int, int]]:
     """Compile a DiagramIR and report remaining text collisions and displaced notes.
 
@@ -688,6 +717,8 @@ def _ir_to_svg_impl(
         for op in sorted_ops if isinstance(op, ir.Draw) and isinstance(sym.get(op.obj), spg.Polygon)
     )
     layout_score = _place_free_text(obstacles, polygons, retry=factor > 1)
+    if allow_leaders and layout_score[1]:
+        layout_score = _guide_free_text(obstacles)
     if base_labels:
         filled = {op.obj for op in sorted_ops if isinstance(op, ir.Fill) and op.opacity > 0}
         for base in base_labels:
@@ -4829,6 +4860,13 @@ def _leader_clear(
 def _draw_leader(svg: ET.Element, lp: _LabelPlacement) -> None:
     assert lp.leader
     x, y, ex, ey = lp.leader
+    if lp.free_origin is not None:
+        ET.SubElement(svg, "line", {
+            "data-role": "note-leader", "data-guide": lp.attrs["data-guide"],
+            "x1": fmt_num(x), "y1": fmt_num(y), "x2": fmt_num(ex), "y2": fmt_num(ey),
+            "stroke": "#405C72", "stroke-width": "1", "stroke-dasharray": "3 2",
+        })
+        return
     role = "point-leader" if lp.owner_point else "angle-leader"
     ET.SubElement(svg, "line", {
         "data-role": role, "data-for": lp.attrs["data-for"],
@@ -5021,6 +5059,12 @@ def _reattach_arc_label(lp: _LabelPlacement, obs: _LabelObstacles) -> None:
         lp.x, lp.y = best[1], best[2]
 
 
+def _inside_convex(p, points) -> bool:
+    turns = [(x2 - x1) * (p[1] - y1) - (y2 - y1) * (p[0] - x1)
+             for (x1, y1), (x2, y2) in zip(points, points[1:] + points[:1])]
+    return min(turns) >= -1e-7 or max(turns) <= 1e-7
+
+
 def _anchor_triangle_names(
     notes: list[_LabelPlacement], polygons: Iterator[list[tuple[float, float]]], obs: _LabelObstacles,
 ) -> bool:
@@ -5041,14 +5085,9 @@ def _anchor_triangle_names(
         if not 4 <= len(points) <= 8:
             continue
 
-        def inside(p: tuple[float, float]) -> bool:
-            turns = [(x2 - x1) * (p[1] - y1) - (y2 - y1) * (p[0] - x1)
-                     for (x1, y1), (x2, y2) in zip(points, points[1:] + points[:1])]
-            return min(turns) >= -1e-7 or max(turns) <= 1e-7
-
-        if not all(inside(p) for p in points):
+        if not all(_inside_convex(p, points) for p in points):
             continue  # concave or self-intersecting
-        group = [lp for lp in names if lp.free_origin and inside(lp.free_origin)]
+        group = [lp for lp in names if lp.free_origin and _inside_convex(lp.free_origin, points)]
         if len(group) != len(points) - 2 or len({lp.text for lp in group}) != len(group):
             continue
         faces = [tri for tri in itertools.combinations(points, 3)
@@ -5072,6 +5111,7 @@ def _anchor_triangle_names(
             for lp, i in zip(group, order):
                 lp.free_origin = centers[i]
                 lp.free_face = faces[i]
+                lp.free_panel = points
             matched = True
     return matched
 
@@ -5183,16 +5223,23 @@ def _inline_slots(lp: _LabelPlacement, fixed: _LabelObstacles) -> list[Slot]:
     # the same space. Include distant positions even on an open canvas.
     if not lp.free_face:
         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            for radius in (18, 30, 45):
+            for radius in (12, 21, 30, 45):
                 pt = ox + dx * radius, oy + dy * radius
                 if _free_slot_clear(lp, *pt, fixed):
                     slots.append(Slot(pt, _label_box_at(lp, *pt, lp.anchor), cost=radius + 12))
+    # Reserve space in the shortlist for the extremes. Keeping only the
+    # nearest slots can leave every alternative on the same line of text.
     result = []
-    for slot in sorted(slots, key=lambda s: s.cost):
-        if all(math.dist(slot.point, other.point) >= 4 for other in result):
-            result.append(slot)
-            if len(result) == 16:
-                break
+    if slots:
+        ranked = sorted(slots, key=lambda s: s.cost)
+        extremes = [max(ranked, key=lambda s: sign * s.point[axis])
+                    for axis in (0, 1) for sign in (-1, 1)]
+        axial = [s for s in ranked if s.point[0] == ox or s.point[1] == oy]
+        for slot in [ranked[0], *extremes, *axial[:7], *ranked]:
+            if all(math.dist(slot.point, other.point) >= 2 for other in result):
+                result.append(slot)
+                if len(result) == 16:
+                    break
     if not result:
         # A label too big for its region should still stay associated with it.
         # Sample compromises on both axes, retaining the original as a candidate.
@@ -5218,6 +5265,95 @@ def _joint_place(moving, obs, candidates):
         lp.leader = choice.route
 
 
+def _note_callouts(lp: _LabelPlacement, fixed: _LabelObstacles) -> list[Slot]:
+    """External slots with a visible connection to the intended region."""
+    assert lp.free_origin is not None
+    ox, oy = lp.free_origin
+    # Keep the best inline compromise available when a route is obstructed.
+    inline = _fallback_slot(lp, (lp.x, lp.y), fixed)
+    if _free_slot_clear(lp, lp.x, lp.y, fixed):
+        inline = Slot((lp.x, lp.y), inline.box)
+    reserved = [_label_bbox(other) for other in fixed.labels] + fixed.boxes
+    guides = [other.leader for other in fixed.labels if other.leader]
+    # An authored note can start on a dot. Start the line just
+    # beyond its rim, keeping matched triangle anchors exact.
+    inset = 0.0
+    if not lp.free_face:
+        for px, py in fixed.drawn_points:
+            gap = math.hypot(px - ox, py - oy)
+            if gap < _POINT_RADIUS + 1:
+                inset = max(inset, gap + _POINT_RADIUS + 1)
+    routes = []
+    # Sample outward in each direction. A name placed in its neighbor's
+    # triangle would remain ambiguous even with a leader. Leave the panel.
+    for i in range(24):
+        theta = i * math.pi / 12
+        dx, dy = math.cos(theta), math.sin(theta)
+        for radius in range(12, 121, 4):
+            x, y = ox + radius * dx, oy + radius * dy
+            if lp.free_panel and _inside_convex((x, y), lp.free_panel):
+                continue
+            box = _label_box_at(lp, x, y, lp.anchor)
+            if any(_box_hits_segment(box, seg, shrink=-2) for seg in fixed.segments):
+                continue
+            if not _segment_slot_clear(lp, x, y, fixed):
+                continue
+            if any(_bbox_gap_to_point(box, *p) < _POINT_RADIUS + 2 for p in fixed.drawn_points):
+                continue
+            if any(_box_hits_segment(box, seg, shrink=-1) for seg in fixed.tick_strokes):
+                continue
+            left, top, right, bottom = box
+            ex, ey = min(max(left, ox), right), min(max(top, oy), bottom)
+            length = math.hypot(ex - ox, ey - oy)
+            if length < 6:
+                continue
+            if length - inset < 6:
+                continue
+            route = (ox + (ex-ox)*inset/length, oy + (ey-oy)*inset/length, ex, ey)
+            if any(_box_hits_segment(b, route, shrink=-1) for b in reserved):
+                continue
+            if any(_point_to_segment_distance(*p, *route)[0] < _POINT_RADIUS + 1
+                   for p in fixed.drawn_points):
+                continue
+            if any(_routes_cross(route, seg) for seg in (*guides, *fixed.tick_strokes)):
+                continue
+            crossings = sum(_routes_cross(route, seg) for seg in fixed.segments)
+            routes.append(Slot((x, y), box, cost=length + radius/4 + 24*crossings, route=route))
+            break
+    return [inline, *sorted(routes, key=lambda slot: slot.cost)[:12]]
+
+
+def _guide_free_text(obs: _LabelObstacles) -> tuple[int, int]:
+    moving = [lp for lp in obs.labels if lp.free_origin and not _free_slot_clear(lp, lp.x, lp.y, obs)]
+    original = {id(lp): (lp.x, lp.y) for lp in moving}
+    _joint_place(moving, obs, _note_callouts)
+    routes = []
+    for lp in moving:
+        if not lp.leader:
+            continue
+        # If no mutually clear combination survived the bounded search,
+        # restore the inline layout so no route runs through another label.
+        hits = any(_box_hits_segment(_label_bbox(other), lp.leader, shrink=-1)
+                   for other in obs.labels if other is not lp)
+        if hits or any(_routes_cross(route, lp.leader) for route in routes):
+            for label in moving:
+                label.x, label.y = original[id(label)]
+                label.leader = None
+                label.attrs.pop("data-guide", None)
+            break
+        lp.attrs["data-guide"] = str(len(routes))
+        routes.append(lp.leader)
+    return _note_score(obs)
+
+
+def _note_score(obs: _LabelObstacles) -> tuple[int, int]:
+    boxes = [_label_bbox(lp) for lp in obs.labels]
+    pairs = sum(_bboxes_overlap(a, b) for i, a in enumerate(boxes) for b in boxes[:i])
+    blocked = sum(not _free_slot_clear(lp, lp.x, lp.y, obs) for lp in obs.labels
+                  if lp.free_origin and not lp.leader)
+    return pairs, blocked
+
+
 def _place_free_text(
     obs: _LabelObstacles, polygons: Iterator[list[tuple[float, float]]], *, retry: bool,
 ) -> tuple[int, int]:
@@ -5236,9 +5372,7 @@ def _place_free_text(
     if moving:
         _joint_place(moving, obs, _inline_slots)
 
-    boxes = [_label_bbox(lp) for lp in obs.labels]
-    pairs = sum(_bboxes_overlap(a, b) for i, a in enumerate(boxes) for b in boxes[:i])
-    return pairs, sum(not _free_slot_clear(lp, lp.x, lp.y, obs) for lp in notes)
+    return _note_score(obs)
 
 
 def _reattach_labels(labels: list[_LabelPlacement], obs: _LabelObstacles) -> None:
