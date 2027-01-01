@@ -71,3 +71,54 @@ missing records with paid calls, or `--report` to rebuild the gallery
 offline. The local gallery is `evals/results/luna-shape-association/index.html`.
 Expand Label anchors to compare the authored text with the referenced
 vertices or coordinates. The saved records and SVGs stay local.
+
+## Refinement · 2026-12-31
+
+The third arm retained the same short construction instruction and replaced
+the original shape paragraph with this wording.
+
+> Only add requested labels and captions. For a requested shape, region or face name, use label_text(text, centroid_of=shape). For a subdivision or projected face, use its existing vertices in boundary order to define an undrawn triangle or polygon. Keep dimensions on their segments. Use at= for captions, explicit positions and a plane's name, placing the latter just inside a clear corner away from lines and points.
+
+Run `python -m evals.shape_association --refined-only` to generate only
+missing refined records. The gallery now compares all three arms. I reused
+the earlier 48 records, ran 24 fresh generations later and reviewed all
+24 SVGs. The same examples informed the wording, so this is exploratory.
+
+| Metric | Original shape | Refined |
+|---|---:|---:|
+| Benchmark passes | 24/24 | 24/24 |
+| Retries | 0 | 1 |
+| Free-text labels | 107 | 77 |
+| Explicit centroid references | 65 | 46 |
+| Guides | 8 | 8 |
+| Label box overlaps | 0 | 0 |
+| Widths above 730 px | 4 | 2 |
+| Output tokens | 21,305 | 21,494 |
+| Estimated USD | 0.01354093 | 0.01377176 |
+
+For the plane, all three refined P boxes were fully inside the parallelogram.
+The first two used coordinates near the upper-left corner. Their box centers
+were 20.7 and 22.7 SVG pixels from the nearest vertex. The third used the
+plane centroid, 149.7 px from the nearest vertex. The original shape arm
+used centroids in all three drawings (147.3, 162.8 and 141.2 px). A coordinate
+loses the explicit plane reference because the API accepts exactly one anchor.
+
+The remaining changes explain why the reference count alone is misleading.
+
+- The prism request says to mark lateral faces. Two refined scripts filled all
+  six lateral polygons instead of adding repetitive text. The first repeat used six
+  explicit references. Projected faces can still overlap visually.
+- For named subdivisions, box faces and sectors, 39 of 51 requested names
+  used centroid references, down from 46. The refined arm used 18/27 for
+  polygon triangles, 6/6 for Orchard and Meadow, 9/9 for box faces and 6/9
+  for sectors. One polygon repeat used coordinates throughout. All three
+  refined sector drawings had readable names, but the instruction made no
+  color changes and the unsupported color issue remains open.
+- All three rotation drawings retained the six r and four h labels and
+  omitted extra shape captions. All three original shape drawings added
+  captions. Composite solids still had problems, including missing
+  hemispheres in repeats 2 and 3.
+
+Keep the default unchanged. The narrower caption rule is promising.
+To keep shape identity while giving plane names a corner preference,
+consider a placement hint on an explicit shape reference.

@@ -26,14 +26,16 @@ def test_paired_generation_and_resume(tmp_path, monkeypatch):
     monkeypatch.setitem(pilot.run._STRATEGY_MAP, "python_full", Fake)
     monkeypatch.setattr(pilot.run, "run_scenario", scenario)
     cases = pilot.selection()
+    asyncio.run(pilot.generate(cases, ("refined",)))
+    assert len(seen) == 24 and all(arm == "refined" for _, _, arm in seen)
     asyncio.run(pilot.generate(cases))
     asyncio.run(pilot.generate(cases))
     assert pilot.run._STRATEGY_MAP["python_full"] is Fake
     assert len(cases) == 8
     assert Counter(seen) == Counter((case["id"], repeat, arm) for case in cases
-                                    for repeat in (1, 2, 3) for arm in ("short", "shape"))
+                                    for repeat in (1, 2, 3) for arm in ("short", "shape", "refined"))
     pilot.report(cases)
-    assert (tmp_path / "index.html").read_text().count("<article>") == 48
+    assert (tmp_path / "index.html").read_text().count("<article>") == 72
 
 
 def test_guide_is_not_a_second_label(tmp_path):

@@ -1,5 +1,6 @@
 """Luna free-text pilot. Preview with python -m evals.shape_association.
-Pass --run to generate, or --report to review saved results without API calls.
+Pass --run for all missing arms, --refined-only for just the new arm,
+or --report to review saved results without API calls.
 """
 import argparse
 import asyncio
@@ -26,7 +27,12 @@ GUIDANCE = ("For text naming a shape, region or face, use label_text(text, centr
             "For a subdivision or projected face, use a triangle or polygon of its existing vertices "
             "without drawing it again. Keep dimensions on their segments and use at= for captions "
             "or explicitly positioned text.")
-ARMS = {"short": BASE, "shape": BASE + "\n" + GUIDANCE}
+REFINED = ("Only add requested labels and captions. For a requested shape, region or face name, "
+           "use label_text(text, centroid_of=shape). For a subdivision or projected face, use its "
+           "existing vertices in boundary order to define an undrawn triangle or polygon. "
+           "Keep dimensions on their segments. Use at= for captions, explicit positions and a "
+           "plane's name, placing the latter just inside a clear corner away from lines and points.")
+ARMS = {"short": BASE, "shape": BASE + "\n" + GUIDANCE, "refined": BASE + "\n" + REFINED}
 ARM = ContextVar("arm")
 CURRICULUM = [
     "geo-m1-t1-l1-tt-labeled-diagram-1",
@@ -59,7 +65,9 @@ def records():
     return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
 
 
-async def generate(cases):
+async def generate(cases, arms=None):
+    arms = tuple(ARMS if arms is None else arms)
+
     class Pilot(run._STRATEGY_MAP["python_full"]):
         async def run(self, *args, **kwargs):
             return await super().run(*args, extra_instructions=ARMS[ARM.get()], **kwargs)
@@ -91,7 +99,7 @@ async def generate(cases):
     with patch.dict(run._STRATEGY_MAP, python_full=Pilot):
         await asyncio.gather(*(trial(case, repeat, arm) for repeat in (1, 2, 3)
                                for i, case in enumerate(cases)
-                               for arm in (list(ARMS) if (repeat+i) % 2 else reversed(ARMS))))
+                               for arm in (arms if (repeat+i) % 2 else reversed(arms))))
 
 
 def metrics(row):
@@ -133,11 +141,13 @@ def report(cases):
     rows = {(r["scenario_id"], r["repeat_index"], r["arm"]): r for r in records()}
     page = ['''<!doctype html><meta charset="utf-8"><title>Shape label pilot</title>
 <style>body{margin:2em;font:16px system-ui;background:#edf2f6;color:#15334b}
-section{display:grid;grid-template-columns:1fr 1fr;gap:14px}article{background:white;padding:16px}
+section{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}article{background:white;padding:16px}
+@media(max-width:900px){section{grid-template-columns:1fr}}
 img{max-width:100%;display:block;margin:auto}nav a{margin-right:1em;line-height:2}</style>
-<h1>Shape label pilot</h1><p>Left — short control. Right — added shape guidance.
+<h1>Shape label pilot</h1><p>Short control, original shape guidance and refined guidance.
 Click a drawing for its natural size. Each repeat uses independent samples.</p>''',
-            f"<blockquote>{escape(GUIDANCE)}</blockquote><nav>"]
+            f"<b>Shape</b><blockquote>{escape(GUIDANCE)}</blockquote>",
+            f"<b>Refined</b><blockquote>{escape(REFINED)}</blockquote><nav>"]
     page.extend(f'<a href="#c{i}">{c["id"]}</a>' for i, c in enumerate(cases))
     page.append("</nav>")
     summaries = {k: [] for k in ARMS}
@@ -172,12 +182,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--run", action="store_true")
+    mode.add_argument("--refined-only", action="store_true", help="Generate only the refined arm")
     mode.add_argument("--report", action="store_true")
     args = parser.parse_args()
     cases = selection()
-    if args.run:
-        asyncio.run(generate(cases))
-    if args.run or args.report:
+    if args.run or args.refined_only:
+        asyncio.run(generate(cases, ("refined",) if args.refined_only else None))
+    if args.run or args.refined_only or args.report:
         report(cases)
     else:
         print(ARMS, [case["id"] for case in cases], "3 repeats each")
