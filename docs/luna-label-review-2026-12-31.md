@@ -171,3 +171,43 @@ the displaced positions and reported a conflict. The automatic renderer
 therefore continues to a larger scale. For a fixed width, use that signal
 to try a different layout. Changing segment order alone merely changes
 which placements are at risk.
+
+### Rechecking the 797 candidate positions
+
+Zero accepted grid points does not establish that a label cannot fit.
+The search takes the first passing offset in distance order. If none
+passes, it leaves the earlier nudge result in place without comparing it
+with the rejected options. This explains how a severe overlap survives
+the compact pass. The renderer uses the failure count to compare scales.
+
+Two separate constraints matter in case 226. At 730 px the outer faces
+ABC and AEF have vertical bases 63.25 units tall. For ABC, at a horizontal
+distance d from BC toward A, the lower edge rises by d times √3. A
+horizontal 14-unit-high box can span at most (63.25 − 14)/√3 ≈ 28.4
+units, even without margins. The outer names are 43.1 and 40.0 units
+wide. Neither can fit inside its face at that orientation and font size.
+
+The inner names are different. Removing only the other blocked hexagon
+names and testing offsets at 1-unit intervals in the same 48-unit radius
+found seven valid positions for △ACD and ten for △ADE. The original
+3-unit grid missed them. Occupying space with displaced labels can also
+block a valid placement.
+
+Run `python -m evals.display_search_review` after the gallery generator.
+The experiment adds a repair pass before the same leader fallback in
+each trial. It writes `search.json` and per-case SVGs beside the gallery.
+
+| Repair before leaders | Callouts across seven drawings | Case 226 |
+| --- | ---: | ---: |
+| Original | 25 | 6 |
+| Repeat unchanged search | 25 | 6 |
+| 1-unit grid | 22 | 5 |
+| Release blocked triangle positions | 24 | 6 |
+| Both changes | 20 | 4 |
+| Both plus ranking by stroke clearance | 20 | 4 |
+
+All variants preserved 63/63 associations with no measured label overlaps
+or straight strokes through boxes. Ranking moved the right edge of △ACD
+from 0.34 to 1.34 units away from the central diagonal in case 226.
+See `226-search-ranked.svg`. The experiment remains greedy and evaluates
+more candidates than production. It does not establish global optimality.
