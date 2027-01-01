@@ -1,5 +1,6 @@
 """Regressions for competing labels and very narrow valid placement regions."""
 import itertools
+from xml.etree import ElementTree as ET
 
 from geometry_diagrams.ir import to_svg as svg
 from geometry_diagrams.ir.label_layout import Slot, choose_slots, triangle_slots
@@ -84,14 +85,13 @@ def test_two_line_captions_can_move_beyond_nearest_candidates():
     assert first.x == second.x == 100
 
 
-def test_automatic_renderer_guides_when_no_scale_fits():
-    from xml.etree import ElementTree as ET
+def small_square(width):
     from geometry_diagrams.ir import ir
     from geometry_diagrams.ir.to_sympy import compile_defs
 
     xy = {"A": (0, 0), "B": (1, 0), "C": (1, 1), "D": (0, 1)}
     diagram = ir.DiagramIR(
-        canvas=ir.Canvas(xmin=-15, xmax=15, ymin=-5, ymax=5),
+        canvas=ir.Canvas(xmin=-width/2, xmax=width/2, ymin=-3, ymax=3),
         define=[*(ir.PointFixed(id=k, x=x, y=y) for k, (x, y) in xy.items()),
                 ir.Polygon(id="square", points=list(xy)), ir.Segment(id="ac", a="A", b="C")],
         render=[ir.Draw(obj="square"), ir.Draw(obj="ac"),
@@ -99,7 +99,21 @@ def test_automatic_renderer_guides_when_no_scale_fits():
                 ir.LabelFreeText(text="△ABC", at=[.67, .33]),
                 ir.LabelFreeText(text="△ACD", at=[.33, .67])],
     )
-    sym = compile_defs(diagram)
+    return diagram, compile_defs(diagram)
+
+
+def test_constrained_display_can_prefer_guides_to_shrinking_text():
+    diagram, sym = small_square(10)
+    full = ET.fromstring(svg.ir_to_svg(diagram, sym))
+    assert float(full.get("width")) == 730
+    assert not full.findall(".//*[@data-role='note-leader']")
+    small = ET.fromstring(svg.ir_to_svg(diagram, sym, display_width_px=500))
+    assert float(small.get("viewBox").split()[2]) == 500
+    assert len(small.findall(".//*[@data-role='note-leader']")) == 2
+
+
+def test_automatic_renderer_guides_when_no_scale_fits():
+    diagram, sym = small_square(30)
     data = svg.ir_to_svg(diagram, sym)
     assert data == svg.ir_to_svg(diagram, sym)
     root = ET.fromstring(data)

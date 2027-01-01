@@ -664,6 +664,7 @@ Marks and fills, identified by `data-role`:
 | `mark-arc` | `data-arc`, optional `data-group`, optional `data-ticks` | tick marks on one arc or sector |
 | `brace` | (none) | |
 | `angle-leader` | `data-for` | dashed guide on the bisector of a narrow angle, with the angle label’s `a,o,b` ids |
+| `note-leader` | `data-guide` | dashed line from the intended region to a free-text label with the same guide number in this SVG |
 | `point-leader` | `data-for` | short solid guide to a nearby dot, with the point label’s id |
 | `base-leader`, `base-tip` | `data-for` | line and endpoint dot for a prism bottom face id |
 
@@ -709,12 +710,27 @@ Latin letters or a number. It matches letters to vertex names and assigns
 numbered labels by minimizing the total squared distance from their
 original positions to distinct face centers.
 
+For each matched triangle the renderer offsets the three edges inward
+by the space needed for the label box and vertical clearance. It samples
+the remaining area directly, including narrow slivers between pixel grid
+positions. For other notes it samples near the anchor and along the axes.
+Clear labels stay fixed. Blocked labels release their old positions while
+a bounded search keeps up to 24 partial layouts. It first minimizes label
+overlaps, then conflicts with boundaries and obstacles, then callouts,
+and finally displacement and lost clearance. When no clear position fits,
+the old position competes with other imperfect placements.
+
 If local placement leaves conflicts, the renderer tries larger geometry
 scales, up to three times the usual pixels per construction unit. It keeps
 the font size and aspect ratio and prefers the smallest scale for tied
 scores. The intrinsic SVG dimensions may grow. Read the returned viewBox
 when sizing the display. Neither the canvas in the IR nor the text changes.
-Placement is best effort when space is insufficient.
+If none of the scales resolves the remaining obstructions, the renderer
+can attach displaced notes to their anchors with dashed leaders. It can
+also try leaders on a smaller canvas when the supplied display width
+would shrink the text even after wrapping. A clear inline layout wins
+at equal displayed text size. The leader's `data-guide` is local to this
+SVG and matches its label. Placement is best effort when space is insufficient.
 
 ### Fitting a display width
 

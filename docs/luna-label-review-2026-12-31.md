@@ -211,3 +211,42 @@ or straight strokes through boxes. Ranking moved the right edge of △ACD
 from 0.34 to 1.34 units away from the central diagonal in case 226.
 See `226-search-ranked.svg`. The experiment remains greedy and evaluates
 more candidates than production. It does not establish global optimality.
+
+## Joint placement in the SVG renderer
+
+Run `python -m evals.joint_layout_review` with the archived display-size
+gallery from the earlier experiment. The new four-way comparison is in
+`display-size/joint/index.html`. It keeps the archived files unchanged.
+The 730 px comparison forces the same geometry scale for every method.
+The public renderer can instead expand the geometry or wrap panels.
+
+| At 730 px across ten drawings | Callouts | Overlapping pairs | Boxes crossed by straight strokes | Correct triangle associations |
+| --- | ---: | ---: | ---: | ---: |
+| Original compact | 0 | 1 | 18 | 38/63 |
+| Original callout prototype | 32 | 0 | 0 | 63/63 |
+| Intermediate joint search, before callouts | 0 | 0 | 24 | 43/63 |
+| Joint search with callouts | 27 | 0 | 0 | 63/63 |
+
+The intermediate pass keeps oversized names near their own regions,
+which can leave a stroke through text. Its remaining conflicts trigger
+another scale or callouts. Across the seven polygon examples, the final
+pass reduced callouts from 25 to 20. Case 226 went from six to four.
+The two outer names on the hexagon have leaders and both inner names fit.
+The other seven callouts across the ten examples concern the two composite
+solids drawings and the dotted prism drawing.
+
+At requested widths of 400, 500 and 700 px the automatic renderer kept
+63/63 associations with zero measured pairs or straight stroke hits at
+each width. It used five callouts on case 443 and none elsewhere. At
+500 px the median label size in 443 increased from 7.3 to 9.6 CSS px.
+With no width supplied, replaying all 682 SVGs changed six drawings, preserved the authored labels, and kept all labels
+in bounds. One pre-existing overlap remains in the separate secant case.
+
+For a local timing check, compile each of the ten diagrams once and warm
+both renderers. Alternate the order of the old and new renderer over four
+repetitions. The sum of the per-case median automatic rendering times
+fell from 1,398 to 1,151 ms. The median case fell from 126 to 81 ms.
+Cases 309, 443 and 537 took longer (120 to 175, 282 to 314 and 64 to
+79 ms respectively). The timings exclude compilation and model calls.
+This targeted sample overrepresents subdivided polygons and cannot
+predict throughput across arbitrary requests.
