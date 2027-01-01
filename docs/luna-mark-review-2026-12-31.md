@@ -87,3 +87,18 @@ modulo 180°. Arc congruence requires both matching radii and matching
 sweeps. Pairwise comparisons within larger groups can yield many failures
 in one drawing. The 32 flagged drawings were reviewed against the prompts
 and scripts. The audit does not introduce a new generation gate.
+
+## Pipeline validation replay
+
+Replayed `collect_diagnostics` over all 682 stored diagrams with their
+original requests. The new `mark_findings` contained 14 warnings in 11
+drawings. These were ten symbol conflicts in nine drawings, two unequal
+pairs in 559 and two incongruent arc pairs in 662. There were no other
+mark findings. Together with the existing square warnings in 112, 320
+and 506, this covers all 14 reviewed problems. These examples informed
+the implementation, so the replay is a regression check. A fresh sample
+is still needed to estimate false positives.
+
+The audit reports a representative pair per conflicting symbol or
+declared relation. It does not move overlapping marks, change tick
+counts, infer equality from ordinary angle arcs, or fail a generation.

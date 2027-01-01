@@ -18,6 +18,7 @@ from ..ir.to_sympy import compile_defs, float_point_table
 from ..ir.checks import run_checks, check_render_angles
 from ..ir.angle_audit import AnglePolicy, audit_angles
 from ..ir.answer_audit import audit_answer_labels
+from ..ir.mark_audit import MarkFinding, audit_marks
 from ..ir.angle_pairs import resolve_angle_pairs
 from ..ir.derived import REGISTRY as DERIVED_REGISTRY
 from ..ir.renderer import Renderer, TikZRenderer
@@ -78,6 +79,7 @@ class IRDiagnostics:
     warnings: list[str]
     angle_findings: list
     answer_findings: list = field(default_factory=list)
+    mark_findings: list[MarkFinding] = field(default_factory=list)
 
 
 def collect_diagnostics(
@@ -107,7 +109,9 @@ def collect_diagnostics(
         audit_answer_labels(diagram_ir, request_text) if answer_check != "off" and request_text else []
     )
     warnings.extend(f.message for f in answer_findings)
-    return IRDiagnostics(results, warnings, angle_findings, answer_findings)
+    mark_findings = audit_marks(diagram_ir, sym, request_text, policy.tolerance_deg)
+    warnings.extend(f.message for f in mark_findings)
+    return IRDiagnostics(results, warnings, angle_findings, answer_findings, mark_findings)
 
 
 async def run_ir_pipeline(

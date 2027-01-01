@@ -809,6 +809,22 @@ Sources:
   placement near the midpoint. For straight segments, recipe compass hints such as `above`
   become IR `direction`, independent of the fraction. SVG prefers the side facing that direction
   when space permits. TikZ receives the corresponding node option.
+- matching ticks on unequal lengths or incongruent arcs, matching chevrons
+  on nonparallel segments, or separate groups that give those objects the
+  same visible mark. The audit uses the shared symbol palette, explicit
+  counts and SVG stroke colors. It measures lengths and radii with 0.5%
+  relative tolerance. It compares directions modulo 180° and circular
+  sweeps with the angle tolerance (default 1°). Elliptical arcs use the
+  geometric congruence check. A mixed straight and curved pair compares
+  lengths. Proportional groups are exempt from equality checks. With
+  the request supplied, a narrow English-language exception recognizes
+  explicit correspondence such as "one tick mark on AB and DE" in a
+  similarity or proportionality request. Without that context an equal
+  group is checked as written. These findings appear in
+  `verify_geometry_diagram(..., request=...)["mark_findings"]` with the
+  two object IDs, groups, kind and message. They never trigger retries
+  or change the verification result's `ok` flag. The separate angle
+  policy below still applies to squares and angle labels;
 - a right-angle mark on an angle that is not drawn at 90°, or an angle label whose text states a
   different value than the drawn angle, by more than a tolerance (1° by default):
   `Right-angle mark on ∠ABC, which is drawn at 72.5°, not 90°`; `Angle label "35°" is on ∠ABC,

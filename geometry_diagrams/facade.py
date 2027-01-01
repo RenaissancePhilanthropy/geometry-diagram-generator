@@ -632,6 +632,9 @@ def verify_geometry_diagram(
         - "angle_findings": each right-angle mark or angle label that disagrees with the
           drawn angle, as {"kind", "angle" [a, vertex, b point ids], "stated_deg",
           "drawn_deg", "message"} (see ir/angle_audit.py for which labels are read).
+        - "mark_findings": conflicting ticks or parallel chevrons, with kind, objects,
+          groups and message. Advisory only. A request can explain matching ticks
+          on explicitly corresponding proportional sides.
         - "answer_findings": with `request`, each label showing a number the request does not
           state, as {"kind", "text", "numbers", "message"} (ir/answer_audit.py). A heuristic, so
           it does not affect "ok"; [] when no request was given.
@@ -678,5 +681,9 @@ def verify_geometry_diagram(
     )
     return {
         "ok": ok, "checks": checks, "angle_findings": findings, "answer_findings": answers,
+        "mark_findings": [
+            {"kind": f.kind, "objects": list(f.objects), "groups": list(f.groups), "message": f.message}
+            for f in diagnostics.mark_findings
+        ],
         "invalid_angle_triples": [str(t) for t in invalid_triples], "warnings": diagnostics.warnings,
     }
